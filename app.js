@@ -270,11 +270,25 @@ function saveFavorite(word,value){
   localStorage.setItem('reader:favorites',JSON.stringify(favorites));
   queueCloudSave();renderWordbook();
 }
-function speakWord(word){
+let pronunciationRequest=0;
+async function speakWord(word){
   if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){status('이 브라우저는 음성 발음을 지원하지 않아요.');return}
+  const request=++pronunciationRequest;
   speechSynthesis.cancel();
+  let voices=speechSynthesis.getVoices();
+  if(!voices.length)voices=await new Promise(resolve=>{
+    const ready=()=>{clearTimeout(timer);speechSynthesis.removeEventListener('voiceschanged',ready);resolve(speechSynthesis.getVoices())};
+    const timer=setTimeout(ready,1500);
+    speechSynthesis.addEventListener('voiceschanged',ready);
+  });
+  if(request!==pronunciationRequest)return;
+  const english=voices.filter(voice=>/^en[-_]/i.test(voice.lang));
+  const preferred=['Samantha','Google US English','Ava','Alex','Allison','Daniel'];
+  const voice=preferred.map(name=>english.find(item=>item.name===name||item.name.startsWith(name+' '))).find(Boolean)
+    ||english.find(item=>!/whisper|bad news|boing|bells|bubbles|jester|zarvox|trinoids|wobble/i.test(item.name));
+  if(!voice){status('일반 영어 음성을 찾지 못했어요. 기기의 음성 설정을 확인해 주세요.');return}
   const utterance=new SpeechSynthesisUtterance(word);
-  utterance.lang='en-US';utterance.rate=.88;
+  utterance.lang='en-US';utterance.voice=voice;utterance.rate=1;
   speechSynthesis.speak(utterance);
 }
 function renderWordbook(){
