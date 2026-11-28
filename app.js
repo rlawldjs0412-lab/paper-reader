@@ -209,21 +209,12 @@ function backfillVisibleContexts(){
 function addMark(note,r){const b=document.createElement('span');b.className='mark '+note.type;b.title=note.meaning||note.memo||note.quote;b.style.cssText='left:'+r.x*100+'%;top:'+r.y*100+'%;width:'+r.w*100+'%;height:'+r.h*100+'%';b.note=note;marks.append(b);return b}
 function draw(){
   marks.replaceChildren();
-  const pageRect=box.getBoundingClientRect();
-  for(const span of layer.querySelectorAll('span')){
-    const node=span.firstChild;if(!node||node.nodeType!==Node.TEXT_NODE)continue;
-    for(const [word,meaning] of Object.entries(wordbook)){
-      if(!/^[a-zA-Z-]+$/.test(word))continue;
-      const pattern=new RegExp('(^|[^A-Za-z])('+word+')(?=$|[^A-Za-z])','gi');
-      for(const match of node.textContent.matchAll(pattern)){
-        const start=match.index+match[1].length,range=document.createRange();range.setStart(node,start);range.setEnd(node,start+match[2].length);
-        for(const rect of range.getClientRects())if(rect.width>1){const r={x:(rect.left-pageRect.left)/pageRect.width,y:(rect.top-pageRect.top)/pageRect.height,w:rect.width/pageRect.width,h:rect.height/pageRect.height};addMark({quote:match[2],meaning,type:'word',page,rects:[r]},r)}
-      }
-    }
-  }
+  const firstWordNotes=new Set(collectedWords().map(item=>item.sources.reduce((first,source)=>
+    (source.note.createdAt||0)<(first.note.createdAt||0)?source:first
+  ).note.id));
   for(const note of notes.filter(n=>n.page===page)){
-    if(note.type==='word'&&wordbook[note.quote.toLowerCase()]&&[...marks.children].some(mark=>mark.classList.contains('word')&&Math.abs(parseFloat(mark.style.left)/100-note.rects[0].x)<0.01))continue;
-    for(const r of note.rects)addMark(note,r);
+    if(note.type==='word'&&!firstWordNotes.has(note.id))continue;
+    for(const r of note.rects||[])addMark(note,r);
   }
 }
 async function jumpNote(n){page=n.page;await render();const mark=[...marks.children].find(b=>b.note.id===n.id)||[...marks.children].find(b=>b.title===(n.meaning||n.memo||n.quote));if(mark)mark.scrollIntoView({block:'center'});edit(n,mark?.getBoundingClientRect()||box.getBoundingClientRect())}
@@ -283,12 +274,13 @@ async function speakWord(word){
   });
   if(request!==pronunciationRequest)return;
   const english=voices.filter(voice=>/^en[-_]/i.test(voice.lang));
-  const preferred=['Samantha','Google US English','Ava','Alex','Allison','Daniel'];
-  const voice=preferred.map(name=>english.find(item=>item.name===name||item.name.startsWith(name+' '))).find(Boolean)
-    ||english.find(item=>!/whisper|bad news|boing|bells|bubbles|jester|zarvox|trinoids|wobble/i.test(item.name));
+  const preferred=['Samantha','Google US English'];
+  const voice=preferred.map(name=>english.find(item=>item.name===name||item.name.startsWith(name+' '))).find(Boolean);
   if(!voice){status('일반 영어 음성을 찾지 못했어요. 기기의 음성 설정을 확인해 주세요.');return}
   const utterance=new SpeechSynthesisUtterance(word);
-  utterance.lang='en-US';utterance.voice=voice;utterance.rate=1;
+  utterance.lang='en-US';utterance.voice=voice;utterance.rate=1;utterance.pitch=1;utterance.volume=1;
+  utterance.onstart=()=>status('발음 음성: '+voice.name);
+  utterance.onerror=()=>status('발음을 재생하지 못했어요.');
   speechSynthesis.speak(utterance);
 }
 function renderWordbook(){
@@ -456,6 +448,7 @@ $('#open-wordbook').onclick=()=>{
 function showDraftMark(){
   marks.querySelectorAll('.draft').forEach(mark=>mark.remove());
   if(editor.hidden||!draft||draft.id)return;
+  if(type==='word'&&collectedWords().some(item=>item.word===draft.quote.trim().toLowerCase()))return;
   for(const rect of draft.rects||[])addMark({...draft,type},rect).classList.add('draft');
 }
 function closeEditor(){editor.hidden=true;marks.querySelectorAll('.draft').forEach(mark=>mark.remove());draft=null;lookupId++}
@@ -463,7 +456,9 @@ function choose(t){
   type=t;const lookup=++lookupId,quote=draft?.quote?.trim();
   translationPromise=Promise.resolve('');
   document.querySelectorAll('[data-type]').forEach(b=>b.classList.toggle('active',b.dataset.type===t));
-  $('#duplicate-hint').hidden=t!=='word'||!!draft?.id||!collectedWords().some(item=>item.word===quote?.toLowerCase());
+  const duplicate=t==='word'&&!draft?.id&&collectedWords().some(item=>item.word===quote?.toLowerCase());
+  $('#duplicate-hint').hidden=!duplicate;
+  $('#save').hidden=duplicate;
   $('#language-panel').hidden=t==='memo';$('#memo-panel').hidden=t!=='memo';
   $('#meaning-field').hidden=!$('#meaning').value.trim();$('#add-meaning').hidden=!$('#meaning-field').hidden;
   $('#save').textContent=t==='memo'?'밑줄 저장':'하이라이트 저장';
@@ -554,7 +549,7 @@ $('#duplicate-review').onclick=async()=>{
 };
 document.addEventListener('pointerdown',event=>{if(!editor.hidden&&!editor.contains(event.target))closeEditor()});
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closeEditor()});
-$('#save').onclick=async()=>{if(!draft)return;const selectedDraft=draft,selectedType=type,selectedLookup=lookupId;let meaning=type==='memo'?'':$('#meaning').value.trim();if(type==='word'&&!meaning){$('#save').disabled=true;try{meaning=await translationPromise}finally{$('#save').disabled=false}if(draft!==selectedDraft||type!==selectedType||lookupId!==selectedLookup)return;meaning=$('#meaning').value.trim()||meaning}const memo=type==='memo'?$('#memo').value.trim():(draft.memo||'');let section=draft.section||'';if(type==='memo'){const tagText=$('#tag-search').value.trim(),tag=sections.find(s=>s[1].toLowerCase()===tagText.toLowerCase());if(tagText&&!tag){status('목록에서 태그를 선택해 주세요.');$('#tag-search').focus();return}section=tag?.[0]||'';if(!memo&&!section){status('메모를 적거나 논문 정리 태그를 선택해 주세요.');return}}const quote=type==='word'?draft.quote.toLowerCase():draft.quote;if(draft.id){Object.assign(draft,{quote,type,meaning,memo,section})}else notes.push({...draft,quote,id:crypto.randomUUID(),type,meaning,memo,section});if(type==='word'&&meaning&&/^[a-zA-Z-]+$/.test(quote)){wordbook[quote]=meaning;localStorage.setItem('reader:wordbook',JSON.stringify(wordbook))}persist();draw();list();renderTags();closeEditor();status('본문에 저장했어요.')};
+$('#save').onclick=async()=>{if(!draft)return;if(type==='word'&&!draft.id&&collectedWords().some(item=>item.word===draft.quote.trim().toLowerCase())){status('이미 단어장에 있는 단어예요. 복습하고 와요!');return}const selectedDraft=draft,selectedType=type,selectedLookup=lookupId;let meaning=type==='memo'?'':$('#meaning').value.trim();if(type==='word'&&!meaning){$('#save').disabled=true;try{meaning=await translationPromise}finally{$('#save').disabled=false}if(draft!==selectedDraft||type!==selectedType||lookupId!==selectedLookup)return;meaning=$('#meaning').value.trim()||meaning}const memo=type==='memo'?$('#memo').value.trim():(draft.memo||'');let section=draft.section||'';if(type==='memo'){const tagText=$('#tag-search').value.trim(),tag=sections.find(s=>s[1].toLowerCase()===tagText.toLowerCase());if(tagText&&!tag){status('목록에서 태그를 선택해 주세요.');$('#tag-search').focus();return}section=tag?.[0]||'';if(!memo&&!section){status('메모를 적거나 논문 정리 태그를 선택해 주세요.');return}}const quote=type==='word'?draft.quote.toLowerCase():draft.quote;if(draft.id){Object.assign(draft,{quote,type,meaning,memo,section})}else notes.push({...draft,quote,id:crypto.randomUUID(),createdAt:Date.now(),type,meaning,memo,section});if(type==='word'&&meaning&&/^[a-zA-Z-]+$/.test(quote)){wordbook[quote]=meaning;localStorage.setItem('reader:wordbook',JSON.stringify(wordbook))}persist();draw();list();renderTags();closeEditor();status('본문에 저장했어요.')};
 $('#remove').onclick=()=>{notes=notes.filter(n=>n.id!==draft?.id);persist();draw();list();renderTags();closeEditor()};
 $('#prev').onclick=()=>{if(page>1){page--;render()}};$('#next').onclick=()=>{if(page<pdf.numPages){page++;render()}};
 $('#home').onclick=()=>{$('#library').hidden=false;$('#reader-shell').hidden=true;$('#wordbook-view').hidden=true;$('#home').hidden=true;$('#toc').hidden=true;$('#prev').hidden=true;$('#next').hidden=true;$('#counter').textContent='';$('#title').textContent='';closeEditor();renderCards()};
