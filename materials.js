@@ -6,6 +6,11 @@ const folders={
   scripts:['SPOKEN FILES','Scripts','유튜브 스크립트에서 표현과 따라할 문장을 모으세요.'],
   essays:['WRITING FILES','Essays','모범 에세이에서 표현을 찾고 내 문장으로 다듬어 보세요.']
 };
+const saveGuides={
+  news:'핵심 원인·변화를 설명하는 개념과 다시 쓸 어휘 조합을 저장해요. 예: drive up energy demand',
+  scripts:'들으면 알지만 직접 말할 때 안 나오는 표현 덩어리를 저장해요. 예: get butterflies in my stomach',
+  essays:'주장·이유·반론을 더 정확히 쓰게 해 주는 표현을 저장해요. 예: put a strain on household budgets'
+};
 export function sentenceAround(text,start,end){
   if(!text||start<0)return '';
   if(Intl.Segmenter){
@@ -61,7 +66,7 @@ async function fetchArticle(url){
 }
 
 export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak}){
-  let category='academic',current=null,pending=null,loadingId=0;
+  let category='academic',current=null,pending=null,loadingId=0,materialPanel='study';
   const save=()=>{if(!current)return;current.updatedAt=Date.now();saveItems();renderMarks()};
   const input=(label,value,change,tag='textarea')=>{
     const wrapper=document.createElement('label'),caption=document.createElement('span'),field=document.createElement(tag);
@@ -128,6 +133,16 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     current=null;pending=null;loadingId++;
     $('#material-view').hidden=true;
   }
+  function setMaterialPanel(panel){
+    materialPanel=panel;
+    for(const tab of document.querySelectorAll('#material-record-tabs button')){
+      const selected=tab.dataset.materialPanel===panel;
+      tab.classList.toggle('active',selected);tab.setAttribute('aria-selected',String(selected));
+    }
+    $('#news-record').hidden=panel!=='study'||current?.category!=='news';
+    $('#study-record').hidden=panel!=='study'||current?.category==='news';
+    $('#expression-record').hidden=panel!=='expressions';
+  }
   function open(item){
     current=item;pending=null;activate(item);
     $('#material-view').hidden=false;
@@ -144,8 +159,9 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       iframe.title=item.title;iframe.loading='lazy';iframe.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
       iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.allowFullscreen=true;video.append(iframe);
     }
-    $('#news-record').hidden=item.category!=='news';
-    $('#expression-record').hidden=false;
+    $('#material-save-guide').textContent=saveGuides[item.category]||'';
+    $('#material-selection-guide').textContent=saveGuides[item.category]||'';
+    setMaterialPanel(item.category==='news'?'study':'expressions');
     $('#expression-heading').textContent=item.category==='essays'?'Essay Expressions':item.category==='news'?'Article Expressions':'Saved Expressions';
     $('#expression-hint').textContent=item.category==='essays'?'본문에서 표현을 선택해 메모와 더 세련된 표현을 남겨보세요.':item.category==='news'?'기사에서 배우고 싶은 단어나 표현을 선택해 저장하세요.':'스크립트에서 표현이나 따라하고 싶은 문장을 선택해 저장하세요.';
     renderBody();renderNotes();
@@ -178,7 +194,13 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   function renderNotes(){
     if(!current)return;
     if(current.category==='news')renderNews();
+    else renderStudy();
     renderExpressions();
+  }
+  function renderStudy(){
+    $('#study-heading').textContent=current.category==='scripts'?'Speaking Notes':'Writing Notes';
+    $('#study-hint').textContent=current.category==='scripts'?'새 표현을 내 이야기로 말해본 내용을 적어보세요.':'내 글에 적용하고 싶은 주장이나 표현을 적어보세요.';
+    $('#study-note').value=current.studyNote||'';
   }
   function renderNews(){
     const summary=$('#news-summary');summary.replaceChildren();
@@ -252,7 +274,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     current.expressions.push(entry);
     pending=null;window.getSelection()?.removeAllRanges();
     $('#material-selection-actions').hidden=true;
-    save();renderExpressions();
+    save();renderExpressions();setMaterialPanel('expressions');
     $('#expression-list').lastElementChild?.scrollIntoView({block:'nearest',behavior:'smooth'});
     status(kind==='memo'?'메모 밑줄을 저장했어요.':kind==='mimic'?'따라할 문장을 저장했어요.':'표현을 저장했어요.');
     if(kind!=='memo'&&translate&&entry.quote.length<250&&/[A-Za-z]/.test(entry.quote)){
@@ -283,6 +305,8 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     }
   }
   document.querySelectorAll('#library-tabs button').forEach(tab=>tab.onclick=()=>setCategory(tab.dataset.category));
+  document.querySelectorAll('#material-record-tabs button').forEach(tab=>tab.onclick=()=>setMaterialPanel(tab.dataset.materialPanel));
+  $('#study-note').oninput=event=>{if(!current)return;current.studyNote=event.target.value;save()};
   $('#archive-back').onclick=showArchive;
   $('#material-form').onsubmit=event=>{
     event.preventDefault();
@@ -324,5 +348,5 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(!current||!confirm('이 자료와 기록을 삭제할까요?'))return;
     const deleted=current;close();deleteItem(deleted.id);activate(null);setCategory(deleted.category);status('자료를 삭제했어요.');
   };
-  return {setCategory,showArchive,renderCards,open,close,getCategory:()=>category,openEntry:(item,entry)=>{open(item);const mark=[...$('#material-body').querySelectorAll('mark')].find(element=>element.dataset.entryIds.split(',').includes(entry.id));mark?.scrollIntoView({block:'center',behavior:'smooth'});document.querySelector('[data-saved-id="'+entry.id+'"]')?.classList.add('selected')},refresh:()=>{if(current){const next=getItems().find(item=>item.id===current.id&&!item.deletedAt);if(next)open(next);else close()}renderCards()}};
+  return {setCategory,showArchive,renderCards,open,close,getCategory:()=>category,openEntry:(item,entry)=>{open(item);setMaterialPanel('expressions');const mark=[...$('#material-body').querySelectorAll('mark')].find(element=>element.dataset.entryIds.split(',').includes(entry.id));mark?.scrollIntoView({block:'center',behavior:'smooth'});document.querySelector('[data-saved-id="'+entry.id+'"]')?.classList.add('selected')},refresh:()=>{if(current){const next=getItems().find(item=>item.id===current.id&&!item.deletedAt);if(next)open(next);else close()}renderCards()}};
 }
