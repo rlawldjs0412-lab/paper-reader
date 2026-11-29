@@ -1,7 +1,8 @@
 import * as pdfjs from './pdf.min.mjs';
-import {createMaterialUI,sentenceAround} from './materials.js?v=20261129-edit-title';
+import {createMaterialUI,sentenceAround} from './materials.js?v=20261129-back-essay';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
+const folderBackLabel=category=>'← '+({academic:'논문',news:'기사',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
 const cloud=window.supabase.createClient('https://vopgmwxirlkzmkwawsey.supabase.co','sb_publishable_SbPu-UEo-bN4Xpgv7fushw_DjedtQZ0');
 let signedIn=null,cloudTimer,syncing=false;
 let pdf, page=1, key='first-paper', notes=[], draft=null, type='word';
@@ -103,9 +104,11 @@ materialUI=createMaterialUI({
   openSaved:openSavedQuote,
   addReviewContext:addDuplicateContext,
   practiceSaved:practiceSavedTerm,
+  renderAcademicCards:renderCards,
   activate:item=>{
     $('#library').hidden=!!item;$('#reader-shell').hidden=true;$('#wordbook-view').hidden=true;
     $('#material-view').hidden=!item;$('#home').hidden=!item;$('#title').textContent=item?.title||'';
+    if(item)$('#home').textContent=folderBackLabel(item.category);
     $('#toc').hidden=true;$('#prev').hidden=true;$('#next').hidden=true;$('#counter').textContent='';
     $('#pdf-upload').hidden=!!item||materialUI.getCategory()!=='academic';
   }
@@ -157,7 +160,7 @@ async function renderToc(doc){
   await addItems(outline,0);
 }
 $('#toc').onchange=event=>{const target=Number(event.target.value);if(target>=1&&target<=pdf.numPages){page=target;render()}event.target.value=''};
-async function open(source,id,title){try{pdf=await pdfjs.getDocument(source).promise;key=id;page=1;$('#title').textContent=title;$('#library').hidden=true;$('#wordbook-view').hidden=true;$('#reader-shell').hidden=false;$('#home').hidden=false;$('#toc').hidden=false;$('#prev').hidden=false;$('#next').hidden=false;load();loadSummary();await render();renderToc(pdf).catch(error=>{console.error(error);$('#toc').replaceChildren(new Option('목차를 읽지 못했어요',''))});status('본문에서 텍스트를 선택해 보세요.')}catch(e){console.error(e);status('이 링크의 PDF를 열지 못했어요. PDF 파일로 추가해 주세요.')}}
+async function open(source,id,title){try{pdf=await pdfjs.getDocument(source).promise;key=id;page=1;$('#title').textContent=title;$('#library').hidden=true;$('#wordbook-view').hidden=true;$('#reader-shell').hidden=false;$('#home').hidden=false;$('#home').textContent=folderBackLabel('academic');$('#toc').hidden=false;$('#prev').hidden=false;$('#next').hidden=false;load();loadSummary();await render();renderToc(pdf).catch(error=>{console.error(error);$('#toc').replaceChildren(new Option('목차를 읽지 못했어요',''))});status('본문에서 텍스트를 선택해 보세요.')}catch(e){console.error(e);status('이 링크의 PDF를 열지 못했어요. PDF 파일로 추가해 주세요.')}}
 async function render(){
   if(!pdf)return;closeEditor();
   const current=page, p=await pdf.getPage(page);if(current!==page)return;
@@ -449,6 +452,7 @@ async function speakWord(word){
 function renderWordbook(){
   $('#wordbook-view').dataset.category=collectionCategory;
   $('#wordbook-view').dataset.collectionType=collectionType;
+  $('#home').textContent=folderBackLabel(collectionCategory);
   for(const tab of document.querySelectorAll('#collection-tabs button')){
     const selected=tab.dataset.collection===collectionCategory;tab.classList.toggle('active',selected);tab.setAttribute('aria-selected',String(selected));
   }
@@ -806,8 +810,16 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeEditor(
 $('#save').onclick=async()=>{if(!draft)return;if(type!=='memo'&&!draft.id&&findSavedQuote(type==='word'?'term':'sentence',draft.quote)){choose(type);status('이미 저장된 내용이에요. 처음 저장한 곳을 확인해 주세요.');return}const selectedDraft=draft,selectedType=type,selectedLookup=lookupId;let meaning=type==='memo'?'':$('#meaning').value.trim();if(type==='word'&&!meaning){$('#save').disabled=true;try{meaning=await translationPromise}finally{$('#save').disabled=false}if(draft!==selectedDraft||type!==selectedType||lookupId!==selectedLookup)return;meaning=$('#meaning').value.trim()||meaning}const memo=type==='memo'?$('#memo').value.trim():(draft.memo||'');let section=draft.section||'';if(type==='memo'){const tagText=$('#tag-search').value.trim(),tag=sections.find(s=>s[1].toLowerCase()===tagText.toLowerCase());if(tagText&&!tag){status('목록에서 태그를 선택해 주세요.');$('#tag-search').focus();return}section=tag?.[0]||'';if(!memo&&!section){status('메모를 적거나 논문 정리 태그를 선택해 주세요.');return}}const quote=type==='word'?draft.quote.toLowerCase():draft.quote;if(draft.id){Object.assign(draft,{quote,type,meaning,memo,section})}else notes.push({...draft,quote,id:crypto.randomUUID(),createdAt:Date.now(),type,meaning,memo,section});if(type==='word'&&meaning&&/^[a-zA-Z-]+$/.test(quote)){wordbook[quote]=meaning;localStorage.setItem('reader:wordbook',JSON.stringify(wordbook))}persist();draw();list();renderTags();closeEditor();status('본문에 저장했어요.')};
 $('#remove').onclick=()=>{notes=notes.filter(n=>n.id!==draft?.id);persist();draw();list();renderTags();closeEditor()};
 $('#prev').onclick=()=>{if(page>1){page--;render()}};$('#next').onclick=()=>{if(page<pdf.numPages){page++;render()}};
-$('#home').onclick=()=>{$('#library').hidden=false;$('#reader-shell').hidden=true;$('#wordbook-view').hidden=true;materialUI.close();materialUI.showArchive();$('#home').hidden=true;$('#toc').hidden=true;$('#prev').hidden=true;$('#next').hidden=true;$('#counter').textContent='';$('#title').textContent='';closeEditor();renderCards()};
-$('#brand-home').onclick=()=>$('#home').click();
+function returnToLibrary(category){
+  $('#library').hidden=false;$('#reader-shell').hidden=true;$('#wordbook-view').hidden=true;
+  materialUI.close();
+  if(category)materialUI.setCategory(category);
+  else materialUI.showArchive();
+  $('#home').hidden=true;$('#toc').hidden=true;$('#prev').hidden=true;$('#next').hidden=true;
+  $('#counter').textContent='';$('#title').textContent='';closeEditor();
+}
+$('#home').onclick=()=>returnToLibrary(!$('#reader-shell').hidden?'academic':!$('#material-view').hidden?$('#material-view').dataset.category:!$('#wordbook-view').hidden?collectionCategory:null);
+$('#brand-home').onclick=()=>returnToLibrary(null);
 $('#add-form').onsubmit=e=>{e.preventDefault();const raw=$('#pdf-url').value.trim();let url;try{url=new URL(raw);if(!['https:','http:'].includes(url.protocol))throw Error()}catch{status('올바른 PDF 링크를 넣어 주세요.');return}const source=url.href;if(source.includes('10.1073/pnas.2422633122')){$('#pdf-url').value='';openPaper(first).then(()=>status('학술지 PDF 링크가 차단되어 저자가 공개한 PDF로 열었어요.'));return}if(papers.some(p=>p.source===source)){status('이미 추가된 링크예요.');return}const title=decodeURIComponent(url.pathname.split('/').pop()||'새 논문');papers.push({id:crypto.randomUUID(),title,kind:'url',source});savePapers();renderCards();$('#pdf-url').value='';status('논문 카드가 추가됐어요.')};
 $('#upload').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.type!=='application/pdf'&&!f.name.toLowerCase().endsWith('.pdf')){status('PDF를 선택해 주세요.');return}try{const id=crypto.randomUUID();await storeFile(id,f);papers.push({id,title:f.name,kind:'file'});savePapers();if(signedIn)await uploadPDF(id,f);renderCards();status('PDF 카드가 저장됐어요.')}catch(error){console.error(error);status('PDF 저장에 실패했어요.')}e.target.value=''};
 savePapers();renderCards();

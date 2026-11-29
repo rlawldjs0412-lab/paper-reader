@@ -4,7 +4,7 @@ const folders={
   academic:['ACADEMIC FILES','Academic Articles','PDF로 논문을 읽고 질문, 방법, 결과를 기록하세요.'],
   news:['EXPLAINER FILES','News','해설기사를 읽고 네 문장 요약과 개념 해설을 남기세요.'],
   scripts:['SPOKEN FILES','Scripts','유튜브 스크립트에서 표현과 따라할 문장을 모으세요.'],
-  essays:['WRITING FILES','Essays','모범 에세이에서 표현을 찾고 내 문장으로 다듬어 보세요.']
+  essays:['WRITING FILES','Essays','내 에세이를 쓰거나 다른 에세이를 가져와 표현을 공부하세요.']
 };
 const saveGuides={
   news:'핵심 원인·변화를 설명하는 개념과 다시 쓸 어휘 조합을 저장해요. 예: drive up energy demand',
@@ -65,7 +65,7 @@ async function fetchArticle(url){
     return {title:(data.data?.title||data.title||'').trim(),body};
 }
 
-export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak,findSaved,openSaved,addReviewContext,practiceSaved}){
+export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak,findSaved,openSaved,addReviewContext,practiceSaved,renderAcademicCards}){
   let category='academic',current=null,pending=null,loadingId=0,materialPanel='study',selectedDuplicate=null,selectedTerm=null;
   const save=()=>{if(!current)return;current.updatedAt=Date.now();saveItems();renderMarks()};
   const input=(label,value,change,tag='textarea')=>{
@@ -74,6 +74,12 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     wrapper.append(caption,field);return wrapper;
   };
   const button=(text,click)=>{const element=document.createElement('button');element.type='button';element.textContent=text;element.onclick=click;return element};
+  function updateEssayForm(origin){
+    $('#library').dataset.essayOrigin=origin;
+    $('#material-text-label').firstChild.textContent=origin==='mine'?'내 에세이 본문':'가져온 에세이 본문';
+    $('#material-text').placeholder=origin==='mine'?'여기에서 내 에세이를 작성해 보세요.':'다른 에세이의 본문을 붙여넣으세요.';
+    $('#material-form-hint').textContent=origin==='mine'?'내 글은 언제든 제목·본문 수정에서 이어 쓸 수 있어요.':'다른 에세이의 본문을 붙여넣어 저장하세요.';
+  }
 
   function setCategory(next){
     category=next;
@@ -92,14 +98,16 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     $('#pdf-upload').hidden=category!=='academic';
     $('#material-url-label').hidden=category==='essays';
     $('#material-text-label').hidden=category!=='essays';
+    $('#essay-source-choice').hidden=category!=='essays';
     $('#material-url').required=category==='news'||category==='scripts';
     $('#material-text').required=category==='essays';
     $('#material-title-label').firstChild.textContent=category==='essays'?'제목':'제목 (선택)';
     $('#material-title').required=category==='essays';
-    $('#material-form-hint').textContent=category==='news'?'기사 링크로 본문을 추출합니다. 열리지 않으면 직접 붙여넣을 수 있어요.':category==='scripts'?'유튜브 링크를 추가한 뒤 스크립트를 직접 붙여넣으세요.':category==='essays'?'모범 에세이 본문을 붙여넣으세요.':'';
+    $('#material-form-hint').textContent=category==='news'?'기사 링크로 본문을 추출합니다. 열리지 않으면 직접 붙여넣을 수 있어요.':category==='scripts'?'유튜브 링크를 추가한 뒤 스크립트를 직접 붙여넣으세요.':'';
+    if(category==='essays')updateEssayForm(document.querySelector('input[name="essay-origin"]:checked')?.value||'reference');
     $('#material-url-label').firstChild.textContent=category==='scripts'?'유튜브 링크':'기사 링크';
     $('#material-submit').textContent=category==='news'?'기사 가져오기':'추가하기';
-    renderCards();
+    if(category==='academic')renderAcademicCards();else renderCards();
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
       $('#category-shell').animate([{opacity:.55,transform:'translateY(-20px) rotate(-.5deg)'},{opacity:1,transform:'translateY(0) rotate(0)'}],{duration:400,easing:'cubic-bezier(.2,.7,.2,1)'});
     }
@@ -119,13 +127,13 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       const card=button('',()=>open(item));
       card.className='card material-card';
       const label=document.createElement('small'),title=document.createElement('strong'),detail=document.createElement('span');
-      label.textContent=labels[item.category];title.textContent=item.title;
+      label.textContent=item.category==='essays'?(item.essayOrigin==='mine'?'Essays · 내가 작성':'Essays · 가져온 에세이'):labels[item.category];title.textContent=item.title;
       detail.textContent=item.body?.trim()?item.body.trim().slice(0,130):'본문을 추가해 주세요';
       card.append(label,title,detail);root.append(card);
     }
     if(!root.children.length){
       const empty=document.createElement('p');empty.className='library-empty';
-      empty.textContent=category==='news'?'기사 링크를 추가해 보세요.':category==='scripts'?'유튜브 영상을 추가해 보세요.':'모범 에세이를 추가해 보세요.';
+      empty.textContent=category==='news'?'기사 링크를 추가해 보세요.':category==='scripts'?'유튜브 영상을 추가해 보세요.':'내 에세이를 쓰거나 다른 에세이를 가져와 보세요.';
       root.append(empty);
     }
   }
@@ -148,8 +156,9 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     pending=null;selectedDuplicate=null;selectedTerm=null;activate(item);
     $('#material-view').hidden=false;
     $('#material-view').dataset.category=item.category;
+    $('#material-view').dataset.essayOrigin=item.essayOrigin||'reference';
     $('#material-heading').textContent=item.title;
-    $('#material-kind').textContent=labels[item.category];
+    $('#material-kind').textContent=item.category==='essays'?(item.essayOrigin==='mine'?'Essays · 내가 작성':'Essays · 가져온 에세이'):labels[item.category];
     $('#material-source').hidden=!item.url;
     if(item.url)$('#material-source').href=item.url;
     $('#material-selection-actions').hidden=true;
@@ -179,6 +188,8 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   function showEditPanel(focus='title'){
     if(!current)return;
     $('#material-edit-title').value=current.title||'';
+    $('#material-edit-essay-origin-wrap').hidden=current.category!=='essays';
+    $('#material-edit-essay-origin').value=current.essayOrigin||'reference';
     $('#material-edit-text').value=current.body||'';
     $('#material-edit-panel').hidden=false;
     $(focus==='body'?'#material-edit-text':'#material-edit-title').focus();
@@ -343,6 +354,8 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     }
   }
   document.querySelectorAll('#library-tabs button').forEach(tab=>tab.onclick=()=>setCategory(tab.dataset.category));
+  document.querySelectorAll('input[name="essay-origin"]').forEach(radio=>radio.onchange=()=>updateEssayForm(radio.value));
+  $('#material-edit-essay-origin').onchange=event=>{$('#material-view').dataset.essayOrigin=event.target.value};
   document.querySelectorAll('#material-record-tabs button').forEach(tab=>tab.onclick=()=>setMaterialPanel(tab.dataset.materialPanel));
   $('#study-note').oninput=event=>{if(!current)return;current.studyNote=event.target.value;save()};
   $('#archive-back').onclick=showArchive;
@@ -352,8 +365,9 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(category==='scripts'&&!youtubeId(url)){status('올바른 유튜브 링크를 넣어 주세요.');return}
     if(category==='news'){try{const parsed=new URL(url);if(!['https:','http:'].includes(parsed.protocol))throw Error()}catch{status('올바른 기사 링크를 넣어 주세요.');return}}
     if(category==='news'&&getItems().some(item=>item.category==='news'&&!item.deletedAt&&item.url===url)){status('이미 추가한 기사예요.');return}
-    const item={id:crypto.randomUUID(),category,title:providedTitle||(category==='news'?new URL(url).hostname:'YouTube Script'),url:category==='essays'?'':url,body:category==='essays'?body:'',videoId:category==='scripts'?youtubeId(url):null,summary:'',concepts:category==='news'?[{id:crypto.randomUUID(),term:'',explanation:''}]:[],expressions:[],updatedAt:Date.now()};
-    addItem(item);$('#material-form').reset();open(item);
+    const essayOrigin=category==='essays'?document.querySelector('input[name="essay-origin"]:checked')?.value||'reference':null;
+    const item={id:crypto.randomUUID(),category,title:providedTitle||(category==='news'?new URL(url).hostname:'YouTube Script'),url:category==='essays'?'':url,body:category==='essays'?body:'',essayOrigin,videoId:category==='scripts'?youtubeId(url):null,summary:'',concepts:category==='news'?[{id:crypto.randomUUID(),term:'',explanation:''}]:[],expressions:[],updatedAt:Date.now()};
+    addItem(item);$('#material-form').reset();if(category==='essays')updateEssayForm('reference');open(item);
     if(category==='news')retrieve(item);
     else if(category==='scripts')showEditPanel('body');
   };
@@ -372,12 +386,16 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   $('#save-mimic').onclick=()=>saveSelection('mimic');
   $('#add-concept').onclick=()=>{if(!current)return;current.concepts??=[];current.concepts.push({id:crypto.randomUUID(),term:'',explanation:''});save();renderNews();$('#news-concepts').lastElementChild?.querySelector('input')?.focus()};
   $('#material-edit').onclick=()=>showEditPanel();
-  $('#material-edit-cancel').onclick=()=>$('#material-edit-panel').hidden=true;
   $('#material-edit-save').onclick=()=>{
     if(!current)return;
     const title=$('#material-edit-title').value.trim(),body=$('#material-edit-text').value.trim();
     if(!title){status('제목을 적어 주세요.');$('#material-edit-title').focus();return}
     current.title=title;
+    if(current.category==='essays'){
+      current.essayOrigin=$('#material-edit-essay-origin').value;
+      $('#material-view').dataset.essayOrigin=current.essayOrigin;
+      $('#material-kind').textContent=current.essayOrigin==='mine'?'Essays · 내가 작성':'Essays · 가져온 에세이';
+    }
     if(body!==current.body){
       current.body=body;
       for(const entry of current.expressions||[]){
@@ -390,6 +408,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     save();$('#material-heading').textContent=title;document.querySelector('header #title').textContent=title;
     renderBody();renderCards();$('#material-edit-panel').hidden=true;status('제목과 본문을 저장했어요.');
   };
+  $('#material-edit-cancel').onclick=()=>{if(current)$('#material-view').dataset.essayOrigin=current.essayOrigin||'reference';$('#material-edit-panel').hidden=true};
   $('#material-retry').onclick=()=>retrieve(current);
   $('#material-delete').onclick=()=>{
     if(!current||!confirm('이 자료와 기록을 삭제할까요?'))return;
