@@ -1,4 +1,5 @@
 import * as pdfjs from './pdf.min.mjs';
+import {createMaterialUI} from './materials.js';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const cloud=window.supabase.createClient('https://vopgmwxirlkzmkwawsey.supabase.co','sb_publishable_SbPu-UEo-bN4Xpgv7fushw_DjedtQZ0');
@@ -48,6 +49,8 @@ document.querySelectorAll('[data-panel]').forEach(button=>button.onclick=()=>{
 });
 const first={id:'first-paper',title:'Generative AI Without Guardrails Can Harm Learning',kind:'bundled',source:'./education_llm.pdf'};
 let papers=[];
+let materials=[];
+let materialUI;
 let wordbook={};
 let favorites={};
 try{wordbook=JSON.parse(localStorage.getItem('reader:wordbook'))||{}}catch{wordbook={}}
@@ -55,10 +58,12 @@ try{favorites=JSON.parse(localStorage.getItem('reader:favorites'))||{}}catch{fav
 for(let i=0;i<localStorage.length;i++){const itemKey=localStorage.key(i);if(!itemKey.startsWith('reader:')||itemKey.startsWith('reader:summary:'))continue;try{const items=JSON.parse(localStorage.getItem(itemKey));if(Array.isArray(items))for(const item of items)if(item.type==='word'&&item.meaning&&/^[a-zA-Z-]+$/.test(item.quote))wordbook[item.quote.toLowerCase()]??=item.meaning}catch{}}
 localStorage.setItem('reader:wordbook',JSON.stringify(wordbook));
 try{papers=JSON.parse(localStorage.getItem('reader:papers'))||[]}catch{papers=[]}
+try{materials=JSON.parse(localStorage.getItem('reader:materials'))||[]}catch{materials=[]}
 if(!papers.some(p=>p.id===first.id))papers.unshift(first);
 function savePapers(){localStorage.setItem('reader:papers',JSON.stringify(papers));queueCloudSave()}
 function renderCards(){
   const root=$('#cards');root.replaceChildren();
+  if(materialUI?.getCategory()!=='academic'){materialUI.renderCards();return}
   for(const paper of papers){
     const card=document.createElement('button');card.className='card';
     const label=document.createElement('small'),title=document.createElement('strong'),detail=document.createElement('span');
@@ -84,6 +89,19 @@ async function openPaper(paper){
   if(typeof paper.source==='string'&&paper.source.includes('10.1073/pnas.2422633122'))status('학술지 PDF 링크가 차단되어 저자가 공개한 PDF로 열었어요.');
 }
 const status=s=>{$('#status').textContent=s};
+materialUI=createMaterialUI({
+  getItems:()=>materials,
+  addItem:item=>{materials.push(item);localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()},
+  saveItems:()=>{localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()},
+  deleteItem:id=>{const item=materials.find(value=>value.id===id);if(item){item.deletedAt=Date.now();item.updatedAt=item.deletedAt}localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()},
+  status,
+  activate:item=>{
+    $('#library').hidden=!!item;$('#reader-shell').hidden=true;$('#wordbook-view').hidden=true;
+    $('#material-view').hidden=!item;$('#home').hidden=!item;$('#title').textContent=item?.title||'';
+    $('#toc').hidden=true;$('#prev').hidden=true;$('#next').hidden=true;$('#counter').textContent='';
+    $('#pdf-upload').hidden=!!item||materialUI.getCategory()!=='academic';
+  }
+});
 function persist(){localStorage.setItem('reader:'+key,JSON.stringify(notes));queueCloudSave()}
 function load(){try{notes=(JSON.parse(localStorage.getItem('reader:'+key))||[]).map(n=>({...n,type:n.type==='translation'?'sentence':n.type==='insight'?'memo':n.type}))}catch{notes=[]}list();renderTags()}
 async function renderToc(doc){
@@ -440,7 +458,7 @@ $('#review-reveal').onclick=()=>{revealed=!revealed;renderReview()};
 $('#review-next').onclick=()=>{reviewIndex=(reviewIndex+1)%reviewItems.length;revealed=false;renderReview()};
 $('#review-close').onclick=closeReview;
 $('#open-wordbook').onclick=()=>{
-  closeEditor();$('#library').hidden=true;$('#reader-shell').hidden=true;$('#wordbook-view').hidden=false;
+  closeEditor();materialUI.close();$('#library').hidden=true;$('#reader-shell').hidden=true;$('#wordbook-view').hidden=false;
   $('#home').hidden=false;$('#toc').hidden=true;$('#prev').hidden=true;$('#next').hidden=true;
   $('#counter').textContent='';$('#title').textContent='';refreshPaperFilter();closeReview();
   fillMissingWordMeanings().catch(console.error);fillMissingWordContexts().catch(console.error);
@@ -552,16 +570,16 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeEditor(
 $('#save').onclick=async()=>{if(!draft)return;if(type==='word'&&!draft.id&&collectedWords().some(item=>item.word===draft.quote.trim().toLowerCase())){status('이미 단어장에 있는 단어예요. 복습하고 와요!');return}const selectedDraft=draft,selectedType=type,selectedLookup=lookupId;let meaning=type==='memo'?'':$('#meaning').value.trim();if(type==='word'&&!meaning){$('#save').disabled=true;try{meaning=await translationPromise}finally{$('#save').disabled=false}if(draft!==selectedDraft||type!==selectedType||lookupId!==selectedLookup)return;meaning=$('#meaning').value.trim()||meaning}const memo=type==='memo'?$('#memo').value.trim():(draft.memo||'');let section=draft.section||'';if(type==='memo'){const tagText=$('#tag-search').value.trim(),tag=sections.find(s=>s[1].toLowerCase()===tagText.toLowerCase());if(tagText&&!tag){status('목록에서 태그를 선택해 주세요.');$('#tag-search').focus();return}section=tag?.[0]||'';if(!memo&&!section){status('메모를 적거나 논문 정리 태그를 선택해 주세요.');return}}const quote=type==='word'?draft.quote.toLowerCase():draft.quote;if(draft.id){Object.assign(draft,{quote,type,meaning,memo,section})}else notes.push({...draft,quote,id:crypto.randomUUID(),createdAt:Date.now(),type,meaning,memo,section});if(type==='word'&&meaning&&/^[a-zA-Z-]+$/.test(quote)){wordbook[quote]=meaning;localStorage.setItem('reader:wordbook',JSON.stringify(wordbook))}persist();draw();list();renderTags();closeEditor();status('본문에 저장했어요.')};
 $('#remove').onclick=()=>{notes=notes.filter(n=>n.id!==draft?.id);persist();draw();list();renderTags();closeEditor()};
 $('#prev').onclick=()=>{if(page>1){page--;render()}};$('#next').onclick=()=>{if(page<pdf.numPages){page++;render()}};
-$('#home').onclick=()=>{$('#library').hidden=false;$('#reader-shell').hidden=true;$('#wordbook-view').hidden=true;$('#home').hidden=true;$('#toc').hidden=true;$('#prev').hidden=true;$('#next').hidden=true;$('#counter').textContent='';$('#title').textContent='';closeEditor();renderCards()};
+$('#home').onclick=()=>{$('#library').hidden=false;$('#reader-shell').hidden=true;$('#wordbook-view').hidden=true;materialUI.close();materialUI.showArchive();$('#home').hidden=true;$('#toc').hidden=true;$('#prev').hidden=true;$('#next').hidden=true;$('#counter').textContent='';$('#title').textContent='';closeEditor();renderCards()};
 $('#add-form').onsubmit=e=>{e.preventDefault();const raw=$('#pdf-url').value.trim();let url;try{url=new URL(raw);if(!['https:','http:'].includes(url.protocol))throw Error()}catch{status('올바른 PDF 링크를 넣어 주세요.');return}const source=url.href;if(source.includes('10.1073/pnas.2422633122')){$('#pdf-url').value='';openPaper(first).then(()=>status('학술지 PDF 링크가 차단되어 저자가 공개한 PDF로 열었어요.'));return}if(papers.some(p=>p.source===source)){status('이미 추가된 링크예요.');return}const title=decodeURIComponent(url.pathname.split('/').pop()||'새 논문');papers.push({id:crypto.randomUUID(),title,kind:'url',source});savePapers();renderCards();$('#pdf-url').value='';status('논문 카드가 추가됐어요.')};
 $('#upload').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.type!=='application/pdf'&&!f.name.toLowerCase().endsWith('.pdf')){status('PDF를 선택해 주세요.');return}try{const id=crypto.randomUUID();await storeFile(id,f);papers.push({id,title:f.name,kind:'file'});savePapers();if(signedIn)await uploadPDF(id,f);renderCards();status('PDF 카드가 저장됐어요.')}catch(error){console.error(error);status('PDF 저장에 실패했어요.')}e.target.value=''};
 savePapers();renderCards();
 function snapshot(){
-  const data={papers,wordbook,favorites,notes:{},summaries:{}};
+  const data={papers,materials,wordbook,favorites,notes:{},summaries:{}};
   for(let i=0;i<localStorage.length;i++){
     const entry=localStorage.key(i);
     if(entry.startsWith('reader:summary:')){try{data.summaries[entry.slice(15)]=JSON.parse(localStorage.getItem(entry))}catch{}}
-    else if(entry.startsWith('reader:')&&!['reader:papers','reader:wordbook','reader:favorites','reader:cloud-owner'].includes(entry)){
+    else if(entry.startsWith('reader:')&&!['reader:papers','reader:materials','reader:wordbook','reader:favorites','reader:cloud-owner'].includes(entry)){
       try{const value=JSON.parse(localStorage.getItem(entry));if(Array.isArray(value))data.notes[entry.slice(7)]=value}catch{}
     }
   }
@@ -569,22 +587,29 @@ function snapshot(){
 }
 function mergeState(remote,local){
   // shortcut: local values win on conflicts; use per-record revisions when editing from multiple devices.
-  const combined={papers:[],wordbook:{...remote.wordbook,...local.wordbook},favorites:{...remote.favorites},notes:{...remote.notes},summaries:{...remote.summaries}};
+  const combined={papers:[],materials:[],wordbook:{...remote.wordbook,...local.wordbook},favorites:{...remote.favorites},notes:{...remote.notes},summaries:{...remote.summaries}};
   for(const [word,state] of Object.entries(local.favorites||{}))if(!combined.favorites[word]||state.updatedAt>=combined.favorites[word].updatedAt)combined.favorites[word]=state;
   const cards=new Map([...(remote.papers||[]),...(local.papers||[])].map(p=>[p.id,p]));
   combined.papers=[...cards.values()];
+  const resources=new Map();
+  for(const item of [...(remote.materials||[]),...(local.materials||[])]){
+    const previous=resources.get(item.id);
+    if(!previous||item.updatedAt>=previous.updatedAt)resources.set(item.id,item);
+  }
+  combined.materials=[...resources.values()];
   for(const [id,items] of Object.entries(local.notes||{}))combined.notes[id]=[...new Map([...(remote.notes?.[id]||[]),...items].map(n=>[n.id,n])).values()];
   for(const [id,fields] of Object.entries(local.summaries||{}))combined.summaries[id]={...combined.summaries[id],...fields};
   return combined;
 }
 function applyState(data){
-  papers=data.papers||[first];wordbook=data.wordbook||{};favorites=data.favorites||{};
+  papers=data.papers||[first];materials=data.materials||[];wordbook=data.wordbook||{};favorites=data.favorites||{};
   localStorage.setItem('reader:papers',JSON.stringify(papers));
+  localStorage.setItem('reader:materials',JSON.stringify(materials));
   localStorage.setItem('reader:wordbook',JSON.stringify(wordbook));
   localStorage.setItem('reader:favorites',JSON.stringify(favorites));
   for(const [id,items] of Object.entries(data.notes||{}))localStorage.setItem('reader:'+id,JSON.stringify(items));
   for(const [id,fields] of Object.entries(data.summaries||{}))localStorage.setItem('reader:summary:'+id,JSON.stringify(fields));
-  renderCards();if(pdf){load();loadSummary();draw()}
+  materialUI.refresh();renderCards();if(pdf){load();loadSummary();draw()}
 }
 async function uploadPDF(id,file){
   const {error}=await cloud.storage.from('paper-pdfs').upload(signedIn.id+'/'+id+'.pdf',file,{contentType:'application/pdf'});
@@ -601,7 +626,7 @@ async function syncCloud(user){
   const {data,error}=await cloud.from('reader_state').select('data').eq('user_id',user.id).maybeSingle();
   if(error){syncing=false;status('온라인 기록을 불러오지 못했어요.');return}
   const owner=localStorage.getItem('reader:cloud-owner');
-  const local=owner&&owner!==user.id?{papers:[first],wordbook:{},favorites:{},notes:{},summaries:{}}:snapshot();
+  const local=owner&&owner!==user.id?{papers:[first],materials:[],wordbook:{},favorites:{},notes:{},summaries:{}}:snapshot();
   applyState(data?mergeState(data.data,local):local);
   localStorage.setItem('reader:cloud-owner',user.id);
   for(const paper of papers.filter(p=>p.kind==='file')){
