@@ -60,7 +60,7 @@ async function fetchArticle(url){
     return {title:(data.data?.title||data.title||'').trim(),body};
 }
 
-export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate}){
+export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak}){
   let category='academic',current=null,pending=null,loadingId=0;
   const save=()=>{if(!current)return;current.updatedAt=Date.now();saveItems();renderMarks()};
   const input=(label,value,change,tag='textarea')=>{
@@ -214,6 +214,11 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       card.append(input('내 메모',entry.memo,value=>{entry.memo=value;save()}));
       if(current.category==='essays'&&entry.kind!=='memo')card.append(input('더 세련된 표현',entry.refined,value=>{entry.refined=value;save()}));
       actions.className='material-note-actions';
+      if(entry.kind!=='memo'){
+        const listen=button('🔊 듣기',()=>speak(entry.quote));
+        listen.title=entry.quote+' 발음 듣기';listen.setAttribute('aria-label',entry.quote+' 발음 듣기');
+        actions.append(listen);
+      }
       actions.append(button('본문에서 보기',()=>{
         const mark=[...$('#material-body').querySelectorAll('mark')].find(element=>element.dataset.entryIds.split(',').includes(entry.id));
         mark?.scrollIntoView({block:'center',behavior:'smooth'});mark?.focus();

@@ -94,6 +94,10 @@ header button:not(#brand-home):hover{background:#3b4050}
 #reader-shell .record-tabs .active{background:var(--accent);border-color:var(--accent)}
 #reader-shell .hint,#reader-shell .summary-entry button{color:#65666d}
 #reader-shell .note{border-color:#d8d9e4}
+#reader-shell .note-row{position:relative;margin-bottom:8px}
+#reader-shell .note-row .note{margin-bottom:0;padding-right:47px;min-height:61px}
+#reader-shell .note-listen{position:absolute;right:9px;top:50%;transform:translateY(-50%);padding:6px;border:1px solid #d2d8f6;border-radius:8px;background:#fff;color:#324ddd;font-size:17px}
+#reader-shell .note-listen:hover{background:#e8ecff}
 #reader-shell .note small,#reader-shell .summary-step,#reader-shell .saved{color:#586bce}
 #reader-shell #add-entry{background:var(--accent-soft);border-color:#8c9be5;color:#3046ba}
 #reader-shell .tag{background:#edf0ff;border-color:#d0d7fa;color:#3046ba}
@@ -125,6 +129,7 @@ header button:not(#brand-home):hover{background:#3b4050}
 #material-view .material-note blockquote{color:var(--accent)}
 .material-context{padding:9px 11px;background:var(--tint);border-left:3px solid var(--accent);font-size:13px;line-height:1.55;color:#454750}
 #material-view .material-note.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--highlight)}
+#material-view .material-note-actions{flex-wrap:wrap}
 
 #wordbook-view{--accent:#324ddd;--accent-soft:#e8ecff;max-width:1100px;color:#22252d}
 #wordbook-view[data-category=news]{--accent:#d64141;--accent-soft:#fce9e5}
@@ -134,7 +139,14 @@ header button:not(#brand-home):hover{background:#3b4050}
 #wordbook-view .wordbook-head p{color:#66656c}
 #wordbook-view .wordbook-head button,#wordbook-view .word-actions button,#wordbook-view #review-panel button{color:var(--accent);border-color:#d7d4cc;background:#fff}
 #wordbook-view #review-start,#wordbook-view #review-next{background:var(--accent)!important;color:white!important;border-color:var(--accent)!important}
-#wordbook-view[data-category]:not([data-category=academic]) :is(#review-start,#study-toggle){display:none}
+#wordbook-view[data-category=scripts] #review-start,#wordbook-view:not([data-category=academic]) #study-toggle,#wordbook-view[data-collection-type=sentences] #study-toggle{display:none}
+#collection-type-tabs{display:flex;gap:8px;margin:10px 0 20px;padding-bottom:10px;border-bottom:1px solid #d8d5cd}
+#collection-type-tabs button{padding:10px 18px;border:1px solid #d8d5cd;border-radius:9px;background:#fff;color:#55555b;font-weight:700}
+#collection-type-tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+#wordbook-view #review-answer{display:block;width:100%;min-height:45px;margin:14px 0 8px;padding:10px;border:1px solid #d7d4cc;border-radius:8px;font:inherit;resize:vertical}
+#wordbook-view #review-answer[hidden]{display:none}
+#wordbook-view #review-term-answer{display:inline-block;width:clamp(90px,18vw,240px);height:36px;margin:0 3px;padding:2px 6px;border:0;border-bottom:2px solid var(--accent);border-radius:0;background:var(--accent-soft);font:inherit;text-align:center;color:#22252d}
+#wordbook-view #review-feedback{font-weight:700;color:var(--accent)}
 #collection-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:25px 0 16px}
 #collection-tabs button{min-height:56px;padding:9px 12px;text-align:left;border:0;border-radius:11px;color:white;font-weight:700;box-shadow:0 4px 0 #15171e2a;transition:transform .2s ease,box-shadow .2s ease}
 #collection-tabs button:nth-child(1){background:#324ddd}
