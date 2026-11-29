@@ -182,8 +182,10 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   }
   function renderNews(){
     const summary=$('#news-summary');summary.replaceChildren();
-    current.summary??=['','','',''];
-    for(let i=0;i<4;i++)summary.append(input((i+1)+'문장',current.summary[i],value=>{current.summary[i]=value;save()},'input'));
+    if(Array.isArray(current.summary))current.summary=current.summary.filter(Boolean).join('\n');
+    current.summary??='';
+    summary.append(input('내 기록',current.summary,value=>{current.summary=value;save()}));
+    summary.querySelector('textarea').placeholder='요약, 궁금한 점, 내 생각을 자유롭게 적어보세요.';
     const concepts=$('#news-concepts');concepts.replaceChildren();
     const updateConceptStatus=()=>{
       const completed=(current.concepts||[]).filter(entry=>entry.term?.trim()&&entry.explanation?.trim()).length;
@@ -288,7 +290,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(category==='scripts'&&!youtubeId(url)){status('올바른 유튜브 링크를 넣어 주세요.');return}
     if(category==='news'){try{const parsed=new URL(url);if(!['https:','http:'].includes(parsed.protocol))throw Error()}catch{status('올바른 기사 링크를 넣어 주세요.');return}}
     if(category==='news'&&getItems().some(item=>item.category==='news'&&!item.deletedAt&&item.url===url)){status('이미 추가한 기사예요.');return}
-    const item={id:crypto.randomUUID(),category,title:providedTitle||(category==='news'?new URL(url).hostname:'YouTube Script'),url:category==='essays'?'':url,body:category==='essays'?body:'',videoId:category==='scripts'?youtubeId(url):null,summary:['','','',''],concepts:category==='news'?[{id:crypto.randomUUID(),term:'',explanation:''}]:[],expressions:[],updatedAt:Date.now()};
+    const item={id:crypto.randomUUID(),category,title:providedTitle||(category==='news'?new URL(url).hostname:'YouTube Script'),url:category==='essays'?'':url,body:category==='essays'?body:'',videoId:category==='scripts'?youtubeId(url):null,summary:'',concepts:category==='news'?[{id:crypto.randomUUID(),term:'',explanation:''}]:[],expressions:[],updatedAt:Date.now()};
     addItem(item);$('#material-form').reset();open(item);
     if(category==='news')retrieve(item);
     else if(category==='scripts'){$('#material-edit-panel').hidden=false;$('#material-edit-text').value='';$('#material-edit-text').focus()}

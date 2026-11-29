@@ -65,6 +65,7 @@
 #material-side label{display:block;margin:12px 0;font-size:13px;font-weight:650}
 #material-side label span{display:block;margin-bottom:5px}
 #material-side textarea{min-height:75px;line-height:1.5}
+#news-summary textarea{min-height:220px;line-height:1.65}
 .material-note{padding:12px;margin:10px 0;background:#fff;border:1px solid #dbe4da;border-radius:10px}
 .material-note blockquote{margin:0 0 8px;color:#3d6448;font-size:14px;line-height:1.5}
 .material-note button{font-size:12px}
