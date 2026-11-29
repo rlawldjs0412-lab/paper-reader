@@ -65,8 +65,8 @@ async function fetchArticle(url){
     return {title:(data.data?.title||data.title||'').trim(),body};
 }
 
-export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak}){
-  let category='academic',current=null,pending=null,loadingId=0,materialPanel='study';
+export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak,findSaved,openSaved,addReviewContext,practiceSaved}){
+  let category='academic',current=null,pending=null,loadingId=0,materialPanel='study',selectedDuplicate=null,selectedTerm=null;
   const save=()=>{if(!current)return;current.updatedAt=Date.now();saveItems();renderMarks()};
   const input=(label,value,change,tag='textarea')=>{
     const wrapper=document.createElement('label'),caption=document.createElement('span'),field=document.createElement(tag);
@@ -130,7 +130,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     }
   }
   function close(){
-    current=null;pending=null;loadingId++;
+    current=null;pending=null;selectedDuplicate=null;selectedTerm=null;loadingId++;
     $('#material-view').hidden=true;
   }
   function setMaterialPanel(panel){
@@ -144,7 +144,8 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     $('#expression-record').hidden=panel!=='expressions';
   }
   function open(item){
-    current=item;pending=null;activate(item);
+    current=item;category=item.category;$('#library').dataset.category=category;
+    pending=null;selectedDuplicate=null;selectedTerm=null;activate(item);
     $('#material-view').hidden=false;
     $('#material-view').dataset.category=item.category;
     $('#material-heading').textContent=item.title;
@@ -187,7 +188,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       const mark=document.createElement('mark');mark.textContent=text.slice(start,end);
       mark.className=active.map(entry=>entry.kind||'expression').join(' ');
       mark.dataset.entryIds=active.map(entry=>entry.id).join(',');
-      mark.onclick=()=>document.querySelector('[data-saved-id="'+active[0].id+'"]')?.scrollIntoView({block:'center',behavior:'smooth'});
+      mark.onclick=()=>openExpression(active[0].id);
       root.append(mark);
     }
   }
@@ -222,33 +223,52 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       concepts.append(card);
     }
   }
-  function renderExpressions(){
-    const root=$('#expression-list');root.replaceChildren();
+  function openExpression(id){
+    setMaterialPanel('expressions');
+    const row=[...$('#expression-list').querySelectorAll('[data-saved-id]')].find(element=>element.dataset.savedId===id);
+    if(!row)return;
+    for(const other of $('#expression-list').querySelectorAll('.material-note-row')){
+      const selected=other===row;other.classList.toggle('open',selected);
+      other.querySelector('.material-note-detail').hidden=!selected;
+      other.querySelector('.material-note-summary').setAttribute('aria-expanded',String(selected));
+    }
+    row.scrollIntoView({block:'nearest',behavior:'smooth'});
+  }
+  function renderExpressions(openId){
+    const root=$('#expression-list');
+    openId??=root.querySelector('.material-note-row.open')?.dataset.savedId;
+    root.replaceChildren();
     for(const entry of current.expressions||[]){
-      const card=document.createElement('div'),quote=document.createElement('blockquote'),actions=document.createElement('div');
-      card.className='material-note';card.dataset.savedId=entry.id;
-      quote.textContent=({mimic:'따라할 문장',sentence:'문장',memo:'메모 밑줄',expression:'단어·표현'})[entry.kind]+' · '+entry.quote;
-      card.append(quote);
+      const card=document.createElement('div'),summary=button('',()=>{
+        if(card.classList.contains('open')){card.classList.remove('open');detail.hidden=true;summary.setAttribute('aria-expanded','false')}
+        else openExpression(entry.id);
+      }),detail=document.createElement('div'),actions=document.createElement('div');
+      card.className='material-note material-note-row'+(openId===entry.id?' open':'');card.dataset.savedId=entry.id;
+      summary.className='material-note-summary';summary.setAttribute('aria-expanded',String(openId===entry.id));
+      const label=document.createElement('small'),quote=document.createElement('strong'),meaning=document.createElement('span');
+      label.textContent=({mimic:'따라할 문장',sentence:'문장',memo:'메모 밑줄',expression:'단어·표현'})[entry.kind]||'단어·표현';
+      quote.textContent=entry.quote;meaning.textContent=entry.kind==='memo'?(entry.memo||'메모 보기'):(entry.meaning||'한국어 뜻·해석 미입력');
+      summary.append(label,quote,meaning);card.append(summary);
       if(entry.kind!=='memo'){
-        card.append(input('한국어 뜻·해석',entry.meaning,value=>{entry.meaning=value;save()}));
+        const listen=button('🔊',()=>speak(entry.quote));listen.className='material-note-listen';
+        listen.title=entry.quote+' 발음 듣기';listen.setAttribute('aria-label',entry.quote+' 발음 듣기');card.append(listen);
+      }
+      detail.className='material-note-detail';detail.hidden=openId!==entry.id;
+      if(entry.kind!=='memo'){
+        detail.append(input('한국어 뜻·해석',entry.meaning,value=>{entry.meaning=value;meaning.textContent=value||'한국어 뜻·해석 미입력';save()}));
         const context=document.createElement('p');context.className='material-context';
         context.textContent=entry.context||sentenceAround(current.body,entry.start,entry.end);
-        card.append(context);
+        detail.append(context);
       }
-      card.append(input('내 메모',entry.memo,value=>{entry.memo=value;save()}));
-      if(current.category==='essays'&&entry.kind!=='memo')card.append(input('더 세련된 표현',entry.refined,value=>{entry.refined=value;save()}));
+      detail.append(input('내 메모',entry.memo,value=>{entry.memo=value;if(entry.kind==='memo')meaning.textContent=value||'메모 보기';save()}));
+      if(current.category==='essays'&&entry.kind!=='memo')detail.append(input('더 세련된 표현',entry.refined,value=>{entry.refined=value;save()}));
       actions.className='material-note-actions';
-      if(entry.kind!=='memo'){
-        const listen=button('🔊 듣기',()=>speak(entry.quote));
-        listen.title=entry.quote+' 발음 듣기';listen.setAttribute('aria-label',entry.quote+' 발음 듣기');
-        actions.append(listen);
-      }
       actions.append(button('본문에서 보기',()=>{
         const mark=[...$('#material-body').querySelectorAll('mark')].find(element=>element.dataset.entryIds.split(',').includes(entry.id));
         mark?.scrollIntoView({block:'center',behavior:'smooth'});mark?.focus();
       }));
       actions.append(button('삭제',()=>{current.expressions=current.expressions.filter(item=>item.id!==entry.id);save();renderExpressions()}));
-      card.append(actions);root.append(card);
+      detail.append(actions);card.append(detail);root.append(card);
     }
     if(!root.children.length){const hint=document.createElement('p');hint.className='hint';hint.textContent='본문에서 글을 드래그하면 여기에 저장할 수 있어요.';root.append(hint)}
   }
@@ -263,19 +283,30 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     const quote=(current?.body||'').slice(start,end);
     return quote.trim()?{start,end,quote}:null;
   }
+  function updatePendingDuplicate(){
+    selectedTerm=pending?findSaved('term',pending.quote):null;
+    const selectedSentence=pending?findSaved('sentence',pending.quote):null;
+    selectedDuplicate=selectedTerm||selectedSentence;
+    $('#save-expression').disabled=!!selectedTerm;
+    $('#save-sentence').disabled=!!selectedSentence;
+    $('#save-mimic').disabled=!!selectedSentence;
+    $('#material-duplicate-hint').hidden=!selectedDuplicate;
+    $('#material-duplicate-practice').hidden=!selectedTerm;
+    if(!selectedDuplicate)return;
+    const added=selectedTerm&&addReviewContext(pending.quote,sentenceAround(current.body,pending.start,pending.end),'material',current.id,current.title,selectedTerm);
+    $('#material-duplicate-hint').firstChild.textContent=added?'이미 저장한 단어·표현이에요. 이 문장을 빈칸 복습에 추가했어요. ':'이미 저장한 내용이에요. ';
+  }
   function saveSelection(kind){
     if(!current||!pending)return;
     const source=current;
     current.expressions??=[];
-    if(current.expressions.some(entry=>entry.start===pending.start&&entry.end===pending.end&&entry.kind===kind)){
-      status('이미 저장한 표현이에요.');return;
-    }
-    const entry={id:crypto.randomUUID(),kind,...pending,context:sentenceAround(current.body,pending.start,pending.end),meaning:'',memo:'',refined:''};
+    const saved=kind==='memo'?null:findSaved(kind==='expression'?'term':'sentence',pending.quote);
+    if(saved){updatePendingDuplicate();status('이미 저장한 내용이에요. 처음 저장한 곳에서 확인해 주세요.');return}
+    const entry={id:crypto.randomUUID(),kind,...pending,createdAt:Date.now(),context:sentenceAround(current.body,pending.start,pending.end),meaning:'',memo:'',refined:''};
     current.expressions.push(entry);
     pending=null;window.getSelection()?.removeAllRanges();
-    $('#material-selection-actions').hidden=true;
-    save();renderExpressions();setMaterialPanel('expressions');
-    $('#expression-list').lastElementChild?.scrollIntoView({block:'nearest',behavior:'smooth'});
+    $('#material-selection-actions').hidden=true;updatePendingDuplicate();
+    save();renderExpressions(entry.id);openExpression(entry.id);
     status(kind==='memo'?'메모 밑줄을 저장했어요.':kind==='mimic'?'따라할 문장을 저장했어요.':'표현을 저장했어요.');
     if(kind!=='memo'&&translate&&entry.quote.length<250&&/[A-Za-z]/.test(entry.quote)){
       translate(entry.quote).then(value=>{
@@ -324,7 +355,10 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     pending=selectedText();
     $('#material-selection-actions').hidden=!pending;
     if(pending)$('#material-selection-quote').textContent='“'+pending.quote.slice(0,80)+'”';
+    updatePendingDuplicate();
   });
+  $('#material-duplicate-open').onclick=()=>openSaved(selectedDuplicate);
+  $('#material-duplicate-practice').onclick=()=>practiceSaved(selectedTerm,selectedTerm?.kind==='material'?selectedTerm.entry.quote:selectedTerm?.note.quote);
   $('#save-expression').onclick=()=>saveSelection('expression');
   $('#save-sentence').onclick=()=>saveSelection('sentence');
   $('#save-note').onclick=()=>saveSelection('memo');
@@ -348,5 +382,5 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(!current||!confirm('이 자료와 기록을 삭제할까요?'))return;
     const deleted=current;close();deleteItem(deleted.id);activate(null);setCategory(deleted.category);status('자료를 삭제했어요.');
   };
-  return {setCategory,showArchive,renderCards,open,close,getCategory:()=>category,openEntry:(item,entry)=>{open(item);setMaterialPanel('expressions');const mark=[...$('#material-body').querySelectorAll('mark')].find(element=>element.dataset.entryIds.split(',').includes(entry.id));mark?.scrollIntoView({block:'center',behavior:'smooth'});document.querySelector('[data-saved-id="'+entry.id+'"]')?.classList.add('selected')},refresh:()=>{if(current){const next=getItems().find(item=>item.id===current.id&&!item.deletedAt);if(next)open(next);else close()}renderCards()}};
+  return {setCategory,showArchive,renderCards,open,close,getCategory:()=>category,openEntry:(item,entry)=>{open(item);openExpression(entry.id);const mark=[...$('#material-body').querySelectorAll('mark')].find(element=>element.dataset.entryIds.split(',').includes(entry.id));mark?.scrollIntoView({block:'center',behavior:'smooth'});document.querySelector('[data-saved-id="'+entry.id+'"]')?.classList.add('selected')},refresh:()=>{if(current){const next=getItems().find(item=>item.id===current.id&&!item.deletedAt);if(next)open(next);else close()}renderCards()}};
 }
