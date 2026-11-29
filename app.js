@@ -1,5 +1,5 @@
 import * as pdfjs from './pdf.min.mjs';
-import {createMaterialUI} from './materials.js';
+import {createMaterialUI,sentenceAround} from './materials.js?v=20261129-collection-theme';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const cloud=window.supabase.createClient('https://vopgmwxirlkzmkwawsey.supabase.co','sb_publishable_SbPu-UEo-bN4Xpgv7fushw_DjedtQZ0');
@@ -95,6 +95,7 @@ materialUI=createMaterialUI({
   saveItems:()=>{localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()},
   deleteItem:id=>{const item=materials.find(value=>value.id===id);if(item){item.deletedAt=Date.now();item.updatedAt=item.deletedAt}localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()},
   status,
+  translate:translateText,
   activate:item=>{
     $('#library').hidden=!!item;$('#reader-shell').hidden=true;$('#wordbook-view').hidden=true;
     $('#material-view').hidden=!item;$('#home').hidden=!item;$('#title').textContent=item?.title||'';
@@ -245,7 +246,7 @@ function renderTags(){
   }
 }
 function list(){const root=$('#notes');root.replaceChildren();for(const n of notes){const b=document.createElement('button');b.className='note';const a=document.createElement('small'),q=document.createElement('strong'),m=document.createElement('span');a.textContent=({word:'단어',sentence:'문장',memo:'메모'})[n.type]+' · '+n.page+'쪽';q.textContent=n.quote;m.textContent=n.type==='word'?(wordbook[n.quote.toLowerCase()]||n.meaning||n.memo||'한국어 뜻 미입력'):n.type==='sentence'?(n.meaning||n.memo||'해석 미입력'):(n.memo||'연결한 논문 정리에서 확인');b.append(a,q,m);b.onclick=()=>jumpNote(n);root.append(b)}}
-let hideMeanings=true,favoriteOnly=false,reviewItems=[],reviewIndex=0,revealed=false,reviewTranslationId=0;
+let hideMeanings=true,favoriteOnly=false,reviewItems=[],reviewIndex=0,revealed=false,reviewTranslationId=0,collectionCategory='academic';
 let contextFillPromise=null,contextLoading=false;
 function paperKey(paper){return paper.source?.includes?.('10.1073/pnas.2422633122')?'first-paper':paper.id}
 function collectedWords(){
@@ -279,6 +280,41 @@ function saveFavorite(word,value){
   localStorage.setItem('reader:favorites',JSON.stringify(favorites));
   queueCloudSave();renderWordbook();
 }
+function refreshMaterialFilter(){
+  const select=$('#material-filter'),selected=select.value;
+  select.replaceChildren(new Option('모든 자료',''));
+  for(const item of materials.filter(value=>value.category===collectionCategory&&!value.deletedAt))select.add(new Option(item.title,item.id));
+  select.value=materials.some(item=>item.id===selected&&item.category===collectionCategory&&!item.deletedAt)?selected:'';
+}
+function renderMaterialCollection(){
+  const query=$('#word-search').value.trim().toLowerCase(),sourceId=$('#material-filter').value;
+  const entries=materials.filter(item=>item.category===collectionCategory&&!item.deletedAt)
+    .flatMap(item=>(item.expressions||[]).filter(entry=>entry.kind!=='memo').map(entry=>({item,entry})));
+  const shown=entries.filter(({item,entry})=>(!sourceId||item.id===sourceId)
+    &&(!favoriteOnly||favorites['material:'+entry.id]?.value)
+    &&(!query||[entry.quote,entry.meaning,entry.memo,entry.context,item.title].some(value=>value?.toLowerCase().includes(query))));
+  $('#word-count').textContent=shown.length+' / '+entries.length+'개 표현';
+  const root=$('#word-list');root.replaceChildren();
+  if(!shown.length){root.textContent=entries.length?'조건에 맞는 표현이 없어요.':'아직 저장한 표현이 없어요. 본문에서 글을 선택해 보세요.';return}
+  for(const {item,entry} of shown){
+    const card=document.createElement('article'),head=document.createElement('div'),quote=document.createElement('strong'),headActions=document.createElement('div'),favorite=document.createElement('button');
+    card.className='word-card';head.className='word-card-head';headActions.className='word-card-head-actions';
+    quote.textContent=entry.quote;
+    const favoriteKey='material:'+entry.id,active=!!favorites[favoriteKey]?.value;
+    favorite.className='favorite'+(active?' active':'');favorite.textContent=active?'★':'☆';favorite.title=active?'즐겨찾기 해제':'즐겨찾기 추가';
+    favorite.setAttribute('aria-label',entry.quote+' '+favorite.title);favorite.setAttribute('aria-pressed',String(active));
+    favorite.onclick=()=>saveFavorite(favoriteKey,!active);
+    headActions.append(favorite);head.append(quote,headActions);card.append(head);
+    const meaning=document.createElement('p');meaning.textContent=entry.meaning||entry.memo||'뜻·해석 미입력';card.append(meaning);
+    const context=document.createElement('p');context.className='word-context';context.textContent=entry.context||sentenceAround(item.body,entry.start,entry.end)||entry.quote;card.append(context);
+    const origin=document.createElement('small');origin.className='word-context-source';origin.textContent=item.title+' · '+({mimic:'따라할 문장',sentence:'문장',expression:'단어·표현'})[entry.kind];card.append(origin);
+    if(entry.memo&&entry.meaning){const note=document.createElement('p');note.className='collection-note';note.textContent=entry.memo;card.append(note)}
+    if(entry.refined){const refined=document.createElement('p');refined.className='collection-refined';refined.textContent='더 세련된 표현 · '+entry.refined;card.append(refined)}
+    const actions=document.createElement('div');actions.className='word-actions';
+    const original=document.createElement('button');original.textContent='본문으로';original.onclick=()=>materialUI.openEntry(item,entry);
+    actions.append(original);card.append(actions);root.append(card);
+  }
+}
 let pronunciationRequest=0;
 async function speakWord(word){
   if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){status('이 브라우저는 음성 발음을 지원하지 않아요.');return}
@@ -302,12 +338,18 @@ async function speakWord(word){
   speechSynthesis.speak(utterance);
 }
 function renderWordbook(){
-  const words=collectedWords(),shown=visibleWords();
-  $('#word-count').textContent=shown.length+' / '+words.length+'개 단어';
-  $('#study-toggle').textContent=hideMeanings?'뜻 모두 보기':'뜻 가리기';
+  $('#wordbook-view').dataset.category=collectionCategory;
+  for(const tab of document.querySelectorAll('#collection-tabs button')){
+    const selected=tab.dataset.collection===collectionCategory;tab.classList.toggle('active',selected);tab.setAttribute('aria-selected',String(selected));
+  }
+  $('#paper-filter').hidden=collectionCategory!=='academic';$('#material-filter').hidden=collectionCategory==='academic';
   $('#favorite-filter').textContent=favoriteOnly?'★ 즐겨찾기만':'☆ 즐겨찾기만';
   $('#favorite-filter').classList.toggle('active',favoriteOnly);
   $('#favorite-filter').setAttribute('aria-pressed',String(favoriteOnly));
+  if(collectionCategory!=='academic'){renderMaterialCollection();return}
+  const words=collectedWords(),shown=visibleWords();
+  $('#word-count').textContent=shown.length+' / '+words.length+'개 단어';
+  $('#study-toggle').textContent=hideMeanings?'뜻 모두 보기':'뜻 가리기';
   const root=$('#word-list');root.replaceChildren();
   if(!shown.length){root.textContent=words.length?'조건에 맞는 단어가 없어요.':'하이라이트한 단어가 아직 없어요.';return}
   for(const item of shown){
@@ -451,6 +493,14 @@ function closeReview(){
 }
 $('#word-search').oninput=renderWordbook;
 $('#paper-filter').onchange=renderWordbook;
+$('#material-filter').onchange=renderWordbook;
+document.querySelectorAll('#collection-tabs button').forEach(tab=>tab.onclick=()=>{
+  collectionCategory=tab.dataset.collection;favoriteOnly=false;$('#word-search').value='';
+  if(collectionCategory==='academic')refreshPaperFilter();
+  else refreshMaterialFilter();
+  closeReview();
+  if(collectionCategory==='academic'){fillMissingWordMeanings().catch(console.error);fillMissingWordContexts().catch(console.error)}
+});
 $('#favorite-filter').onclick=()=>{favoriteOnly=!favoriteOnly;renderWordbook()};
 $('#study-toggle').onclick=()=>{hideMeanings=!hideMeanings;renderWordbook()};
 $('#review-start').onclick=async()=>{await fillMissingWordContexts();startReview()};
@@ -458,10 +508,14 @@ $('#review-reveal').onclick=()=>{revealed=!revealed;renderReview()};
 $('#review-next').onclick=()=>{reviewIndex=(reviewIndex+1)%reviewItems.length;revealed=false;renderReview()};
 $('#review-close').onclick=closeReview;
 $('#open-wordbook').onclick=()=>{
+  collectionCategory=!$('#reader-shell').hidden?'academic':!$('#material-view').hidden?$('#material-view').dataset.category:!$('#category-shell').hidden?materialUI.getCategory():'academic';
+  favoriteOnly=false;$('#word-search').value='';
   closeEditor();materialUI.close();$('#library').hidden=true;$('#reader-shell').hidden=true;$('#wordbook-view').hidden=false;
   $('#home').hidden=false;$('#toc').hidden=true;$('#prev').hidden=true;$('#next').hidden=true;
-  $('#counter').textContent='';$('#title').textContent='';refreshPaperFilter();closeReview();
-  fillMissingWordMeanings().catch(console.error);fillMissingWordContexts().catch(console.error);
+  $('#counter').textContent='';$('#title').textContent='';
+  if(collectionCategory==='academic')refreshPaperFilter();else refreshMaterialFilter();
+  closeReview();
+  if(collectionCategory==='academic'){fillMissingWordMeanings().catch(console.error);fillMissingWordContexts().catch(console.error)}
 };
 function showDraftMark(){
   marks.querySelectorAll('.draft').forEach(mark=>mark.remove());
@@ -571,6 +625,7 @@ $('#save').onclick=async()=>{if(!draft)return;if(type==='word'&&!draft.id&&colle
 $('#remove').onclick=()=>{notes=notes.filter(n=>n.id!==draft?.id);persist();draw();list();renderTags();closeEditor()};
 $('#prev').onclick=()=>{if(page>1){page--;render()}};$('#next').onclick=()=>{if(page<pdf.numPages){page++;render()}};
 $('#home').onclick=()=>{$('#library').hidden=false;$('#reader-shell').hidden=true;$('#wordbook-view').hidden=true;materialUI.close();materialUI.showArchive();$('#home').hidden=true;$('#toc').hidden=true;$('#prev').hidden=true;$('#next').hidden=true;$('#counter').textContent='';$('#title').textContent='';closeEditor();renderCards()};
+$('#brand-home').onclick=()=>$('#home').click();
 $('#add-form').onsubmit=e=>{e.preventDefault();const raw=$('#pdf-url').value.trim();let url;try{url=new URL(raw);if(!['https:','http:'].includes(url.protocol))throw Error()}catch{status('올바른 PDF 링크를 넣어 주세요.');return}const source=url.href;if(source.includes('10.1073/pnas.2422633122')){$('#pdf-url').value='';openPaper(first).then(()=>status('학술지 PDF 링크가 차단되어 저자가 공개한 PDF로 열었어요.'));return}if(papers.some(p=>p.source===source)){status('이미 추가된 링크예요.');return}const title=decodeURIComponent(url.pathname.split('/').pop()||'새 논문');papers.push({id:crypto.randomUUID(),title,kind:'url',source});savePapers();renderCards();$('#pdf-url').value='';status('논문 카드가 추가됐어요.')};
 $('#upload').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.type!=='application/pdf'&&!f.name.toLowerCase().endsWith('.pdf')){status('PDF를 선택해 주세요.');return}try{const id=crypto.randomUUID();await storeFile(id,f);papers.push({id,title:f.name,kind:'file'});savePapers();if(signedIn)await uploadPDF(id,f);renderCards();status('PDF 카드가 저장됐어요.')}catch(error){console.error(error);status('PDF 저장에 실패했어요.')}e.target.value=''};
 savePapers();renderCards();
@@ -609,7 +664,7 @@ function applyState(data){
   localStorage.setItem('reader:favorites',JSON.stringify(favorites));
   for(const [id,items] of Object.entries(data.notes||{}))localStorage.setItem('reader:'+id,JSON.stringify(items));
   for(const [id,fields] of Object.entries(data.summaries||{}))localStorage.setItem('reader:summary:'+id,JSON.stringify(fields));
-  materialUI.refresh();renderCards();if(pdf){load();loadSummary();draw()}
+  materialUI.refresh();renderCards();if(!$('#wordbook-view').hidden){if(collectionCategory==='academic')refreshPaperFilter();else refreshMaterialFilter();renderWordbook()}if(pdf){load();loadSummary();draw()}
 }
 async function uploadPDF(id,file){
   const {error}=await cloud.storage.from('paper-pdfs').upload(signedIn.id+'/'+id+'.pdf',file,{contentType:'application/pdf'});
