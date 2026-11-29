@@ -38,7 +38,7 @@
 #academic-tools #add-form{flex:1;margin:0!important}
 #academic-tools #pdf-upload{display:flex;align-items:center;justify-content:center;margin:0;padding:10px 15px;border-radius:11px;background:#f7f6f2}
 #material-form label{display:grid;gap:5px;font-size:13px;font-weight:650}
-#material-form input,#material-form textarea,#material-edit-panel textarea,#material-side :is(input,textarea){width:100%;padding:10px;border:1px solid #ccd8cf;border-radius:9px;background:white;color:#263a31}
+#material-form input,#material-form textarea,#material-edit-panel :is(input,textarea),#material-side :is(input,textarea){width:100%;padding:10px;border:1px solid #ccd8cf;border-radius:9px;background:white;color:#263a31}
 #material-form textarea{min-height:135px}
 #material-form button,#material-edit-panel button,#material-selection-actions button,#material-side button{padding:9px 12px;border:1px solid #cbd8cc;border-radius:9px;background:white;color:#325e47}
 #material-form button[type=submit],#material-edit-save{background:#325e47!important;color:white!important}
@@ -57,7 +57,8 @@
 #material-selection-quote{flex:1;min-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 #material-empty{max-width:830px;margin:18px auto;color:#64746b}
 #material-edit-panel{max-width:830px;margin:18px auto;padding:18px;background:white;border:1px solid #d4ddd3;border-radius:12px}
-#material-edit-panel label{display:block;font-weight:700;margin-bottom:9px}
+#material-edit-panel label{display:block;font-weight:700;margin:15px 0 9px}
+#material-edit-panel label:first-child{margin-top:0}
 #material-edit-panel textarea{min-height:300px;line-height:1.6}
 #material-side{display:block;height:100%;overflow:auto;padding:20px}
 .material-side-head{position:sticky;top:-20px;z-index:4;margin:-20px -20px 16px;padding:20px 20px 12px;background:#f7f6f2;border-bottom:1px solid #e1ded8}
