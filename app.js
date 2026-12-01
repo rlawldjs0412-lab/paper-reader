@@ -653,7 +653,7 @@ $('#practice-check').onclick=()=>{
   if(!answer){$('#practice-feedback').textContent='답을 적어주세요.';return}
   const expected=collectionType==='terms'&&blankPracticeSentence(question.english,card.form)?card.form:question.english;
   practiceResult=practiceKey(answer)===practiceKey(expected);
-  $('#practice-feedback').textContent=practiceResult?'맞았어요!':'아쉬워요. 이 문제는 뒤에서 다시 나와요.';
+  $('#practice-feedback').textContent=practiceResult?'맞았어요!':'정답: '+expected+' · 이 문제는 뒤에서 다시 나와요.';
   if(!practiceResult){
     card.entry.practiceMistakes=(card.entry.practiceMistakes||0)+1;
     savePracticeCard(card);
