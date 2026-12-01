@@ -1,6 +1,6 @@
 import * as pdfjs from './pdf.min.mjs';
 import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample} from './materials.js?v=20261201-multiple-forms';
-import {practiceKey,parsePracticeQuestions,matchPracticeQuestions,blankPracticeSentence,shufflePracticeQuestions,advancePracticeQueue} from './practice-questions.js';
+import {practiceKey,parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue} from './practice-questions.js';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -603,7 +603,6 @@ function closePractice(){
 }
 function renderPracticeQuestion(){
   const {card,question}=practiceQueue[0];
-  const blank=collectionType==='terms'?blankPracticeSentence(question.english,card.form):null;
   $('#practice-progress').textContent=(practiceTotal-practiceQueue.length)+' / '+practiceTotal+'개 완료 · 남은 문제 '+practiceQueue.length+'개';
   $('#practice-heading').textContent='문제 풀기';
   $('#practice-hint').hidden=false;
@@ -611,7 +610,7 @@ function renderPracticeQuestion(){
   $('#practice-form-hint').hidden=true;
   $('#practice-hint').textContent='표현 힌트 보기';
   $('#practice-hint').setAttribute('aria-expanded','false');
-  $('#practice-prompt').hidden=false;$('#practice-prompt').textContent=blank||'영어 문장을 직접 써보세요.';
+  $('#practice-prompt').hidden=false;$('#practice-prompt').textContent='한국어를 보고 영어 문장을 써보세요.';
   $('#practice-korean').hidden=false;$('#practice-korean').textContent=question.korean;
   $('#practice-answer').hidden=false;$('#practice-answer').value='';
   $('#practice-feedback').textContent='';
@@ -651,9 +650,9 @@ $('#practice-hint').onclick=()=>{
 $('#practice-check').onclick=()=>{
   const {card,question}=practiceQueue[0],answer=$('#practice-answer').value.trim();
   if(!answer){$('#practice-feedback').textContent='답을 적어주세요.';return}
-  const expected=collectionType==='terms'&&blankPracticeSentence(question.english,card.form)?card.form:question.english;
+  const expected=question.english;
   practiceResult=practiceKey(answer)===practiceKey(expected);
-  $('#practice-feedback').textContent=practiceResult?'맞았어요!':'정답: '+expected+' · 이 문제는 뒤에서 다시 나와요.';
+  $('#practice-feedback').textContent=(practiceResult?'맞았어요! 정답: ':'틀렸어요. 정답: ')+expected+(practiceResult?'':' · 이 문제는 뒤에서 다시 나와요.');
   if(!practiceResult){
     card.entry.practiceMistakes=(card.entry.practiceMistakes||0)+1;
     savePracticeCard(card);
