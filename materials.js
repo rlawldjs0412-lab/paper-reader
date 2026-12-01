@@ -123,7 +123,7 @@ async function fetchArticle(url){
     return {title:(data.data?.title||data.title||'').trim(),body};
 }
 
-export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak,findSaved,openSaved,addReviewContext,practiceSaved,renderAcademicCards}){
+export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak,findSaved,openSaved,renderAcademicCards}){
   let category='academic',current=null,pending=null,loadingId=0,materialPanel='study',selectedDuplicate=null,selectedTerm=null,essayView='annotated',lastCleanText='';
   const save=()=>{if(!current)return;current.updatedAt=Date.now();renderDisplayBody();ieltsUI.markSections();renderEvidence();saveItems()};
   const ieltsUI=createIeltsQuestionsUI({getItem:()=>current,save,status,evidenceForItem:renderQuestionEvidence});
@@ -717,11 +717,8 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     $('#save-sentence').disabled=false;
     $('#save-mimic').disabled=false;
     $('#material-duplicate-hint').hidden=!selectedDuplicate;
-    $('#material-duplicate-practice').hidden=!selectedTerm;
     if(!selectedDuplicate)return;
-    const text=pending.view==='clean'?revisedEssayText(current.body,current.revisions):current.body;
-    const added=selectedTerm&&!pending.quote.trim().includes(' ')&&addReviewContext(pending.quote,sentenceAround(text,pending.start,pending.end),'material',current.id,current.title,selectedTerm);
-    $('#material-duplicate-hint').firstChild.textContent=added?'이미 저장한 단어예요. 이 문장을 빈칸 복습에 추가했어요. ':selectedSentence?'이미 저장한 문장이에요. 다른 형태를 이 문장에 추가할 수 있어요. ':selectedTerm?'이미 저장한 표현이에요. 같은 형태의 새 예문으로 추가할 수 있어요. ':'이미 저장한 내용이에요. ';
+    $('#material-duplicate-hint').firstChild.textContent=selectedSentence?'이미 저장한 문장이에요. 다른 형태를 이 문장에 추가할 수 있어요. ':selectedTerm?'이미 저장한 표현이에요. 같은 형태의 새 예문으로 추가할 수 있어요. ':'이미 저장한 내용이에요. ';
   }
   function saveSelection(kind,details={}){
     if(!current||!pending)return false;
@@ -831,7 +828,6 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     event.preventDefault();addInsertion(index);
   });
   $('#material-duplicate-open').onclick=()=>openSaved(selectedDuplicate);
-  $('#material-duplicate-practice').onclick=()=>practiceSaved(selectedTerm,selectedTerm?.kind==='material'?selectedTerm.entry.quote:selectedTerm?.note.quote);
   $('#save-expression').onclick=()=>openExpressionForm('expression');
   $('#save-sentence').onclick=()=>openExpressionForm('sentence');
   $('#save-note').onclick=()=>current?.category==='news'?showEvidencePicker():saveSelection('memo');
