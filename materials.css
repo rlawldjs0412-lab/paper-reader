@@ -175,6 +175,24 @@ header button:not(#brand-home):hover{background:#3b4050}
 #material-view .material-body mark.expression.sentence,#material-view .material-body mark.expression.mimic{background:var(--accent);color:white}
 #material-view .material-body mark.memo{background:transparent;border-bottom:3px solid var(--accent);border-radius:0}
 #material-view .material-body mark.memo:is(.expression,.sentence,.mimic){background:var(--highlight);color:inherit}
+#material-view[data-category=news] .material-body .evidence-underline{background-repeat:no-repeat;box-decoration-break:clone;-webkit-box-decoration-break:clone;cursor:pointer}
+#material-view[data-category=news] .material-body .evidence-underline:hover{filter:brightness(.78)}
+#passage-evidence-picker[hidden],#passage-evidence-record[hidden]{display:none!important}
+#passage-evidence-picker{order:4;flex-basis:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:9px;border-top:1px solid #d9d5cd}
+#passage-evidence-picker label{font-size:12px;font-weight:700}
+#passage-evidence-picker select{min-width:190px;max-width:100%;padding:8px;border:1px solid #d7d4cc;border-radius:8px;background:#fff}
+#passage-evidence-record{margin:20px 0;border-top:1px solid #dedbd3;padding-top:15px}
+#passage-evidence-record>summary{cursor:pointer;font-weight:750;color:var(--accent)}
+#evidence-list{padding-top:10px}
+.evidence-legend{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.evidence-legend span{padding:3px 7px;border-bottom:2px solid var(--evidence-color);font-size:12px}
+.evidence-card{margin:8px 0;padding:9px 11px;border:1px solid #dedbd3;border-left:4px solid var(--evidence-color);border-radius:8px;background:#fff}
+.evidence-card>summary{cursor:pointer;overflow-wrap:anywhere}
+.evidence-card>summary small{display:block;color:var(--evidence-color);font-size:12px}
+.evidence-card>summary strong{display:block;margin-top:3px;font-size:13px;line-height:1.45}
+.evidence-card label{display:block;margin:10px 0 0;font-size:12px;font-weight:700}
+.evidence-card label select,.evidence-card label textarea{display:block;margin-top:5px}
+.evidence-actions{display:flex;justify-content:space-between;gap:6px;margin-top:10px}
 #material-view [data-revision-type=spelling]{--revision-ink:#a7393c;--revision-soft:#fde7e7}
 #material-view [data-revision-type=grammar]{--revision-ink:#3a52b0;--revision-soft:#e8ecff}
 #material-view [data-revision-type=context]{--revision-ink:#08796d;--revision-soft:#ddf4ec}

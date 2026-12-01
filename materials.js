@@ -13,6 +13,8 @@ const saveGuides={
   essays:'주장·이유·반론을 더 정확히 쓰게 해 주는 표현을 저장해요. 예: put a strain on household budgets'
 };
 const revisionTypes={spelling:'스펠링 오류',grammar:'문법 오류',context:'맥락 정리'};
+const evidenceColors=['#c88a0a','#24815a','#3677c8','#8d58ad','#cf6650'];
+const evidenceTypes={mcq:'객관식',tfng:'판단형',headings:'제목 연결',information:'정보 연결',people:'인물·기관 연결',endings:'문장 끝 연결',bank:'보기 상자 빈칸',direct:'직접 입력 빈칸',diagram:'도식 라벨',short:'Short Answer'};
 export function revisedEssayText(body,revisions=[]){
   const text=body||'';
   const valid=revisions.filter(entry=>Number.isInteger(entry.start)&&Number.isInteger(entry.end)
@@ -97,8 +99,18 @@ async function fetchArticle(url){
 
 export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak,findSaved,openSaved,addReviewContext,practiceSaved,renderAcademicCards}){
   let category='academic',current=null,pending=null,loadingId=0,materialPanel='study',selectedDuplicate=null,selectedTerm=null,essayView='annotated',lastCleanText='';
-  const save=()=>{if(!current)return;current.updatedAt=Date.now();renderDisplayBody();ieltsUI.markSections();saveItems()};
+  const save=()=>{if(!current)return;current.updatedAt=Date.now();renderDisplayBody();ieltsUI.markSections();renderEvidence();saveItems()};
   const ieltsUI=createIeltsQuestionsUI({getItem:()=>current,save,status});
+  const evidenceRecord=document.createElement('details');evidenceRecord.id='passage-evidence-record';evidenceRecord.hidden=true;
+  evidenceRecord.innerHTML='<summary>근거 밑줄 <span id="evidence-count">0</span>개</summary><div id="evidence-list"></div>';
+  $('#ielts-record').after(evidenceRecord);
+  const evidencePicker=document.createElement('div');evidencePicker.id='passage-evidence-picker';evidencePicker.hidden=true;
+  evidencePicker.innerHTML='<label for="evidence-group">연결할 문제 묶음</label><select id="evidence-group"></select><button id="evidence-save" type="button">근거 밑줄 저장</button>';
+  $('#material-selection-actions').append(evidencePicker);
+  const evidenceGroups=()=>current?.questionGroups||[];
+  const evidenceGroup=id=>evidenceGroups().find(group=>group.id===id);
+  const evidenceColor=id=>{const index=evidenceGroups().findIndex(group=>group.id===id);return index<0?'#787d87':evidenceColors[index%evidenceColors.length]};
+  const evidenceLabel=id=>{const index=evidenceGroups().findIndex(group=>group.id===id);return index<0?'미분류':`${index+1}번째 · ${evidenceTypes[evidenceGroups()[index].type]||evidenceGroups()[index].type}`};
   const input=(label,value,change,tag='textarea')=>{
     const wrapper=document.createElement('label'),caption=document.createElement('span'),field=document.createElement(tag);
     caption.textContent=label;field.value=value||'';field.oninput=()=>change(field.value);
@@ -198,6 +210,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     }
     $('#news-record').hidden=panel!=='study'||current?.category!=='news';
     $('#ielts-record').hidden=panel!=='ielts'||current?.category!=='news';
+    evidenceRecord.hidden=panel!=='ielts'||current?.category!=='news';
     $('#study-record').hidden=panel!=='study'||current?.category==='news';
     $('#expression-record').hidden=panel!=='expressions';
     $('#revision-record').hidden=panel!=='revisions';
@@ -221,6 +234,8 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     $('#material-source').hidden=!item.url;
     if(item.url)$('#material-source').href=item.url;
     $('#material-selection-actions').hidden=true;
+    evidencePicker.hidden=true;
+    $('#save-note').textContent=item.category==='news'?'근거 밑줄':'메모 밑줄';
     $('#save-mimic').hidden=item.category!=='scripts';
     const ownEssay=item.category==='essays'&&item.essayOrigin==='mine';
     $('#essay-view-toggle').hidden=!ownEssay;
@@ -299,9 +314,10 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(!current)return;
     const root=$('#material-body'),text=current.body||'',revisions=current.category==='essays'&&current.essayOrigin==='mine'?(current.revisions||[]):[],marks=[...(current.expressions||[]).filter(entry=>entry.view!=='clean'),...revisions]
       .filter(entry=>Number.isInteger(entry.start)&&Number.isInteger(entry.end)&&entry.end>entry.start&&text.slice(entry.start,entry.end)===entry.quote);
+    const evidence=current.category==='news'?(current.evidenceMarks||[]).filter(entry=>Number.isInteger(entry.start)&&Number.isInteger(entry.end)&&entry.end>entry.start&&text.slice(entry.start,entry.end)===entry.quote):[];
     root.replaceChildren();
     const insertions=revisions.filter(entry=>entry.kind==='insertion'&&Number.isInteger(entry.start)&&entry.start>=0&&entry.start<=text.length);
-    const points=[...new Set([0,text.length,...marks.flatMap(entry=>[entry.start,entry.end]),...insertions.map(entry=>entry.start)])].sort((a,b)=>a-b);
+    const points=[...new Set([0,text.length,...marks.flatMap(entry=>[entry.start,entry.end]),...evidence.flatMap(entry=>[entry.start,entry.end]),...insertions.map(entry=>entry.start)])].sort((a,b)=>a-b);
     const addition=entry=>{
       const span=document.createElement('span');span.className='essay-addition';
       span.dataset.revisionId=entry.id;span.dataset.addition=entry.replacement||'';
@@ -314,16 +330,30 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     };
     for(let i=0;i<points.length-1;i++){
       const start=points[i],end=points[i+1],active=marks.filter(entry=>entry.start<=start&&entry.end>=end);
+      const underlines=evidence.filter(entry=>entry.start<=start&&entry.end>=end).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
       for(const entry of insertions.filter(entry=>entry.start===start))addition(entry);
-      if(!active.length)root.append(document.createTextNode(text.slice(start,end)));
-      else{
-        const mark=document.createElement('mark');mark.textContent=text.slice(start,end);
+      let content=document.createTextNode(text.slice(start,end));
+      if(underlines.length){
+        const underline=document.createElement('span');underline.className='evidence-underline';
+        underline.dataset.evidenceIds=underlines.map(entry=>entry.id).join(',');
+        underline.style.paddingBottom=`${underlines.length*5+2}px`;
+        underline.style.lineHeight=`${1.85+underlines.length*.25}`;
+        underline.style.backgroundImage=underlines.map((entry,index)=>{
+          const bottom=2+(underlines.length-1-index)*5,color=evidenceColor(entry.groupId);
+          return `linear-gradient(to bottom, transparent calc(100% - ${bottom+2}px), ${color} calc(100% - ${bottom+2}px), ${color} calc(100% - ${bottom}px), transparent calc(100% - ${bottom}px))`;
+        }).join(',');
+        underline.title=underlines.map(entry=>evidenceLabel(entry.groupId)).join(' · ')+' · 근거 밑줄';
+        underline.onclick=event=>{event.stopPropagation();openEvidence(underlines.at(-1).id)};
+        underline.append(content);content=underline;
+      }
+      if(active.length){
+        const mark=document.createElement('mark');mark.append(content);
         mark.className=active.map(entry=>entry.kind||'expression').join(' ');
         mark.dataset.entryIds=active.map(entry=>entry.id).join(',');
         mark.dataset.revisionType=active.find(entry=>entry.kind==='revision')?.revisionType||'other';
         mark.onclick=()=>{const revision=active.find(entry=>entry.kind==='revision');if(revision)openRevision(revision.id);else openExpression(active[0].id)};
         root.append(mark);
-      }
+      }else root.append(content);
       for(const entry of revisions.filter(entry=>entry.kind==='revision'&&entry.end===end&&entry.replacement&&marks.includes(entry)))addition(entry);
     }
     for(const entry of insertions.filter(entry=>entry.start===text.length))addition(entry);
@@ -334,6 +364,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     else renderStudy();
     renderExpressions();
     renderRevisions();
+    renderEvidence();
   }
   function renderStudy(){
     $('#study-heading').textContent=current.category==='scripts'?'Speaking Notes':'Writing Notes';
@@ -360,6 +391,64 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       card.append(button('삭제',()=>{current.concepts=current.concepts.filter(item=>item.id!==entry.id);save();renderNews()}));
       concepts.append(card);
     }
+  }
+  function groupSelect(selected,change){
+    const select=document.createElement('select');select.setAttribute('aria-label','연결할 문제 묶음');
+    select.add(new Option('미분류 근거',''));
+    evidenceGroups().forEach(group=>select.add(new Option(evidenceLabel(group.id),group.id)));
+    select.value=evidenceGroup(selected)?selected:'';
+    select.onchange=event=>change(event.target.value);
+    return select;
+  }
+  function renderEvidence(){
+    if(!current||current.category!=='news')return;
+    const entries=current.evidenceMarks||[],root=$('#evidence-list');
+    $('#evidence-count').textContent=entries.length;
+    root.replaceChildren();
+    if(!entries.length){const hint=document.createElement('p');hint.className='hint';hint.textContent='지문에서 근거 문장을 드래그하고 ‘근거 밑줄’을 눌러 저장하세요.';root.append(hint);return}
+    const legend=document.createElement('div');legend.className='evidence-legend';
+    evidenceGroups().forEach(group=>{
+      const label=document.createElement('span');label.style.setProperty('--evidence-color',evidenceColor(group.id));label.textContent=evidenceLabel(group.id);legend.append(label);
+    });
+    root.append(legend);
+    for(const entry of entries){
+      const card=document.createElement('details'),summary=document.createElement('summary'),quote=document.createElement('strong'),label=document.createElement('small'),controls=document.createElement('div');
+      card.className='evidence-card';card.dataset.evidenceId=entry.id;card.style.setProperty('--evidence-color',evidenceColor(entry.groupId));
+      label.textContent=evidenceLabel(entry.groupId);quote.textContent=entry.quote;
+      summary.append(label,quote);card.append(summary);
+      const groupLabel=document.createElement('label');groupLabel.textContent='문제 묶음';
+      groupLabel.append(groupSelect(entry.groupId,value=>{entry.groupId=value;save()}));card.append(groupLabel);
+      const noteLabel=document.createElement('label'),note=document.createElement('textarea');noteLabel.textContent='근거 메모 (선택)';
+      note.value=entry.memo||'';note.placeholder='이 구절이 답의 근거인 이유를 적어보세요.';
+      note.oninput=()=>{entry.memo=note.value;current.updatedAt=Date.now();saveItems()};noteLabel.append(note);card.append(noteLabel);
+      controls.className='evidence-actions';
+      controls.append(button('본문에서 보기',()=>{const marker=[...$('#material-body').querySelectorAll('[data-evidence-ids]')].find(node=>node.dataset.evidenceIds.split(',').includes(entry.id));marker?.scrollIntoView({block:'center',behavior:'smooth'})}));
+      controls.append(button('삭제',()=>{current.evidenceMarks=current.evidenceMarks.filter(value=>value.id!==entry.id);save()}));
+      card.append(controls);root.append(card);
+    }
+  }
+  function openEvidence(id){
+    setMaterialPanel('ielts');evidenceRecord.open=true;
+    $('#material-view').dataset.newsView='questions';
+    for(const control of document.querySelectorAll('#news-mobile-switch button'))control.setAttribute('aria-pressed',String(control.dataset.newsView==='questions'));
+    const card=[...$('#evidence-list').querySelectorAll('.evidence-card')].find(node=>node.dataset.evidenceId===id);
+    if(card){card.open=true;card.scrollIntoView({block:'nearest',behavior:'smooth'})}
+  }
+  function showEvidencePicker(){
+    if(!current||current.category!=='news'||!pending)return;
+    const select=$('#evidence-group');select.replaceChildren(new Option('미분류 근거',''));
+    evidenceGroups().forEach(group=>select.add(new Option(evidenceLabel(group.id),group.id)));
+    select.value=evidenceGroups()[0]?.id||'';
+    evidencePicker.hidden=false;select.focus();
+  }
+  function saveEvidence(){
+    if(!current||current.category!=='news'||!pending)return;
+    current.evidenceMarks??=[];
+    const entry={id:crypto.randomUUID(),start:pending.start,end:pending.end,quote:pending.quote,groupId:$('#evidence-group').value,memo:'',createdAt:Date.now()};
+    current.evidenceMarks.push(entry);pending=null;window.getSelection()?.removeAllRanges();
+    evidencePicker.hidden=true;$('#material-selection-actions').hidden=true;
+    save();setMaterialPanel('ielts');evidenceRecord.open=true;openEvidence(entry.id);
+    status('근거 밑줄을 저장했어요. 같은 구절에도 다른 문제 묶음의 밑줄을 추가할 수 있어요.');
   }
   function openExpression(id){
     const entry=(current?.expressions||[]).find(value=>value.id===id);
@@ -575,6 +664,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   $('#material-body').addEventListener('mouseup',()=>{
     if(!current)return;
     pending=selectedText();
+    evidencePicker.hidden=true;
     $('#material-selection-actions').hidden=!pending;
     if(pending)$('#material-selection-quote').textContent='“'+pending.quote.slice(0,80)+'”';
     updatePendingDuplicate();
@@ -594,7 +684,8 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   $('#material-duplicate-practice').onclick=()=>practiceSaved(selectedTerm,selectedTerm?.kind==='material'?selectedTerm.entry.quote:selectedTerm?.note.quote);
   $('#save-expression').onclick=()=>saveSelection('expression');
   $('#save-sentence').onclick=()=>saveSelection('sentence');
-  $('#save-note').onclick=()=>saveSelection('memo');
+  $('#save-note').onclick=()=>current?.category==='news'?showEvidencePicker():saveSelection('memo');
+  $('#evidence-save').onclick=saveEvidence;
   $('#save-revision').onclick=saveRevision;
   $('#save-mimic').onclick=()=>saveSelection('mimic');
   $('#add-concept').onclick=()=>{if(!current)return;current.concepts??=[];current.concepts.push({id:crypto.randomUUID(),term:'',explanation:''});save();renderNews();$('#news-concepts').lastElementChild?.querySelector('input')?.focus()};
@@ -633,6 +724,10 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
           const index=current.body.indexOf(entry.quote);entry.start=index;entry.end=index<0?-1:index+entry.quote.length;
         }
         entry.context=sentenceAround(current.body,entry.start,entry.end);
+      }
+      for(const entry of current.evidenceMarks||[]){
+        if(current.body.slice(entry.start,entry.end)===entry.quote)continue;
+        const index=current.body.indexOf(entry.quote);entry.start=index;entry.end=index<0?-1:index+entry.quote.length;
       }
       for(const entry of current.revisions||[]){
         if(entry.kind==='insertion'){
