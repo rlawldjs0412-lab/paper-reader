@@ -270,6 +270,9 @@ header button:not(#brand-home):hover{background:#3b4050}
 #collection-type-tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}
 #wordbook-view #practice-answer{display:block;width:100%;min-height:90px;margin:14px 0 8px;padding:10px;border:1px solid #d7d4cc;border-radius:8px;font:inherit;resize:vertical;box-sizing:border-box}
 #wordbook-view #practice-feedback{font-weight:700;color:var(--accent)}
+#wordbook-view #practice-hint{padding:7px 11px;border:1px solid #d7d4cc;border-radius:8px}
+#wordbook-view #practice-form-hint{display:inline-block;margin:9px 0;padding:8px 11px;border-left:3px solid var(--accent);background:var(--accent-soft);font-weight:700}
+#wordbook-view #practice-form-hint[hidden]{display:none}
 #collection-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:25px 0 16px}
 #collection-tabs button{min-height:56px;padding:9px 12px;text-align:left;border:0;border-radius:11px;color:white;font-weight:700;box-shadow:0 4px 0 #15171e2a;transition:transform .2s ease,box-shadow .2s ease}
 #collection-tabs button:nth-child(1){background:#324ddd}

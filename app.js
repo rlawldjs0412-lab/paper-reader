@@ -606,7 +606,11 @@ function renderPracticeQuestion(){
   const {card,question}=practiceQueue[practiceIndex];
   const blank=collectionType==='terms'?blankPracticeSentence(question.english,card.form):null;
   $('#practice-progress').textContent=(practiceIndex+1)+' / '+practiceQueue.length;
-  $('#practice-heading').textContent=card.form;
+  $('#practice-heading').textContent='문제 풀기';
+  $('#practice-form-hint').textContent=card.form;
+  $('#practice-form-hint').hidden=true;
+  $('#practice-hint').textContent='표현 힌트 보기';
+  $('#practice-hint').setAttribute('aria-expanded','false');
   $('#practice-prompt').textContent=blank||'영어 문장을 직접 써보세요.';
   $('#practice-korean').textContent=question.korean;
   $('#practice-answer').value='';
@@ -627,6 +631,12 @@ function startSelectedPractice(){
   renderPracticeQuestion();
 }
 $('#practice-start').onclick=startSelectedPractice;
+$('#practice-hint').onclick=()=>{
+  const hint=$('#practice-form-hint'),expanded=hint.hidden;
+  hint.hidden=!expanded;
+  $('#practice-hint').textContent=expanded?'표현 힌트 가리기':'표현 힌트 보기';
+  $('#practice-hint').setAttribute('aria-expanded',String(expanded));
+};
 $('#practice-check').onclick=()=>{
   const {card,question}=practiceQueue[practiceIndex],answer=$('#practice-answer').value.trim();
   if(!answer){$('#practice-feedback').textContent='답을 적어주세요.';return}
