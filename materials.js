@@ -1,4 +1,4 @@
-import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261201-ielts';
+import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261201-ielts-paste';
 const $=selector=>document.querySelector(selector);
 const labels={news:'News · 해설기사',scripts:'Scripts · 유튜브',essays:'Essays · 모범 에세이'};
 const folders={

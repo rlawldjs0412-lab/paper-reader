@@ -11,6 +11,12 @@
 .ielts-type-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ielts-type-grid button{min-height:58px;text-align:left}
 .ielts-help{margin:0;color:#66656c;font-size:13px;line-height:1.5}
+.ielts-paste-input{display:grid;gap:7px;margin:0!important;font-weight:700}
+.ielts-paste-input textarea{min-height:300px!important;resize:vertical;font:13px/1.6 ui-monospace,SFMono-Regular,monospace}
+.ielts-paste-preview{display:grid;gap:8px;padding:14px;border:1px solid #dedbd3;border-radius:12px;background:#fff}
+.ielts-paste-preview:empty{display:none}
+.ielts-preview-row{margin:0;padding:8px 10px;border-radius:7px;background:#f7f5f1;font-size:13px}
+.ielts-errors{margin:0;padding-left:22px;color:#a63033;font-size:13px;line-height:1.6}
 .ielts-card,.ielts-solve-group{padding:17px;background:#fff;border:1px solid #dedbd3;border-radius:13px;box-shadow:0 3px 12px #2629340d}
 .ielts-card p{white-space:pre-wrap;line-height:1.5}
 .ielts-card small{color:#777}
@@ -41,7 +47,9 @@
 .ielts-count{color:#69656a}
 .ielts-inline{white-space:pre-wrap;line-height:2.8;font-size:16px}
 .ielts-inline .ielts-answer{display:inline-grid;vertical-align:middle;width:min(170px,40vw);margin:0 3px}
+.ielts-blank-number{color:#a63033;font:700 11px/1.2 system-ui}
 .ielts-inline[data-layout=table]{font-family:ui-monospace,monospace}
+.ielts-inline[data-layout=diagram]{font-family:ui-monospace,SFMono-Regular,monospace;white-space:pre;overflow-x:auto}
 .ielts-inline[data-layout=flowchart]{padding:10px;border-left:3px solid var(--accent)}
 .ielts-table{width:100%;border-collapse:collapse;font-size:14px}
 .ielts-table td{padding:8px;border:1px solid #ddd8d1;vertical-align:top;white-space:pre-wrap}
@@ -55,6 +63,7 @@
 .ielts-result p{margin:3px 0;white-space:pre-wrap}
 .ielts-result.correct{background:#e6f3e9;color:#215d37}
 .ielts-result.incorrect{background:#fff0e9;color:#8c3929}
+.ielts-result.ungraded{background:#f1f0ec;color:#57575c}
 .ielts-result button[aria-pressed=true]{background:#232832!important;color:#fff!important}
 .ielts-score{margin:0;font-weight:750;color:#242832}
 .ielts-section-marker{display:inline-block;position:relative;width:0;height:0;vertical-align:baseline;pointer-events:none}

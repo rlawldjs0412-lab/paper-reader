@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseIeltsPaste} from './ielts-paste.js';
+import {gradeIeltsAnswer} from './ielts-questions.js';
+
+const sample=`[GROUP: TFNG]
+INSTRUCTIONS: Write TRUE, FALSE or NOT GIVEN.
+1. First statement
+2. Second statement
+
+[GROUP: MC_SINGLE]
+INSTRUCTIONS: Choose the correct letter.
+3. First question
+A. First question option
+B. Another first question option
+4. Second question
+A. Second question option
+B. Another second question option
+
+[GROUP: WORD_BANK]
+INSTRUCTIONS: Choose the correct letter for each gap.
+BANK:
+A. First phrase
+B. Second phrase
+TEXT:
+The first change was {{5}}. This led to {{6}}.`;
+
+test('splits one paste into numbered groups with per-question options',()=>{
+  const parsed=parseIeltsPaste(sample);
+  assert.deepEqual(parsed.errors,[]);
+  assert.deepEqual(parsed.preview.map(x=>[x.code,x.count,x.first,x.last]),[
+    ['TFNG',2,1,2],['MC_SINGLE',2,3,4],['WORD_BANK',2,5,6]
+  ]);
+  assert.notDeepEqual(parsed.groups[1].items[0].options,parsed.groups[1].items[1].options);
+  assert.equal(parsed.groups[2].items[0].number,5);
+  assert.equal(parsed.groups[2].items[0].answer,'');
+});
+
+test('rejects collisions, gaps, missing options, and unknown types with lines',()=>{
+  const collision=parseIeltsPaste(sample,[1]);
+  assert(collision.errors.some(error=>error.line===3&&error.message.includes('중복')));
+  const gap=parseIeltsPaste('[GROUP: TFNG]\nINSTRUCTIONS: Decide.\n1. First\n3. Third');
+  assert(gap.errors.some(error=>error.message.includes('2번 문항이 누락')));
+  const missing=parseIeltsPaste('[GROUP: MC_SINGLE]\nINSTRUCTIONS: Choose.\n1. Question');
+  assert(missing.errors.some(error=>error.line===3&&error.message.includes('보기가 부족')));
+  const unknown=parseIeltsPaste('[GROUP: UNKNOWN]\nINSTRUCTIONS: Choose.\n1. Question');
+  assert(unknown.errors.some(error=>error.line===1&&error.message.includes('알 수 없는 유형')));
+});
+
+test('recognizes the remaining IELTS group formats and multi-number questions',()=>{
+  const samples=[
+    ['MC_MULTI','6–7. Pick two\nA. Heat\nB. Demand\nSELECT: 2',[1,2,3,4,5]],
+    ['MATCH_HEADINGS','BANK:\ni. Causes\nii. Effects\n1. Paragraph A\n2. Paragraph B'],
+    ['MATCH_INFORMATION','REUSE: NO\nBANK:\nA. First paragraph\nB. Second paragraph\n1. Description one'],
+    ['MATCH_FEATURES','BANK:\nA. Alice\nB. Bob\n1. Discovery'],
+    ['MATCH_ENDINGS','BANK:\nA. to increase\nB. to reduce\n1. The change appears'],
+    ['TEXT_COMPLETION','FORMAT: TABLE\nTEXT:\nStage | Change\nOne | {{1}}\nTwo | {{2}}'],
+    ['DIAGRAM_LABEL','DIAGRAM:\nTop {{1}}\n  ↓\nBottom {{2}}'],
+    ['SHORT_ANSWER','1. What changed?']
+  ];
+  for(const [code,body,existing=[]] of samples){
+    const parsed=parseIeltsPaste(`[GROUP: ${code}]\nINSTRUCTIONS: Answer the questions.\n${body}`,existing);
+    assert.deepEqual(parsed.errors,[],code);
+  }
+});
+
+test('grades only keyed items and applies the specified comparisons',()=>{
+  assert.equal(gradeIeltsAnswer(['C','A'],{answer:'A, C',pickCount:2},{type:'mcq'}),true);
+  assert.equal(gradeIeltsAnswer('  Sunlight  ',{answer:'sunlight',wordLimit:2},{type:'direct'}),true);
+  assert.equal(gradeIeltsAnswer('Solar Energy',{answer:'sunlight',alternatives:'solar energy',wordLimit:2},{type:'direct'}),true);
+  assert.equal(gradeIeltsAnswer('sun light',{answer:'sunlight',alternatives:'solar energy',wordLimit:2},{type:'direct'}),false);
+  assert.equal(gradeIeltsAnswer('anything',{answer:''},{type:'short'}),null);
+});
