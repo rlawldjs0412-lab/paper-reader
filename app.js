@@ -372,13 +372,13 @@ function renderMaterialCollection(){
       ?entry.kind==='sentence'||entry.kind==='mimic'
       :entry.kind!=='memo'&&entry.kind!=='sentence'&&entry.kind!=='mimic').map(entry=>({item,entry})));
   const grouped=groupExpressionSources(entries);
-  const shown=grouped.map(group=>({...group,sources:group.sources.filter(({item})=>!sourceId||item.id===sourceId)}))
+  const shown=grouped.map(group=>({...group,allSources:group.sources,sources:group.sources.filter(({item})=>!sourceId||item.id===sourceId)}))
     .filter(group=>group.sources.length&&(!favoriteOnly||group.sources.some(({entry})=>favorites['material:'+entry.id]?.value))
       &&(!query||[group.form,...group.sources.flatMap(({item,entry})=>[entry.quote,entry.meaning,entry.memo,entry.context,item.title])].some(value=>value?.toLowerCase().includes(query))));
   $('#word-count').textContent=shown.length+' / '+grouped.length+'개 '+(collectionType==='sentences'?'문장 형태':'단어·표현 형태');
   const root=$('#word-list');root.replaceChildren();
   if(!shown.length){root.textContent=entries.length?'조건에 맞는 기록이 없어요.':'아직 저장한 '+(collectionType==='sentences'?'문장':'단어·표현')+'이 없어요. 본문에서 글을 선택해 보세요.';return}
-  for(const {form,sources} of shown){
+  for(const {form,sources,allSources} of shown){
     const {entry}=sources[0];
     const card=document.createElement('article'),head=document.createElement('div'),quote=document.createElement('strong'),headActions=document.createElement('div'),favorite=document.createElement('button'),listen=document.createElement('button');
     card.className='word-card';head.className='word-card-head';headActions.className='word-card-head-actions';
@@ -405,11 +405,26 @@ function renderMaterialCollection(){
     if(entry.memo&&entry.meaning){const note=document.createElement('p');note.className='collection-note';note.textContent=entry.memo;card.append(note)}
     if(entry.refined){const refined=document.createElement('p');refined.className='collection-refined';refined.textContent='더 세련된 표현 · '+entry.refined;card.append(refined)}
     const actions=document.createElement('div');actions.className='word-actions';
+    const edit=document.createElement('button'),editForm=document.createElement('form'),formLabel=document.createElement('label'),formInput=document.createElement('input'),meaningLabel=document.createElement('label'),meaningInput=document.createElement('textarea'),saveEdit=document.createElement('button'),cancelEdit=document.createElement('button');
+    edit.type='button';edit.textContent='형태·뜻 수정';
+    editForm.className='collection-edit-form';editForm.hidden=true;
+    formLabel.textContent=collectionType==='sentences'?'문장 형태':'표현 형태';formInput.type='text';formInput.required=true;formInput.value=form;formLabel.append(formInput);
+    meaningLabel.textContent='한국어 뜻';meaningInput.required=true;meaningInput.value=entry.meaning||'';meaningLabel.append(meaningInput);
+    saveEdit.type='submit';saveEdit.textContent='변경 저장';cancelEdit.type='button';cancelEdit.textContent='취소';
+    edit.onclick=()=>{editForm.hidden=false;edit.hidden=true;formInput.focus()};
+    cancelEdit.onclick=()=>{editForm.hidden=true;edit.hidden=false;formInput.value=form;meaningInput.value=entry.meaning||''};
+    editForm.onsubmit=event=>{
+      event.preventDefault();const nextForm=formInput.value.trim(),nextMeaning=meaningInput.value.trim();
+      if(!nextForm||!nextMeaning)return;
+      for(const {item,entry} of allSources){entry.form=nextForm;entry.meaning=nextMeaning;item.updatedAt=Date.now()}
+      localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave();renderWordbook();status('형태와 뜻을 수정했어요. 본문 예문은 그대로 남아 있어요.');
+    };
+    editForm.append(formLabel,meaningLabel,saveEdit,cancelEdit);actions.append(edit);
     if(collectionType==='terms'){
       const practice=document.createElement('button'),count=sources.length+sources.reduce((sum,{entry})=>sum+extraReviewContexts(entry.quote,entry.meaning).length,0);
       practice.textContent='이 표현 복습하기 · '+count+'문장';practice.onclick=()=>startReview(form,true,true);actions.append(practice);
     }
-    card.append(actions);root.append(card);
+    card.append(actions,editForm);root.append(card);
   }
 }
 function renderAcademicSentences(){
