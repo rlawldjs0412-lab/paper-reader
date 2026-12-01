@@ -67,6 +67,13 @@ export function gradeIeltsAnswer(response,entry,g){
   if((g.type==='direct'||g.type==='short')&&entry.wordLimit>0&&clean(response).split(/\s+/).length>entry.wordLimit)return false;
   return choices.some(value=>normalize(value)===actual);
 }
+function effectiveGrade(g,entry){
+  const override=g.gradeOverrides?.[entry.id];
+  if(override==='correct')return true;
+  if(override==='incorrect')return false;
+  if(override==='ungraded')return null;
+  return gradeIeltsAnswer(g.responses?.[entry.id],entry,g);
+}
 function renderInline(container,g,createInput){
   const append=(target,text)=>{
     for(const part of templateParts(text)){
@@ -90,7 +97,7 @@ function renderInline(container,g,createInput){
     });
   }else append(container,g.template||'');
 }
-export function createIeltsQuestionsUI({getItem,save,status}){
+export function createIeltsQuestionsUI({getItem,save,status,evidenceForItem=()=>null}){
   const root=$('#ielts-record');let mode='list',draft=null,editingId=null,pasteText='',pasteResult=null,pasteArticleId=null;
   const current=()=>getItem();
   function ensure(){
@@ -152,6 +159,7 @@ export function createIeltsQuestionsUI({getItem,save,status}){
     if(mode==='paste')renderPaste();
     else if(mode==='choose')renderChooser();
     else if(mode==='editor')renderEditor();
+    else if(mode==='grade')renderGradeSetup(groups);
     else if(mode==='solve')renderSolver(groups);
     else renderList(groups);
   }
@@ -355,12 +363,33 @@ export function createIeltsQuestionsUI({getItem,save,status}){
     if(g.type==='mcq')g.sourceCode=g.items.some(entry=>entry.pickCount>1)?'MC_MULTI':'MC_SINGLE';
     if(g.type==='tfng')g.sourceCode=g.variant==='ynng'?'YNNG':'TFNG';
     const list=ensure(),index=list.findIndex(entry=>entry.id===editingId);
-    if(index>=0){g.responses=list[index].responses||{};g.marks=list[index].marks||{};g.reviewNotes=list[index].reviewNotes||{};g.submitted=false;list[index]=g}else list.push(g);
+    if(index>=0){g.responses=list[index].responses||{};g.marks=list[index].marks||{};g.reviewNotes=list[index].reviewNotes||{};g.gradeOverrides={};g.submitted=false;list[index]=g}else list.push(g);
     renumberAll();save();draft=null;editingId=null;status('문제 묶음을 저장했어요.');show('list');
+  }
+  function renderGradeSetup(groups){
+    root.append(el('h3','정답 등록 후 채점'));
+    root.append(help('정답을 입력한 문항만 채점해요. 비워 둔 문항은 미채점으로 남습니다. 채점 뒤에는 맞은 문제도 풀이를 적고 판정을 직접 수정할 수 있어요.'));
+    for(const g of groups){
+      const section=el('section','','ielts-grade-group');
+      section.append(el('h4',g.sourceCode||types[g.type]||g.type));
+      for(const entry of g.items||[]){
+        const row=el('div','','ielts-grade-item'),number=entry.numberEnd&&entry.numberEnd!==entry.number?`${entry.number}–${entry.numberEnd}`:entry.number;
+        row.append(el('strong',`${number}번 · ${entry.prompt||g.template||g.diagramText||'빈칸'}`));
+        row.append(el('small',`내 답: ${displayAnswer(g.responses?.[entry.id])}`));
+        const answer=field('정답',entry.answer||'',value=>{
+          entry.answer=value;g.gradeOverrides??={};delete g.gradeOverrides[entry.id];save();
+        },'input',g.type==='mcq'&&Number(entry.pickCount)>1?'예: A, C':'정답을 입력하세요');
+        row.append(answer);section.append(row);
+      }
+      root.append(section);
+    }
+    const actions=el('div','','ielts-actions');
+    actions.append(button('정답 저장하고 채점하기',()=>{groups.forEach(g=>{g.submitted=true;g.everGraded=true});save();show('solve')},'ielts-primary'));
+    actions.append(button('문제 풀이로 돌아가기',()=>show('solve')));root.append(actions);
   }
   function renderSolver(groups){
     if(!groups.length){root.append(help('먼저 문제 묶음을 추가해 주세요.'));return}
-    root.append(help('답은 입력하는 동안 저장돼요. 정답이 없는 문항은 제출 후에도 미채점으로 남아요.'));
+    root.append(help('답은 입력하는 동안 저장돼요. 정답을 등록한 뒤 채점할 수 있고, 정답이 없는 문항은 미채점으로 남아요.'));
     let total=0,correct=0,ungraded=0;
     for(const g of groups){
       const section=el('section','','ielts-solve-group');
@@ -380,26 +409,28 @@ export function createIeltsQuestionsUI({getItem,save,status}){
       if(inline.has(g.type)){
         const passage=el('div','','ielts-inline');passage.dataset.layout=g.layout||'summary';
         renderInline(passage,g,(entry,index)=>answerControl(g,entry,index));section.append(passage);
+        g.items.forEach((entry,index)=>{const evidence=evidenceForItem(g,entry,index);if(evidence)section.append(evidence)});
       }else if(g.type==='diagram'){
         const diagram=el('div','','ielts-diagram');
         if(g.diagramKind==='image'&&g.diagramImage){
           diagram.classList.add('ielts-diagram-image');const img=el('img');img.src=g.diagramImage;img.alt='문제 도식';diagram.append(img);
           g.items.forEach((entry,index)=>{const point=el('span',numberText(entry,index),'ielts-diagram-point');point.style.left=`${entry.x??25}%`;point.style.top=`${entry.y??25}%`;diagram.append(point)});
           section.append(diagram);
-          g.items.forEach((entry,index)=>{const row=el('div','','ielts-solve-item');row.append(el('strong',`${numberText(entry,index)}. ${entry.prompt||'도식 라벨'}`),answerControl(g,entry,index));section.append(row)});
+          g.items.forEach((entry,index)=>{const row=el('div','','ielts-solve-item');row.dataset.questionId=entry.id;row.append(el('strong',`${numberText(entry,index)}. ${entry.prompt||'도식 라벨'}`));const evidence=evidenceForItem(g,entry,index);if(evidence)row.append(evidence);row.append(answerControl(g,entry,index));section.append(row)});
         }else{
           const textDiagram=el('div','','ielts-inline');textDiagram.dataset.layout='diagram';
           renderInline(textDiagram,{...g,layout:'diagram',template:g.diagramText||g.template},(entry,index)=>answerControl(g,entry,index));section.append(textDiagram);
+          g.items.forEach((entry,index)=>{const evidence=evidenceForItem(g,entry,index);if(evidence)section.append(evidence)});
         }
       }else g.items.forEach((entry,index)=>{
-        const row=el('div','','ielts-solve-item');row.append(el('strong',`${numberText(entry,index)}. ${entry.prompt}`));
+        const row=el('div','','ielts-solve-item');row.dataset.questionId=entry.id;row.append(el('strong',`${numberText(entry,index)}. ${entry.prompt}`));
         if(entry.wordLimit>0&&['direct','short'].includes(g.type))row.append(help(`NO MORE THAN ${entry.wordLimit} WORD${entry.wordLimit===1?'':'S'}`));
-        row.append(answerControl(g,entry,index));section.append(row);
+        const evidence=evidenceForItem(g,entry,index);if(evidence)row.append(evidence);row.append(answerControl(g,entry,index));section.append(row);
       });
       if(g.submitted){
         let groupTotal=0,groupCorrect=0,groupUngraded=0;
         for(const entry of g.items){
-          const amount=Math.max(1,(entry.numberEnd||entry.number||1)-(entry.number||1)+1),result=gradeIeltsAnswer(g.responses?.[entry.id],entry,g);
+          const amount=Math.max(1,(entry.numberEnd||entry.number||1)-(entry.number||1)+1),result=effectiveGrade(g,entry);
           if(result===null){ungraded+=amount;groupUngraded+=amount}
           else{total+=amount;groupTotal+=amount;if(result){correct+=amount;groupCorrect+=amount}}
         }
@@ -408,15 +439,16 @@ export function createIeltsQuestionsUI({getItem,save,status}){
       root.append(section);
     }
     const actions=el('div','','ielts-actions');
-    if(groups.some(g=>!g.submitted))actions.append(button('제출하고 채점하기',()=>{groups.forEach(g=>g.submitted=true);save();render()},'ielts-primary'));
+    if(groups.some(g=>!g.submitted))actions.append(button('정답 등록·채점하기',()=>show('grade'),'ielts-primary'));
     else{
       actions.append(el('strong',`전체 ${correct} / ${total} 정답 · ${ungraded} 미채점`));
-      actions.append(button('다시 풀기',()=>{groups.forEach(g=>{g.submitted=false;g.responses={}});save();render()}));
+      actions.append(button('정답 수정·재채점',()=>show('grade')));
+      actions.append(button('다시 풀기',()=>{groups.forEach(g=>{g.submitted=false;g.responses={};g.gradeOverrides={}});save();render()}));
     }
     root.append(actions);
   }
   function answerControl(g,entry,index){
-    const wrap=el('div','','ielts-answer'),response=g.responses?.[entry.id];
+    const wrap=el('div','','ielts-answer'),response=g.responses?.[entry.id];wrap.dataset.questionId=entry.id;
     if(inline.has(g.type)||g.type==='diagram'&&g.diagramKind!=='image')wrap.append(el('span',`${numberText(entry,index)}번`,'ielts-blank-number'));
     const set=value=>{g.responses??={};g.responses[entry.id]=value;save();if(g.type==='mcq'&&entry.pickCount>1){wrap.querySelector('.ielts-count').textContent=`${value.length} / ${entry.pickCount}개 선택`}};
     if(g.type==='mcq'){
@@ -457,14 +489,21 @@ export function createIeltsQuestionsUI({getItem,save,status}){
     }
     if(g.submitted){
       const result=el('div','','ielts-result');
-      const outcome=gradeIeltsAnswer(response,entry,g);
+      const outcome=effectiveGrade(g,entry),overridden=!!g.gradeOverrides?.[entry.id];
       result.classList.add(outcome===null?'ungraded':outcome?'correct':'incorrect');
-      result.append(el('strong',outcome===null?'미채점':outcome?'정답':'오답'));
+      result.append(el('strong',(outcome===null?'미채점':outcome?'정답':'오답')+(overridden?' · 직접 수정':'')));
       result.append(el('p',`내 답: ${displayAnswer(response)}${outcome===null?' · 정답 미등록':` · 정답: ${entry.answer}`}`));
       if(outcome!==null&&entry.alternatives)result.append(el('p',`허용 답안: ${accepted(entry.alternatives).join(', ')}`));
       if(entry.evidence)result.append(el('p',`근거: ${entry.evidence}`));
       if(entry.explanation)result.append(el('p',`해설: ${entry.explanation}`));
-      if(g.reviewNotes?.[entry.id])result.append(el('p',`내 해설: ${g.reviewNotes[entry.id]}`));
+      const verdict=select('채점 결과 수정',[['','자동 판정'],['correct','정답'],['incorrect','오답'],['ungraded','미채점']],g.gradeOverrides?.[entry.id]||'',value=>{
+        g.gradeOverrides??={};if(value)g.gradeOverrides[entry.id]=value;else delete g.gradeOverrides[entry.id];save();render();
+      });
+      result.append(verdict);
+      const explanation=field('내 풀이 · 맞은 문제도 작성 가능',g.reviewNotes?.[entry.id]||'',value=>{
+        g.reviewNotes??={};g.reviewNotes[entry.id]=value;save();
+      },'textarea','답을 고른 이유나 다시 확인할 점을 적어보세요.');
+      result.append(explanation);
       wrap.append(result);
     }
     return wrap;
@@ -492,5 +531,9 @@ export function createIeltsQuestionsUI({getItem,save,status}){
       }
     }
   }
-  return {render,markSections,reset:()=>{mode='list';draft=null;editingId=null;pasteText='';pasteResult=null;pasteArticleId=null}};
+  function focusQuestion(questionId){
+    mode='solve';render();
+    root.querySelector(`[data-question-id="${CSS.escape(questionId)}"]`)?.scrollIntoView({block:'center',behavior:'smooth'});
+  }
+  return {render,markSections,focusQuestion,reset:()=>{mode='list';draft=null;editingId=null;pasteText='';pasteResult=null;pasteArticleId=null}};
 }

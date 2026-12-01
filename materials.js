@@ -1,4 +1,4 @@
-import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261201-passages';
+import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261201-question-evidence';
 const $=selector=>document.querySelector(selector);
 const labels={news:'Passages · 읽기 지문',scripts:'Scripts · 유튜브',essays:'Essays · 모범 에세이'};
 const folders={
@@ -100,17 +100,38 @@ async function fetchArticle(url){
 export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak,findSaved,openSaved,addReviewContext,practiceSaved,renderAcademicCards}){
   let category='academic',current=null,pending=null,loadingId=0,materialPanel='study',selectedDuplicate=null,selectedTerm=null,essayView='annotated',lastCleanText='';
   const save=()=>{if(!current)return;current.updatedAt=Date.now();renderDisplayBody();ieltsUI.markSections();renderEvidence();saveItems()};
-  const ieltsUI=createIeltsQuestionsUI({getItem:()=>current,save,status});
+  const ieltsUI=createIeltsQuestionsUI({getItem:()=>current,save,status,evidenceForItem:renderQuestionEvidence});
   const evidenceRecord=document.createElement('details');evidenceRecord.id='passage-evidence-record';evidenceRecord.hidden=true;
-  evidenceRecord.innerHTML='<summary>근거 밑줄 <span id="evidence-count">0</span>개</summary><div id="evidence-list"></div>';
+  evidenceRecord.innerHTML='<summary>문제 번호가 없는 이전 근거 <span id="evidence-count">0</span>개</summary><div id="evidence-list"></div>';
   $('#ielts-record').after(evidenceRecord);
   const evidencePicker=document.createElement('div');evidencePicker.id='passage-evidence-picker';evidencePicker.hidden=true;
-  evidencePicker.innerHTML='<label for="evidence-group">연결할 문제 묶음</label><select id="evidence-group"></select><button id="evidence-save" type="button">근거 밑줄 저장</button>';
+  evidencePicker.innerHTML='<label for="evidence-number">문제 번호</label><input id="evidence-number" type="number" min="1" step="1" inputmode="numeric" placeholder="예: 3"><span id="evidence-number-hint"></span><button id="evidence-save" type="button">근거 밑줄 저장</button>';
   $('#material-selection-actions').append(evidencePicker);
   const evidenceGroups=()=>current?.questionGroups||[];
-  const evidenceGroup=id=>evidenceGroups().find(group=>group.id===id);
+  const findQuestion=number=>{
+    if(!Number.isInteger(number)||number<1)return null;
+    for(const group of evidenceGroups())for(const item of group.items||[]){
+      const first=Number(item.number),last=Number(item.numberEnd)||first;
+      if(number>=first&&number<=last)return {group,item,number};
+    }
+    return null;
+  };
+  const resolveEvidenceQuestion=entry=>{
+    if(entry.questionId){
+      for(const group of evidenceGroups())for(const item of group.items||[])
+        if(item.id===entry.questionId)return {group,item,number:Number(item.number)+(entry.questionOffset||0)};
+      return null;
+    }
+    if(!entry.questionNumber&&entry.groupId){
+      const group=evidenceGroups().find(value=>value.id===entry.groupId),item=group?.items?.[0];
+      if(group?.items?.length===1&&item&&!item.numberEnd)return {group,item,number:Number(item.number)};
+    }
+    return findQuestion(Number(entry.questionNumber));
+  };
   const evidenceColor=id=>{const index=evidenceGroups().findIndex(group=>group.id===id);return index<0?'#787d87':evidenceColors[index%evidenceColors.length]};
-  const evidenceLabel=id=>{const index=evidenceGroups().findIndex(group=>group.id===id);return index<0?'미분류':`${index+1}번째 · ${evidenceTypes[evidenceGroups()[index].type]||evidenceGroups()[index].type}`};
+  const evidenceLabel=entry=>{const found=resolveEvidenceQuestion(entry);return found?`${found.number}번 · ${evidenceTypes[found.group.type]||found.group.type}`:'번호 미지정'};
+  const evidenceFaded=entry=>{const group=resolveEvidenceQuestion(entry)?.group;return !!(group?.everGraded||group?.submitted)&&entry.phase!=='corrected'};
+  const evidenceInk=entry=>evidenceColor(resolveEvidenceQuestion(entry)?.group.id||entry.groupId)+(evidenceFaded(entry)?'66':'');
   const input=(label,value,change,tag='textarea')=>{
     const wrapper=document.createElement('label'),caption=document.createElement('span'),field=document.createElement(tag);
     caption.textContent=label;field.value=value||'';field.oninput=()=>change(field.value);
@@ -210,7 +231,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     }
     $('#news-record').hidden=panel!=='study'||current?.category!=='news';
     $('#ielts-record').hidden=panel!=='ielts'||current?.category!=='news';
-    evidenceRecord.hidden=panel!=='ielts'||current?.category!=='news';
+    evidenceRecord.hidden=panel!=='ielts'||current?.category!=='news'||!(current?.evidenceMarks||[]).some(entry=>!resolveEvidenceQuestion(entry));
     $('#study-record').hidden=panel!=='study'||current?.category==='news';
     $('#expression-record').hidden=panel!=='expressions';
     $('#revision-record').hidden=panel!=='revisions';
@@ -336,13 +357,16 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       if(underlines.length){
         const underline=document.createElement('span');underline.className='evidence-underline';
         underline.dataset.evidenceIds=underlines.map(entry=>entry.id).join(',');
+        const starting=underlines.filter(entry=>entry.start===start);
+        underline.dataset.evidenceNumbers=[...new Set(starting.map(entry=>resolveEvidenceQuestion(entry)?.number).filter(Number.isInteger))].sort((a,b)=>a-b).map(number=>number+'.').join(' ');
+        underline.style.setProperty('--evidence-number-color',evidenceColor(starting[0]?.groupId||underlines[0].groupId));
         underline.style.paddingBottom=`${underlines.length*5+2}px`;
         underline.style.lineHeight=`${1.85+underlines.length*.25}`;
         underline.style.backgroundImage=underlines.map((entry,index)=>{
-          const bottom=2+(underlines.length-1-index)*5,color=evidenceColor(entry.groupId);
+          const bottom=2+(underlines.length-1-index)*5,color=evidenceInk(entry);
           return `linear-gradient(to bottom, transparent calc(100% - ${bottom+2}px), ${color} calc(100% - ${bottom+2}px), ${color} calc(100% - ${bottom}px), transparent calc(100% - ${bottom}px))`;
         }).join(',');
-        underline.title=underlines.map(entry=>evidenceLabel(entry.groupId)).join(' · ')+' · 근거 밑줄';
+        underline.title=underlines.map(entry=>evidenceLabel(entry)).join(' · ')+' · 근거 밑줄';
         underline.onclick=event=>{event.stopPropagation();openEvidence(underlines.at(-1).id)};
         underline.append(content);content=underline;
       }
@@ -392,63 +416,95 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       concepts.append(card);
     }
   }
-  function groupSelect(selected,change){
-    const select=document.createElement('select');select.setAttribute('aria-label','연결할 문제 묶음');
-    select.add(new Option('미분류 근거',''));
-    evidenceGroups().forEach(group=>select.add(new Option(evidenceLabel(group.id),group.id)));
-    select.value=evidenceGroup(selected)?selected:'';
-    select.onchange=event=>change(event.target.value);
-    return select;
+  function jumpToEvidence(entry){
+    const marker=[...$('#material-body').querySelectorAll('[data-evidence-ids]')].find(node=>node.dataset.evidenceIds.split(',').includes(entry.id));
+    if(matchMedia('(max-width:850px)').matches){
+      $('#material-view').dataset.newsView='passage';
+      for(const control of document.querySelectorAll('#news-mobile-switch button'))control.setAttribute('aria-pressed',String(control.dataset.newsView==='passage'));
+    }
+    marker?.scrollIntoView({block:'center',behavior:'smooth'});
+  }
+  function updateEvidenceNumber(entry,value){
+    const found=findQuestion(Number(value));
+    if(!found){status('등록된 문제 번호를 입력해 주세요.');return false}
+    entry.questionNumber=found.number;entry.questionId=found.item.id;
+    entry.questionOffset=found.number-Number(found.item.number);entry.groupId=found.group.id;
+    save();ieltsUI.render();return true;
+  }
+  function evidenceRow(entry){
+    const row=document.createElement('div'),quote=button(entry.quote.replace(/\s+/g,' ').trim(),()=>{}),detail=document.createElement('div');
+    row.className='question-evidence';row.dataset.evidenceId=entry.id;row.style.setProperty('--evidence-color',evidenceColor(resolveEvidenceQuestion(entry)?.group.id||entry.groupId));
+    row.dataset.faded=String(evidenceFaded(entry));
+    quote.className='question-evidence-quote';quote.title='클릭하면 본문으로 이동 · 더블클릭하면 상세 풀이';
+    let clickTimer;
+    quote.onclick=()=>{clearTimeout(clickTimer);clickTimer=setTimeout(()=>jumpToEvidence(entry),450)};
+    quote.ondblclick=()=>{clearTimeout(clickTimer);detail.hidden=!detail.hidden;if(!detail.hidden)detail.querySelector('textarea')?.focus()};
+    const edit=button('✎',()=>{detail.hidden=!detail.hidden;if(!detail.hidden)detail.querySelector('textarea')?.focus()});
+    edit.className='question-evidence-edit';edit.title='상세 풀이 열기';edit.setAttribute('aria-label','근거 상세 풀이 열기');
+    row.append(quote,edit);
+    detail.className='question-evidence-detail';detail.hidden=true;
+    const numberLabel=document.createElement('label'),numberInput=document.createElement('input');
+    numberLabel.textContent='문제 번호';numberInput.type='number';numberInput.min='1';numberInput.value=resolveEvidenceQuestion(entry)?.number||entry.questionNumber||'';
+    numberInput.setAttribute('aria-label','근거 문제 번호 변경');numberInput.onchange=()=>{if(!updateEvidenceNumber(entry,numberInput.value))numberInput.value=resolveEvidenceQuestion(entry)?.number||''};
+    numberLabel.append(numberInput);detail.append(numberLabel);
+    const noteLabel=document.createElement('label'),note=document.createElement('textarea');noteLabel.textContent='상세 풀이';
+    note.value=entry.memo||'';note.placeholder='이 문장이 답의 근거인 이유를 적어보세요.';
+    note.oninput=()=>{entry.memo=note.value;current.updatedAt=Date.now();saveItems()};noteLabel.append(note);detail.append(noteLabel);
+    detail.append(button('밑줄 삭제',()=>{current.evidenceMarks=current.evidenceMarks.filter(value=>value.id!==entry.id);save();ieltsUI.render()}));
+    row.append(detail);return row;
+  }
+  function renderQuestionEvidence(group,item){
+    const entries=(current?.evidenceMarks||[]).filter(entry=>resolveEvidenceQuestion(entry)?.item.id===item.id);
+    if(!entries.length)return null;
+    const list=document.createElement('div');list.className='question-evidence-list';list.dataset.questionId=item.id;
+    for(const entry of entries)list.append(evidenceRow(entry));
+    return list;
   }
   function renderEvidence(){
     if(!current||current.category!=='news')return;
-    const entries=current.evidenceMarks||[],root=$('#evidence-list');
-    $('#evidence-count').textContent=entries.length;
-    root.replaceChildren();
-    if(!entries.length){const hint=document.createElement('p');hint.className='hint';hint.textContent='지문에서 근거 문장을 드래그하고 ‘근거 밑줄’을 눌러 저장하세요.';root.append(hint);return}
-    const legend=document.createElement('div');legend.className='evidence-legend';
-    evidenceGroups().forEach(group=>{
-      const label=document.createElement('span');label.style.setProperty('--evidence-color',evidenceColor(group.id));label.textContent=evidenceLabel(group.id);legend.append(label);
-    });
-    root.append(legend);
-    for(const entry of entries){
-      const card=document.createElement('details'),summary=document.createElement('summary'),quote=document.createElement('strong'),label=document.createElement('small'),controls=document.createElement('div');
-      card.className='evidence-card';card.dataset.evidenceId=entry.id;card.style.setProperty('--evidence-color',evidenceColor(entry.groupId));
-      label.textContent=evidenceLabel(entry.groupId);quote.textContent=entry.quote;
-      summary.append(label,quote);card.append(summary);
-      const groupLabel=document.createElement('label');groupLabel.textContent='문제 묶음';
-      groupLabel.append(groupSelect(entry.groupId,value=>{entry.groupId=value;save()}));card.append(groupLabel);
-      const noteLabel=document.createElement('label'),note=document.createElement('textarea');noteLabel.textContent='근거 메모 (선택)';
-      note.value=entry.memo||'';note.placeholder='이 구절이 답의 근거인 이유를 적어보세요.';
-      note.oninput=()=>{entry.memo=note.value;current.updatedAt=Date.now();saveItems()};noteLabel.append(note);card.append(noteLabel);
-      controls.className='evidence-actions';
-      controls.append(button('본문에서 보기',()=>{const marker=[...$('#material-body').querySelectorAll('[data-evidence-ids]')].find(node=>node.dataset.evidenceIds.split(',').includes(entry.id));marker?.scrollIntoView({block:'center',behavior:'smooth'})}));
-      controls.append(button('삭제',()=>{current.evidenceMarks=current.evidenceMarks.filter(value=>value.id!==entry.id);save()}));
-      card.append(controls);root.append(card);
-    }
+    const unresolved=(current.evidenceMarks||[]).filter(entry=>!resolveEvidenceQuestion(entry)),root=$('#evidence-list');
+    $('#evidence-count').textContent=unresolved.length;root.replaceChildren();
+    evidenceRecord.hidden=materialPanel!=='ielts'||!unresolved.length;
+    for(const entry of unresolved)root.append(evidenceRow(entry));
   }
   function openEvidence(id){
-    setMaterialPanel('ielts');evidenceRecord.open=true;
+    const entry=(current?.evidenceMarks||[]).find(value=>value.id===id),found=entry&&resolveEvidenceQuestion(entry);
+    setMaterialPanel('ielts');
     $('#material-view').dataset.newsView='questions';
     for(const control of document.querySelectorAll('#news-mobile-switch button'))control.setAttribute('aria-pressed',String(control.dataset.newsView==='questions'));
-    const card=[...$('#evidence-list').querySelectorAll('.evidence-card')].find(node=>node.dataset.evidenceId===id);
-    if(card){card.open=true;card.scrollIntoView({block:'nearest',behavior:'smooth'})}
+    if(found)ieltsUI.focusQuestion(found.item.id);
+    else{evidenceRecord.open=true;evidenceRecord.querySelector(`[data-evidence-id="${CSS.escape(id)}"]`)?.scrollIntoView({block:'nearest',behavior:'smooth'})}
   }
   function showEvidencePicker(){
     if(!current||current.category!=='news'||!pending)return;
-    const select=$('#evidence-group');select.replaceChildren(new Option('미분류 근거',''));
-    evidenceGroups().forEach(group=>select.add(new Option(evidenceLabel(group.id),group.id)));
-    select.value=evidenceGroups()[0]?.id||'';
-    evidencePicker.hidden=false;select.focus();
+    const numbers=evidenceGroups().flatMap(group=>(group.items||[]).flatMap(item=>Array.from({length:Math.max(1,(Number(item.numberEnd)||Number(item.number))-Number(item.number)+1)},(_,offset)=>Number(item.number)+offset))).filter(Number.isInteger);
+    $('#evidence-number').value='';
+    $('#evidence-number-hint').textContent=numbers.length?'등록된 번호: '+numbers.join(', '):'먼저 문제를 추가해 주세요.';
+    $('#evidence-save').disabled=!numbers.length;
+    evidencePicker.hidden=false;$('#evidence-number').focus();
   }
   function saveEvidence(){
     if(!current||current.category!=='news'||!pending)return;
+    const found=findQuestion(Number($('#evidence-number').value));
+    if(!found){status('등록된 문제 번호를 입력해 주세요.');$('#evidence-number').focus();return}
     current.evidenceMarks??=[];
-    const entry={id:crypto.randomUUID(),start:pending.start,end:pending.end,quote:pending.quote,groupId:$('#evidence-group').value,memo:'',createdAt:Date.now()};
+    const corrected=!!(found.group.everGraded||found.group.submitted);
+    const existing=current.evidenceMarks.find(entry=>{
+      const linked=resolveEvidenceQuestion(entry);
+      return linked?.item.id===found.item.id&&linked.number===found.number&&entry.start===pending.start&&entry.end===pending.end&&entry.quote===pending.quote;
+    });
+    if(existing){
+      if(corrected)existing.phase='corrected';
+      pending=null;window.getSelection()?.removeAllRanges();evidencePicker.hidden=true;$('#material-selection-actions').hidden=true;
+      save();openEvidence(existing.id);
+      status(corrected?'같은 구절의 밑줄을 진한 수정 근거로 바꿨어요.':'이 문제에 같은 근거 밑줄이 이미 있어요.');
+      return;
+    }
+    const entry={id:crypto.randomUUID(),start:pending.start,end:pending.end,quote:pending.quote,groupId:found.group.id,questionId:found.item.id,questionNumber:found.number,questionOffset:found.number-Number(found.item.number),phase:corrected?'corrected':'draft',memo:'',createdAt:Date.now()};
     current.evidenceMarks.push(entry);pending=null;window.getSelection()?.removeAllRanges();
     evidencePicker.hidden=true;$('#material-selection-actions').hidden=true;
-    save();setMaterialPanel('ielts');evidenceRecord.open=true;openEvidence(entry.id);
-    status('근거 밑줄을 저장했어요. 같은 구절에도 다른 문제 묶음의 밑줄을 추가할 수 있어요.');
+    save();openEvidence(entry.id);
+    status(`${found.number}번 ${corrected?'수정 근거':'내 근거'} 밑줄을 저장했어요.`);
   }
   function openExpression(id){
     const entry=(current?.expressions||[]).find(value=>value.id===id);

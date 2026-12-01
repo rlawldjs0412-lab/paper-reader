@@ -39,6 +39,13 @@
 .ielts-option-bank span,.ielts-regions span{padding:5px 8px;background:#fff;border:1px solid #e5e1dc;border-radius:6px;font-size:13px}
 .ielts-solve-item{display:grid;gap:8px;padding:10px 0;border-top:1px solid #ebe7e2}
 .ielts-solve-item strong{font-size:14px;line-height:1.5}
+.ielts-grade-group{display:grid;gap:10px;padding:15px;border:1px solid #dedbd3;border-radius:12px;background:#fff}
+.ielts-grade-group h4{margin:0;color:#242832}
+.ielts-grade-item{display:grid;gap:5px;padding-top:9px;border-top:1px solid #eee8e0}
+.ielts-grade-item strong{font-size:13px;line-height:1.45}
+.ielts-grade-item small{color:#68686c}
+.ielts-grade-item label{display:grid!important;gap:4px;margin:3px 0!important}
+.ielts-grade-item input{width:100%;padding:9px;border:1px solid #cbc7c0;border-radius:8px}
 .ielts-answer{display:grid;gap:5px;min-width:0}
 .ielts-answer select,.ielts-answer input[type=text]{width:100%;max-width:100%;padding:9px;border:1px solid #cbc7c0;border-radius:8px;background:#fff;color:#242832;font:inherit}
 .ielts-choice-list{display:grid;gap:6px}
@@ -64,6 +71,9 @@
 .ielts-result.correct{background:#e6f3e9;color:#215d37}
 .ielts-result.incorrect{background:#fff0e9;color:#8c3929}
 .ielts-result.ungraded{background:#f1f0ec;color:#57575c}
+.ielts-result label{display:grid!important;gap:4px;margin:8px 0 0!important;font-weight:700}
+.ielts-result textarea{min-height:75px;margin-top:4px;line-height:1.45}
+.ielts-inline .ielts-result{width:min(320px,75vw);white-space:normal;line-height:1.45}
 .ielts-result button[aria-pressed=true]{background:#232832!important;color:#fff!important}
 .ielts-score{margin:0;font-weight:750;color:#242832}
 .ielts-section-marker{display:inline-block;position:relative;width:0;height:0;vertical-align:baseline;pointer-events:none}
