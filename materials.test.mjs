@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {groupExpressionSources,expressionFormKey,sentenceAround} from './materials.js';
+
+test('groups expression examples by study form while preserving each passage quote',()=>{
+  const sources=[
+    {item:{id:'first'},entry:{form:'A is used to calculate B',quote:'are used to calculate',meaning:'계산에 사용된다'}},
+    {item:{id:'second'},entry:{form:'  a  is used to calculate b  ',quote:'was used to calculate',meaning:'계산에 사용된다'}},
+    {item:{id:'third'},entry:{form:'Once A is formed, B follows',quote:'Once such a jam is formed, it spreads'}},
+  ];
+  const groups=groupExpressionSources(sources);
+  assert.equal(groups.length,2);
+  assert.deepEqual(groups[0].sources.map(source=>source.entry.quote),['are used to calculate','was used to calculate']);
+  assert.equal(groups[0].sources[0].item.id,'first');
+  assert.equal(expressionFormKey(groups[0].form),expressionFormKey(sources[1].entry.form));
+});
+
+test('groups different full sentences under one sentence pattern',()=>{
+  const groups=groupExpressionSources([
+    {item:{id:'one'},entry:{kind:'sentence',form:'Once A is formed, B follows',quote:'Once the jam is formed, drivers wait.'}},
+    {item:{id:'two'},entry:{kind:'sentence',form:'once a is formed, b follows',quote:'Once a habit is formed, change is difficult.'}},
+  ]);
+  assert.equal(groups.length,1);
+  assert.equal(groups[0].sources.length,2);
+});
+
+test('keeps a selected excerpt linked to its original sentence',()=>{
+  const body='The figures changed. Variables are used to calculate the result. This was important.';
+  const start=body.indexOf('are used to calculate');
+  assert.equal(sentenceAround(body,start,start+'are used to calculate'.length),'Variables are used to calculate the result.');
+});
