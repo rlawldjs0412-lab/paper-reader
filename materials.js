@@ -69,6 +69,12 @@ export function groupExpressionSources(entries){
   return [...groups.values()];
 }
 
+export function sameFormAtSelection(entry,kind,selection,form){
+  const sameKind=kind==='sentence'||kind==='mimic'?['sentence','mimic'].includes(entry.kind):entry.kind===kind;
+  return sameKind&&(entry.view||'annotated')===(selection.view||'annotated')&&entry.start===selection.start&&entry.end===selection.end
+    &&expressionFormKey(entry.form||entry.quote)===expressionFormKey(form||selection.quote);
+}
+
 export function appendExpressionExample(target,context,quote){
   const text=String(context||''),selected=String(quote||'');
   const index=selected?text.toLocaleLowerCase('en').indexOf(selected.toLocaleLowerCase('en')):-1;
@@ -133,7 +139,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   const expressionFormInput=expressionDialog.querySelector('[name="form"]'),expressionMeaningInput=expressionDialog.querySelector('[name="meaning"]');
   let formKind='expression';
   const matchingForm=(key,kind)=>getItems().filter(item=>!item.deletedAt).flatMap(item=>item.expressions||[]).find(entry=>(kind==='expression'?entry.kind==='expression':['sentence','mimic'].includes(entry.kind))&&expressionFormKey(entry.form||entry.quote)===key);
-  function openExpressionForm(kind='expression'){
+  function openExpressionForm(kind='expression',newForm=false){
     if(!current||!pending)return;
     formKind=kind;
     expressionDialog.style.setProperty('--accent',({news:'#d64141',scripts:'#168c7b',essays:'#d99929'})[current.category]||'#324ddd');
@@ -142,7 +148,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     expressionDialog.querySelector('form > p').textContent=sentence?'공부할 문장 형태를 적으세요. 본문 문장은 이 형태 아래 예문으로 모여요.':'본문에서 선택한 말은 예문에 남고, 표현 형태는 모음집의 제목이 돼요.';
     expressionFormInput.placeholder=sentence?'예: Once A is formed, it is difficult to B':'예: A is used to calculate B';
     const sourceText=pending.view==='clean'?revisedEssayText(current.body,current.revisions):current.body;
-    expressionFormInput.value=pending.quote.trim();expressionMeaningInput.value='';
+    expressionFormInput.value=newForm?'':pending.quote.trim();expressionMeaningInput.value='';
     const example=expressionDialog.querySelector('.expression-example p');example.replaceChildren();
     appendExpressionExample(example,sentenceAround(sourceText,pending.start,pending.end),pending.quote);
     updateExpressionMatch();expressionDialog.showModal();expressionFormInput.focus();expressionFormInput.select();
@@ -160,6 +166,16 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(!form||!meaning)return;
     if(saveSelection(formKind,{form,meaning}))expressionDialog.close();
   };
+  const expressionChoices=document.createElement('dialog');expressionChoices.id='expression-choices-dialog';document.body.append(expressionChoices);
+  function openExpressionChoices(entries){
+    const saved=entries.filter(entry=>entry.kind!=='revision');
+    if(saved.length===1){openExpression(saved[0].id);return}
+    if(!saved.length)return;
+    expressionChoices.replaceChildren();
+    const heading=document.createElement('h2');heading.textContent='이 부분에 저장한 형태';expressionChoices.append(heading);
+    for(const entry of saved)expressionChoices.append(button(entry.form||entry.quote,()=>{expressionChoices.close();openExpression(entry.id)}));
+    expressionChoices.append(button('닫기',()=>expressionChoices.close()));expressionChoices.showModal();
+  }
   const evidenceGroups=()=>current?.questionGroups||[];
   const findQuestion=number=>{
     if(!Number.isInteger(number)||number<1)return null;
@@ -273,6 +289,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   function close(){
     current=null;pending=null;selectedDuplicate=null;selectedTerm=null;loadingId++;
     if(expressionDialog.open)expressionDialog.close();
+    if(expressionChoices.open)expressionChoices.close();
     $('#material-view').hidden=true;
   }
   function setMaterialPanel(panel){
@@ -292,6 +309,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   }
   function open(item){
     if(expressionDialog.open)expressionDialog.close();
+    if(expressionChoices.open)expressionChoices.close();
     current=item;category=item.category;$('#library').dataset.category=category;
     ieltsUI.reset();
     lastCleanText=item.category==='essays'&&item.essayOrigin==='mine'?revisedEssayText(item.body,item.revisions):'';
@@ -370,7 +388,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       const mark=document.createElement('mark');mark.textContent=text.slice(start,end);
       mark.className=active.map(entry=>entry.kind||'expression').join(' ');
       mark.dataset.entryIds=active.map(entry=>entry.id).join(',');
-      mark.onclick=()=>openExpression(active[0].id);
+      mark.onclick=()=>openExpressionChoices(active);
       root.append(mark);
     }
   }
@@ -430,7 +448,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
         mark.className=active.map(entry=>entry.kind||'expression').join(' ');
         mark.dataset.entryIds=active.map(entry=>entry.id).join(',');
         mark.dataset.revisionType=active.find(entry=>entry.kind==='revision')?.revisionType||'other';
-        mark.onclick=()=>{const revision=active.find(entry=>entry.kind==='revision');if(revision)openRevision(revision.id);else openExpression(active[0].id)};
+        mark.onclick=()=>{const revision=active.find(entry=>entry.kind==='revision');if(revision)openRevision(revision.id);else openExpressionChoices(active)};
         root.append(mark);
       }else root.append(content);
       for(const entry of revisions.filter(entry=>entry.kind==='revision'&&entry.end===end&&entry.replacement&&marks.includes(entry)))addition(entry);
@@ -652,6 +670,20 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
         detail.append(context);
       }
       detail.append(input('내 메모',entry.memo,value=>{entry.memo=value;if(entry.kind==='memo')meaning.textContent=value||'메모 보기';save()}));
+      if(entry.kind==='sentence'||entry.kind==='mimic'){
+        const otherForms=(current.expressions||[]).filter(other=>other.id!==entry.id&&['sentence','mimic'].includes(other.kind)
+          &&other.view===entry.view&&other.start===entry.start&&other.end===entry.end);
+        if(otherForms.length){
+          const related=document.createElement('div');related.className='material-related-forms';
+          related.append(document.createTextNode('같은 본문의 다른 형태: '));
+          otherForms.forEach(other=>related.append(button(other.form||other.quote,()=>openExpression(other.id))));
+          detail.append(related);
+        }
+        detail.append(button('+ 이 문장에서 다른 형태 저장',()=>{
+          pending={start:entry.start,end:entry.end,quote:entry.quote,view:entry.view};
+          openExpressionForm(entry.kind,true);
+        }));
+      }
       if(current.category==='essays'&&entry.kind!=='memo')detail.append(input('더 세련된 표현',entry.refined,value=>{entry.refined=value;save()}));
       actions.className='material-note-actions';
       actions.append(button('본문에서 보기',()=>{
@@ -689,7 +721,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(!selectedDuplicate)return;
     const text=pending.view==='clean'?revisedEssayText(current.body,current.revisions):current.body;
     const added=selectedTerm&&!pending.quote.trim().includes(' ')&&addReviewContext(pending.quote,sentenceAround(text,pending.start,pending.end),'material',current.id,current.title,selectedTerm);
-    $('#material-duplicate-hint').firstChild.textContent=added?'이미 저장한 단어예요. 이 문장을 빈칸 복습에 추가했어요. ':selectedTerm||selectedSentence?'이미 저장한 내용이에요. 같은 형태의 새 예문으로 추가할 수 있어요. ':'이미 저장한 내용이에요. ';
+    $('#material-duplicate-hint').firstChild.textContent=added?'이미 저장한 단어예요. 이 문장을 빈칸 복습에 추가했어요. ':selectedSentence?'이미 저장한 문장이에요. 다른 형태를 이 문장에 추가할 수 있어요. ':selectedTerm?'이미 저장한 표현이에요. 같은 형태의 새 예문으로 추가할 수 있어요. ':'이미 저장한 내용이에요. ';
   }
   function saveSelection(kind,details={}){
     if(!current||!pending)return false;
@@ -697,8 +729,8 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     const existingForm=details.form?matchingForm(expressionFormKey(details.form),kind):null;
     current.expressions??=[];
     const saved=kind==='memo'?null:findSaved(kind==='expression'?'term':'sentence',pending.quote);
-    if(kind!=='memo'&&current.expressions.some(entry=>entry.kind===kind&&entry.view===pending.view&&entry.start===pending.start&&entry.end===pending.end)){
-      status('이 위치의 내용은 이미 저장했어요.');return false;
+    if(kind!=='memo'&&current.expressions.some(entry=>sameFormAtSelection(entry,kind,pending,details.form))){
+      status('이 위치에 같은 형태가 이미 저장되어 있어요. 다른 형태를 적어 주세요.');return false;
     }
     if(saved&&(!details.form||kind==='expression'&&!details.form.trim().includes(' '))){updatePendingDuplicate();status('이미 저장한 내용이에요. 처음 저장한 곳에서 확인해 주세요.');return false}
     const sourceText=pending.view==='clean'?revisedEssayText(current.body,current.revisions):current.body;

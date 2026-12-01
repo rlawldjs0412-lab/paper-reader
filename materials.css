@@ -132,6 +132,12 @@
 #expression-form-dialog .expression-form-actions{display:flex;justify-content:flex-end;gap:8px}
 #expression-form-dialog button{padding:8px 13px;border:1px solid #d1cdc5;border-radius:8px;background:#fff;font:inherit;cursor:pointer}
 #expression-form-dialog button[type=submit]{border-color:var(--accent,#324ddd);background:var(--accent,#324ddd);color:#fff}
+#expression-choices-dialog{width:min(420px,calc(100vw - 28px));padding:20px;border:1px solid #d9d5cf;border-radius:13px;background:#fff;box-shadow:0 18px 55px #12141a66}
+#expression-choices-dialog::backdrop{background:#15171e99}
+#expression-choices-dialog h2{margin:0 0 13px;font-size:18px}
+#expression-choices-dialog button{display:block;width:100%;margin:6px 0;padding:10px;border:1px solid #d5d1ca;border-radius:8px;background:#f7f6f2;color:#242832;text-align:left;cursor:pointer}
+.material-related-forms{display:grid;gap:5px;margin:11px 0;padding:9px;border-radius:8px;background:var(--tint,#f7f5f1);font-size:12px}
+.material-related-forms button{text-align:left}
 .collection-examples{display:grid;gap:7px;margin:11px 0}
 .collection-example{min-width:0;padding:7px 9px;border-left:3px solid var(--accent,#324ddd);border-radius:0 6px 6px 0;background:var(--tint,#f7f5f1)}
 .collection-example-line{display:flex;align-items:center;min-width:0;gap:5px}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {groupExpressionSources,expressionFormKey,sentenceAround} from './materials.js';
+import {groupExpressionSources,expressionFormKey,sameFormAtSelection,sentenceAround} from './materials.js';
 
 test('groups expression examples by study form while preserving each passage quote',()=>{
   const sources=[
@@ -22,6 +22,15 @@ test('groups different full sentences under one sentence pattern',()=>{
   ]);
   assert.equal(groups.length,1);
   assert.equal(groups[0].sources.length,2);
+});
+
+test('allows a second form on one sentence but rejects the same form twice',()=>{
+  const selection={start:20,end:75,view:'annotated',quote:'Once such a jam is formed, drivers wait.'};
+  const saved={...selection,kind:'sentence',form:'Once A is formed, B follows'};
+  assert.equal(sameFormAtSelection(saved,'sentence',selection,'Once A is formed, B follows'),true);
+  assert.equal(sameFormAtSelection(saved,'sentence',selection,'It is difficult to break up A'),false);
+  assert.equal(sameFormAtSelection(saved,'mimic',selection,'Once A is formed, B follows'),true);
+  assert.equal(sameFormAtSelection(saved,'sentence',{...selection,start:21},'Once A is formed, B follows'),false);
 });
 
 test('keeps a selected excerpt linked to its original sentence',()=>{
