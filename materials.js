@@ -334,6 +334,25 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     current.summary??='';
     summary.append(input('내 기록',current.summary,value=>{current.summary=value;save()}));
     summary.querySelector('textarea').placeholder='요약, 궁금한 점, 내 생각을 자유롭게 적어보세요.';
+    const questions=$('#news-questions');questions.replaceChildren();
+    const updateQuestionStatus=()=>{
+      const total=(current.questions||[]).length,answered=(current.questions||[]).filter(entry=>entry.prompt?.trim()&&entry.response?.trim()).length;
+      $('#news-question-status').textContent=total?`${total}개 중 ${answered}개 답변 작성`:'읽으며 풀 문제를 하나씩 추가해 보세요.';
+    };
+    updateQuestionStatus();
+    for(const [index,entry] of (current.questions||[]).entries()){
+      const card=document.createElement('article'),heading=document.createElement('h3'),answerKey=document.createElement('details'),summary=document.createElement('summary');
+      card.className='material-note news-question';heading.textContent=`문제 ${index+1}`;card.append(heading);
+      const prompt=input('문제',entry.prompt,value=>{entry.prompt=value;save();updateQuestionStatus()});
+      prompt.querySelector('textarea').placeholder='읽으며 풀 문제를 적어보세요.';card.append(prompt);
+      const response=input('내 답',entry.response,value=>{entry.response=value;save();updateQuestionStatus()});
+      response.querySelector('textarea').placeholder='기사 내용을 바탕으로 답해보세요.';card.append(response);
+      summary.textContent='정답·해설 (선택)';answerKey.append(summary);
+      const key=input('정답·해설',entry.key,value=>{entry.key=value;save()});
+      key.querySelector('textarea').placeholder='나중에 답을 확인할 내용을 적어두세요.';answerKey.append(key);card.append(answerKey);
+      card.append(button('문제 삭제',()=>{current.questions=current.questions.filter(item=>item.id!==entry.id);save();renderNews()}));
+      questions.append(card);
+    }
     const concepts=$('#news-concepts');concepts.replaceChildren();
     const updateConceptStatus=()=>{
       const completed=(current.concepts||[]).filter(entry=>entry.term?.trim()&&entry.explanation?.trim()).length;
@@ -553,7 +572,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(category==='news'){try{const parsed=new URL(url);if(!['https:','http:'].includes(parsed.protocol))throw Error()}catch{status('올바른 기사 링크를 넣어 주세요.');return}}
     if(category==='news'&&getItems().some(item=>item.category==='news'&&!item.deletedAt&&item.url===url)){status('이미 추가한 기사예요.');return}
     const essayOrigin=category==='essays'?document.querySelector('input[name="essay-origin"]:checked')?.value||'reference':null;
-    const item={id:crypto.randomUUID(),category,title:providedTitle||(category==='news'?new URL(url).hostname:'YouTube Script'),url:category==='essays'?'':url,body:category==='essays'?body:'',essayOrigin,videoId:category==='scripts'?youtubeId(url):null,summary:'',concepts:category==='news'?[{id:crypto.randomUUID(),term:'',explanation:''}]:[],expressions:[],updatedAt:Date.now()};
+    const item={id:crypto.randomUUID(),category,title:providedTitle||(category==='news'?new URL(url).hostname:'YouTube Script'),url:category==='essays'?'':url,body:category==='essays'?body:'',essayOrigin,videoId:category==='scripts'?youtubeId(url):null,summary:'',questions:[],concepts:category==='news'?[{id:crypto.randomUUID(),term:'',explanation:''}]:[],expressions:[],updatedAt:Date.now()};
     addItem(item);$('#material-form').reset();if(category==='essays')updateEssayForm('reference');open(item);
     if(category==='news')retrieve(item);
     else if(category==='scripts')showEditPanel('body');
@@ -584,6 +603,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   $('#save-revision').onclick=saveRevision;
   $('#save-mimic').onclick=()=>saveSelection('mimic');
   $('#add-concept').onclick=()=>{if(!current)return;current.concepts??=[];current.concepts.push({id:crypto.randomUUID(),term:'',explanation:''});save();renderNews();$('#news-concepts').lastElementChild?.querySelector('input')?.focus()};
+  $('#add-news-question').onclick=()=>{if(!current||current.category!=='news')return;current.questions??=[];current.questions.push({id:crypto.randomUUID(),prompt:'',response:'',key:''});save();renderNews();$('#news-questions').lastElementChild?.querySelector('textarea')?.focus()};
   $('#material-edit').onclick=()=>showEditPanel();
   $('#material-edit-save').onclick=()=>{
     if(!current)return;
