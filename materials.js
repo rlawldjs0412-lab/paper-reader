@@ -74,11 +74,18 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     wrapper.append(caption,field);return wrapper;
   };
   const button=(text,click)=>{const element=document.createElement('button');element.type='button';element.textContent=text;element.onclick=click;return element};
+  const characterCount=text=>`공백 포함 ${text.length}자 · 공백 제외 ${text.replace(/\s/g,'').length}자`;
+  function updateEssayCounts(){
+    $('#essay-draft-count').textContent=characterCount($('#material-text').value);
+    $('#essay-edit-count').textContent=characterCount($('#material-edit-text').value);
+    $('#essay-read-count').textContent=characterCount(current?.body||'');
+  }
   function updateEssayForm(origin){
     $('#library').dataset.essayOrigin=origin;
     $('#material-text-label').firstChild.textContent=origin==='mine'?'내 에세이 본문':'가져온 에세이 본문';
     $('#material-text').placeholder=origin==='mine'?'여기에서 내 에세이를 작성해 보세요.':'다른 에세이의 본문을 붙여넣으세요.';
     $('#material-form-hint').textContent=origin==='mine'?'내 글은 언제든 제목·본문 수정에서 이어 쓸 수 있어요.':'다른 에세이의 본문을 붙여넣어 저장하세요.';
+    $('#essay-draft-count').hidden=origin!=='mine';updateEssayCounts();
   }
 
   function setCategory(next){
@@ -150,6 +157,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     $('#news-record').hidden=panel!=='study'||current?.category!=='news';
     $('#study-record').hidden=panel!=='study'||current?.category==='news';
     $('#expression-record').hidden=panel!=='expressions';
+    $('#revision-record').hidden=panel!=='revisions';
   }
   function open(item){
     current=item;category=item.category;$('#library').dataset.category=category;
@@ -163,6 +171,10 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(item.url)$('#material-source').href=item.url;
     $('#material-selection-actions').hidden=true;
     $('#save-mimic').hidden=item.category!=='scripts';
+    const ownEssay=item.category==='essays'&&item.essayOrigin==='mine';
+    $('#save-revision').hidden=!ownEssay;
+    $('#revision-tab').hidden=!ownEssay;
+    $('#essay-read-count').hidden=!ownEssay;
     const video=$('#material-video');video.replaceChildren();video.hidden=item.category!=='scripts';
     if(item.category==='scripts'&&item.videoId){
       const iframe=document.createElement('iframe');iframe.src='https://www.youtube-nocookie.com/embed/'+item.videoId;
@@ -174,7 +186,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     setMaterialPanel(item.category==='news'?'study':'expressions');
     $('#expression-heading').textContent=item.category==='essays'?'Essay Expressions':item.category==='news'?'Article Expressions':'Saved Expressions';
     $('#expression-hint').textContent=item.category==='essays'?'본문에서 표현을 선택해 메모와 더 세련된 표현을 남겨보세요.':item.category==='news'?'기사에서 배우고 싶은 단어나 표현을 선택해 저장하세요.':'스크립트에서 표현이나 따라하고 싶은 문장을 선택해 저장하세요.';
-    renderBody();renderNotes();
+    renderBody();renderNotes();updateEssayCounts();
     $('#material-edit-panel').hidden=true;
   }
   function renderBody(){
@@ -183,7 +195,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     body.hidden=!current.body?.trim();empty.hidden=!!current.body?.trim();
     $('#material-empty-message').textContent=current.category==='news'?'기사 본문을 가져오지 못했어요. 원문을 열어 본문을 복사한 뒤 아래의 ‘본문 수정’에 붙여넣어 주세요.':current.category==='scripts'?'스크립트를 붙여넣으면 표현을 선택해 저장할 수 있어요.':'에세이 본문을 붙여넣어 주세요.';
     $('#material-retry').hidden=current.category!=='news';
-    renderMarks();
+    renderMarks();updateEssayCounts();
   }
   function showEditPanel(focus='title'){
     if(!current)return;
@@ -192,29 +204,46 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     $('#material-edit-essay-origin').value=current.essayOrigin||'reference';
     $('#material-edit-text').value=current.body||'';
     $('#material-edit-panel').hidden=false;
+    $('#essay-edit-count').hidden=current.category!=='essays'||$('#material-edit-essay-origin').value!=='mine';updateEssayCounts();
     $(focus==='body'?'#material-edit-text':'#material-edit-title').focus();
   }
   function renderMarks(){
     if(!current)return;
-    const root=$('#material-body'),text=current.body||'',marks=(current.expressions||[])
+    const root=$('#material-body'),text=current.body||'',revisions=current.category==='essays'&&current.essayOrigin==='mine'?(current.revisions||[]):[],marks=[...(current.expressions||[]),...revisions]
       .filter(entry=>Number.isInteger(entry.start)&&Number.isInteger(entry.end)&&entry.end>entry.start&&text.slice(entry.start,entry.end)===entry.quote);
     root.replaceChildren();
-    const points=[...new Set([0,text.length,...marks.flatMap(entry=>[entry.start,entry.end])])].sort((a,b)=>a-b);
+    const insertions=revisions.filter(entry=>entry.kind==='insertion'&&Number.isInteger(entry.start)&&entry.start>=0&&entry.start<=text.length);
+    const points=[...new Set([0,text.length,...marks.flatMap(entry=>[entry.start,entry.end]),...insertions.map(entry=>entry.start)])].sort((a,b)=>a-b);
+    const addition=entry=>{
+      const span=document.createElement('span');span.className='essay-addition';
+      span.dataset.revisionId=entry.id;span.dataset.addition=entry.replacement||'';
+      span.dataset.empty=String(!entry.replacement);span.setAttribute('role','button');span.tabIndex=0;
+      span.setAttribute('aria-label',entry.replacement?`추가한 내용 ${entry.replacement} 첨삭 열기`:'빠진 말 첨삭 열기');
+      span.onclick=()=>openRevision(entry.id);
+      span.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openRevision(entry.id)}};
+      root.append(span);
+    };
     for(let i=0;i<points.length-1;i++){
       const start=points[i],end=points[i+1],active=marks.filter(entry=>entry.start<=start&&entry.end>=end);
-      if(!active.length){root.append(document.createTextNode(text.slice(start,end)));continue}
-      const mark=document.createElement('mark');mark.textContent=text.slice(start,end);
-      mark.className=active.map(entry=>entry.kind||'expression').join(' ');
-      mark.dataset.entryIds=active.map(entry=>entry.id).join(',');
-      mark.onclick=()=>openExpression(active[0].id);
-      root.append(mark);
+      for(const entry of insertions.filter(entry=>entry.start===start))addition(entry);
+      if(!active.length)root.append(document.createTextNode(text.slice(start,end)));
+      else{
+        const mark=document.createElement('mark');mark.textContent=text.slice(start,end);
+        mark.className=active.map(entry=>entry.kind||'expression').join(' ');
+        mark.dataset.entryIds=active.map(entry=>entry.id).join(',');
+        mark.onclick=()=>{const revision=active.find(entry=>entry.kind==='revision');if(revision)openRevision(revision.id);else openExpression(active[0].id)};
+        root.append(mark);
+      }
+      for(const entry of revisions.filter(entry=>entry.kind==='revision'&&entry.end===end&&entry.replacement&&marks.includes(entry)))addition(entry);
     }
+    for(const entry of insertions.filter(entry=>entry.start===text.length))addition(entry);
   }
   function renderNotes(){
     if(!current)return;
     if(current.category==='news')renderNews();
     else renderStudy();
     renderExpressions();
+    renderRevisions();
   }
   function renderStudy(){
     $('#study-heading').textContent=current.category==='scripts'?'Speaking Notes':'Writing Notes';
@@ -251,6 +280,41 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       other.querySelector('.material-note-summary').setAttribute('aria-expanded',String(selected));
     }
     row.scrollIntoView({block:'nearest',behavior:'smooth'});
+  }
+  function openRevision(id){
+    setMaterialPanel('revisions');
+    for(const row of $('#revision-list').querySelectorAll('[data-revision-id]')){
+      const selected=row.dataset.revisionId===id;
+      row.classList.toggle('open',selected);
+      row.querySelector('.material-note-detail').hidden=!selected;
+      row.querySelector('.material-note-summary').setAttribute('aria-expanded',String(selected));
+      if(selected)row.scrollIntoView({block:'nearest',behavior:'smooth'});
+    }
+  }
+  function renderRevisions(openId){
+    const root=$('#revision-list');root.replaceChildren();
+    if(current.category!=='essays'||current.essayOrigin!=='mine')return;
+    for(const entry of current.revisions||[]){
+      const card=document.createElement('div'),summary=button('',()=>{
+        if(card.classList.contains('open')){card.classList.remove('open');detail.hidden=true;summary.setAttribute('aria-expanded','false')}
+        else openRevision(entry.id);
+      }),detail=document.createElement('div'),label=document.createElement('small'),quote=document.createElement('strong'),preview=document.createElement('span'),actions=document.createElement('div');
+      card.className='material-note material-note-row'+(openId===entry.id?' open':'');card.dataset.revisionId=entry.id;card.dataset.revisionKind=entry.kind;
+      summary.className='material-note-summary';summary.setAttribute('aria-expanded',String(openId===entry.id));
+      const insertion=entry.kind==='insertion';
+      label.textContent=insertion?'빠진 말 추가':'취소선 · 첨삭';
+      quote.textContent=insertion?`…${(current.body||'').slice(Math.max(0,entry.start-18),entry.start)}│${(current.body||'').slice(entry.start,entry.start+18)}…`:entry.quote;
+      preview.textContent=entry.replacement||entry.memo||(insertion?'추가할 말과 메모를 적어보세요.':'고칠 문장과 메모를 적어보세요.');
+      summary.append(label,quote,preview);card.append(summary);
+      detail.className='material-note-detail';detail.hidden=openId!==entry.id;
+      detail.append(input(insertion?'추가할 단어·문장':'고칠 문장',entry.replacement,value=>{entry.replacement=value;preview.textContent=value||entry.memo||'추가할 말과 메모를 적어보세요.';save()}));
+      detail.append(input('첨삭 메모',entry.memo,value=>{entry.memo=value;preview.textContent=entry.replacement||value||'첨삭 메모를 적어보세요.';save()}));
+      actions.className='material-note-actions';
+      actions.append(button('본문에서 보기',()=>{const marker=insertion?$('#material-body [data-revision-id="'+entry.id+'"]'):[...$('#material-body').querySelectorAll('mark')].find(element=>element.dataset.entryIds.split(',').includes(entry.id));marker?.scrollIntoView({block:'center',behavior:'smooth'})}));
+      actions.append(button('삭제',()=>{current.revisions=current.revisions.filter(item=>item.id!==entry.id);save();renderRevisions()}));
+      detail.append(actions);card.append(detail);root.append(card);
+    }
+    if(!root.children.length){const hint=document.createElement('p');hint.className='hint';hint.textContent='본문에서 고칠 부분을 드래그해 취소선·첨삭을 선택하세요.';root.append(hint)}
   }
   function renderExpressions(openId){
     const root=$('#expression-list');
@@ -335,6 +399,27 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       }).catch(console.warn);
     }
   }
+  function saveRevision(){
+    if(!current||current.category!=='essays'||current.essayOrigin!=='mine'||!pending)return;
+    current.revisions??=[];
+    const entry={id:crypto.randomUUID(),kind:'revision',...pending,replacement:'',memo:'',createdAt:Date.now()};
+    current.revisions.push(entry);pending=null;window.getSelection()?.removeAllRanges();
+    $('#material-selection-actions').hidden=true;updatePendingDuplicate();
+    save();renderRevisions(entry.id);openRevision(entry.id);
+    $('#revision-list .material-note-row.open textarea')?.focus();
+    status('취소선을 긋고 첨삭 기록을 만들었어요.');
+  }
+  function addInsertion(index){
+    if(!current||current.category!=='essays'||current.essayOrigin!=='mine')return;
+    const text=current.body||'';
+    current.revisions??=[];
+    const entry={id:crypto.randomUUID(),kind:'insertion',start:index,end:index,quote:'',before:text.slice(Math.max(0,index-24),index),after:text.slice(index,index+24),replacement:'',memo:'',createdAt:Date.now()};
+    current.revisions.push(entry);pending=null;window.getSelection()?.removeAllRanges();
+    $('#material-selection-actions').hidden=true;updatePendingDuplicate();
+    save();renderRevisions(entry.id);openRevision(entry.id);
+    $('#revision-list .material-note-row.open textarea')?.focus();
+    status('빠진 말을 넣을 자리를 표시했어요.');
+  }
   async function retrieve(item){
     if(!item?.url||item.category!=='news')return;
     const request=++loadingId;status('기사 본문을 가져오는 중…');
@@ -355,7 +440,9 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   }
   document.querySelectorAll('#library-tabs button').forEach(tab=>tab.onclick=()=>setCategory(tab.dataset.category));
   document.querySelectorAll('input[name="essay-origin"]').forEach(radio=>radio.onchange=()=>updateEssayForm(radio.value));
-  $('#material-edit-essay-origin').onchange=event=>{$('#material-view').dataset.essayOrigin=event.target.value};
+  $('#material-edit-essay-origin').onchange=event=>{$('#material-view').dataset.essayOrigin=event.target.value;$('#essay-edit-count').hidden=event.target.value!=='mine'};
+  $('#material-text').oninput=updateEssayCounts;
+  $('#material-edit-text').oninput=updateEssayCounts;
   document.querySelectorAll('#material-record-tabs button').forEach(tab=>tab.onclick=()=>setMaterialPanel(tab.dataset.materialPanel));
   $('#study-note').oninput=event=>{if(!current)return;current.studyNote=event.target.value;save()};
   $('#archive-back').onclick=showArchive;
@@ -378,11 +465,23 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(pending)$('#material-selection-quote').textContent='“'+pending.quote.slice(0,80)+'”';
     updatePendingDuplicate();
   });
+  $('#material-body').addEventListener('dblclick',event=>{
+    if(current?.category!=='essays'||current.essayOrigin!=='mine'||event.target.closest('.essay-addition'))return;
+    const root=$('#material-body');
+    const caret=document.caretPositionFromPoint?.(event.clientX,event.clientY);
+    const range=caret?{startContainer:caret.offsetNode,startOffset:caret.offset}:document.caretRangeFromPoint?.(event.clientX,event.clientY);
+    if(!range||!root.contains(range.startContainer))return;
+    const prefix=document.createRange();prefix.selectNodeContents(root);prefix.setEnd(range.startContainer,range.startOffset);
+    const index=prefix.toString().length,text=current.body||'';
+    if(index>0&&index<text.length&&!/\s/.test(text[index])&&!/\s/.test(text[index-1]))return;
+    event.preventDefault();addInsertion(index);
+  });
   $('#material-duplicate-open').onclick=()=>openSaved(selectedDuplicate);
   $('#material-duplicate-practice').onclick=()=>practiceSaved(selectedTerm,selectedTerm?.kind==='material'?selectedTerm.entry.quote:selectedTerm?.note.quote);
   $('#save-expression').onclick=()=>saveSelection('expression');
   $('#save-sentence').onclick=()=>saveSelection('sentence');
   $('#save-note').onclick=()=>saveSelection('memo');
+  $('#save-revision').onclick=saveRevision;
   $('#save-mimic').onclick=()=>saveSelection('mimic');
   $('#add-concept').onclick=()=>{if(!current)return;current.concepts??=[];current.concepts.push({id:crypto.randomUUID(),term:'',explanation:''});save();renderNews();$('#news-concepts').lastElementChild?.querySelector('input')?.focus()};
   $('#material-edit').onclick=()=>showEditPanel();
@@ -395,6 +494,9 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       current.essayOrigin=$('#material-edit-essay-origin').value;
       $('#material-view').dataset.essayOrigin=current.essayOrigin;
       $('#material-kind').textContent=current.essayOrigin==='mine'?'Essays · 내가 작성':'Essays · 가져온 에세이';
+      const ownEssay=current.essayOrigin==='mine';
+      $('#save-revision').hidden=!ownEssay;$('#revision-tab').hidden=!ownEssay;$('#essay-read-count').hidden=!ownEssay;
+      if(!ownEssay&&materialPanel==='revisions')setMaterialPanel('expressions');
     }
     if(body!==current.body){
       current.body=body;
@@ -404,9 +506,23 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
         }
         entry.context=sentenceAround(current.body,entry.start,entry.end);
       }
+      for(const entry of current.revisions||[]){
+        if(entry.kind==='insertion'){
+          const before=entry.before||'',after=entry.after||'';
+          const both=before&&after?current.body.indexOf(before+after):-1;
+          const left=both<0&&before?current.body.indexOf(before):-1;
+          const right=both<0&&left<0&&after?current.body.indexOf(after):-1;
+          entry.start=both>=0?both+before.length:left>=0?left+before.length:right>=0?right:Math.min(entry.start,current.body.length);
+          entry.end=entry.start;entry.before=current.body.slice(Math.max(0,entry.start-24),entry.start);entry.after=current.body.slice(entry.start,entry.start+24);
+          continue;
+        }
+        if(current.body.slice(entry.start,entry.end)!==entry.quote){
+          const index=current.body.indexOf(entry.quote);entry.start=index;entry.end=index<0?-1:index+entry.quote.length;
+        }
+      }
     }
     save();$('#material-heading').textContent=title;document.querySelector('header #title').textContent=title;
-    renderBody();renderCards();$('#material-edit-panel').hidden=true;status('제목과 본문을 저장했어요.');
+    renderBody();renderCards();renderRevisions();$('#material-edit-panel').hidden=true;status('제목과 본문을 저장했어요.');
   };
   $('#material-edit-cancel').onclick=()=>{if(current)$('#material-view').dataset.essayOrigin=current.essayOrigin||'reference';$('#material-edit-panel').hidden=true};
   $('#material-retry').onclick=()=>retrieve(current);

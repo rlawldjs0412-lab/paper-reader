@@ -43,7 +43,7 @@
 #library[data-category=essays] #material-text{min-height:230px;line-height:1.65}
 #library[data-category=essays][data-essay-origin=mine] #material-text{min-height:520px}
 #library[data-category=essays] #material-submit{justify-self:start}
-#academic-tools[hidden],#pdf-upload[hidden],#add-form[hidden],#material-form[hidden],#material-url-label[hidden],#material-text-label[hidden],#material-view[hidden],#material-selection-actions[hidden],#material-video[hidden],#material-empty[hidden],#material-edit-panel[hidden],#news-record[hidden],#study-record[hidden],#expression-record[hidden]{display:none!important}
+#academic-tools[hidden],#pdf-upload[hidden],#add-form[hidden],#material-form[hidden],#material-url-label[hidden],#material-text-label[hidden],#material-view[hidden],#material-selection-actions[hidden],#material-video[hidden],#material-empty[hidden],#material-edit-panel[hidden],#news-record[hidden],#study-record[hidden],#expression-record[hidden],#revision-record[hidden],#revision-tab[hidden],#save-revision[hidden],.essay-count[hidden]{display:none!important}
 #academic-tools{display:flex;align-items:stretch;gap:8px;margin:24px 0 0}
 #academic-tools #add-form{flex:1;margin:0!important}
 #academic-tools #pdf-upload{display:flex;align-items:center;justify-content:center;margin:0;padding:10px 15px;border-radius:11px;background:#f7f6f2}
@@ -71,6 +71,8 @@
 #material-edit-panel label:first-child{margin-top:0}
 #material-edit-panel textarea{min-height:300px;line-height:1.6}
 #material-view[data-category=essays][data-essay-origin=mine] #material-edit-text{min-height:520px}
+.essay-count{display:block;margin:6px 0 0;color:#73664f;font-size:12px;font-weight:600;text-align:right}
+.essay-read-count{max-width:830px;margin:0 auto 8px}
 #material-side{display:block;height:100%;overflow:auto;padding:20px}
 .material-side-head{position:sticky;top:-20px;z-index:4;margin:-20px -20px 16px;padding:20px 20px 12px;background:#f7f6f2;border-bottom:1px solid #e1ded8}
 #material-record-tabs{margin-bottom:9px}
@@ -161,6 +163,13 @@ header button:not(#brand-home):hover{background:#3b4050}
 #material-view .material-body mark.expression.sentence,#material-view .material-body mark.expression.mimic{background:var(--accent);color:white}
 #material-view .material-body mark.memo{background:transparent;border-bottom:3px solid var(--accent);border-radius:0}
 #material-view .material-body mark.memo:is(.expression,.sentence,.mimic){background:var(--highlight);color:inherit}
+#material-view .material-body mark.revision{background:#f8e6de;color:#745444;text-decoration:line-through;text-decoration-color:#b77a15;text-decoration-thickness:2px}
+#material-view .material-body mark.revision:is(.expression,.sentence,.mimic){background:var(--highlight);color:inherit;text-decoration:line-through;text-decoration-color:#b77a15;text-decoration-thickness:2px}
+#material-view .material-body .essay-addition{display:inline;cursor:pointer;color:#815313;background:#fff0cc;border-radius:3px;font-weight:700}
+#material-view .material-body .essay-addition::after{content:'(' attr(data-addition) ')';white-space:pre-wrap}
+#material-view .material-body .essay-addition[data-empty="true"]::after{content:'＋';padding:0 3px;border:1px dashed #b77a15;border-radius:3px}
+#material-view .material-body .essay-addition:focus-visible{outline:2px solid #b77a15;outline-offset:3px}
+#revision-list [data-revision-kind=revision] .material-note-summary strong{text-decoration:line-through;text-decoration-color:#b77a15}
 #material-view .material-note{border-color:#dedbd3}
 #material-view .material-note blockquote{color:var(--accent)}
 .material-context{padding:9px 11px;background:var(--tint);border-left:3px solid var(--accent);font-size:13px;line-height:1.55;color:#454750}
