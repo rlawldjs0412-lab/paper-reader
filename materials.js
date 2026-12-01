@@ -11,6 +11,7 @@ const saveGuides={
   scripts:'들으면 알지만 직접 말할 때 안 나오는 표현 덩어리를 저장해요. 예: get butterflies in my stomach',
   essays:'주장·이유·반론을 더 정확히 쓰게 해 주는 표현을 저장해요. 예: put a strain on household budgets'
 };
+const revisionTypes={spelling:'스펠링 오류',grammar:'문법 오류',context:'맥락 정리'};
 export function sentenceAround(text,start,end){
   if(!text||start<0)return '';
   if(Intl.Segmenter){
@@ -74,11 +75,11 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     wrapper.append(caption,field);return wrapper;
   };
   const button=(text,click)=>{const element=document.createElement('button');element.type='button';element.textContent=text;element.onclick=click;return element};
-  const characterCount=text=>`공백 포함 ${text.length}자 · 공백 제외 ${text.replace(/\s/g,'').length}자`;
+  const wordCount=text=>`단어 수 ${text.trim()?text.trim().split(/\s+/).length:0}개`;
   function updateEssayCounts(){
-    $('#essay-draft-count').textContent=characterCount($('#material-text').value);
-    $('#essay-edit-count').textContent=characterCount($('#material-edit-text').value);
-    $('#essay-read-count').textContent=characterCount(current?.body||'');
+    $('#essay-draft-count').textContent=wordCount($('#material-text').value);
+    $('#essay-edit-count').textContent=wordCount($('#material-edit-text').value);
+    $('#essay-read-count').textContent=wordCount(current?.body||'');
   }
   function updateEssayForm(origin){
     $('#library').dataset.essayOrigin=origin;
@@ -150,6 +151,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   }
   function setMaterialPanel(panel){
     materialPanel=panel;
+    $('#material-save-guide').textContent=panel==='revisions'?'스펠링·문법·맥락 정리를 골라 첨삭하세요. 색과 이름이 본문과 기록에 함께 표시돼요.':saveGuides[current?.category]||'';
     for(const tab of document.querySelectorAll('#material-record-tabs button')){
       const selected=tab.dataset.materialPanel===panel;
       tab.classList.toggle('active',selected);tab.setAttribute('aria-selected',String(selected));
@@ -217,6 +219,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     const addition=entry=>{
       const span=document.createElement('span');span.className='essay-addition';
       span.dataset.revisionId=entry.id;span.dataset.addition=entry.replacement||'';
+      span.dataset.revisionType=entry.revisionType||'other';
       span.dataset.empty=String(!entry.replacement);span.setAttribute('role','button');span.tabIndex=0;
       span.setAttribute('aria-label',entry.replacement?`추가한 내용 ${entry.replacement} 첨삭 열기`:'빠진 말 첨삭 열기');
       span.onclick=()=>openRevision(entry.id);
@@ -231,6 +234,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
         const mark=document.createElement('mark');mark.textContent=text.slice(start,end);
         mark.className=active.map(entry=>entry.kind||'expression').join(' ');
         mark.dataset.entryIds=active.map(entry=>entry.id).join(',');
+        mark.dataset.revisionType=active.find(entry=>entry.kind==='revision')?.revisionType||'other';
         mark.onclick=()=>{const revision=active.find(entry=>entry.kind==='revision');if(revision)openRevision(revision.id);else openExpression(active[0].id)};
         root.append(mark);
       }
@@ -294,19 +298,31 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   function renderRevisions(openId){
     const root=$('#revision-list');root.replaceChildren();
     if(current.category!=='essays'||current.essayOrigin!=='mine')return;
+    const legend=document.createElement('p');legend.className='revision-legend';
+    for(const [type,label] of Object.entries(revisionTypes)){
+      const key=document.createElement('span');key.dataset.revisionType=type;key.textContent=label;legend.append(key);
+    }
+    root.append(legend);
     for(const entry of current.revisions||[]){
       const card=document.createElement('div'),summary=button('',()=>{
         if(card.classList.contains('open')){card.classList.remove('open');detail.hidden=true;summary.setAttribute('aria-expanded','false')}
         else openRevision(entry.id);
       }),detail=document.createElement('div'),label=document.createElement('small'),quote=document.createElement('strong'),preview=document.createElement('span'),actions=document.createElement('div');
-      card.className='material-note material-note-row'+(openId===entry.id?' open':'');card.dataset.revisionId=entry.id;card.dataset.revisionKind=entry.kind;
+      card.className='material-note material-note-row'+(openId===entry.id?' open':'');card.dataset.revisionId=entry.id;card.dataset.revisionKind=entry.kind;card.dataset.revisionType=entry.revisionType||'other';
       summary.className='material-note-summary';summary.setAttribute('aria-expanded',String(openId===entry.id));
       const insertion=entry.kind==='insertion';
-      label.textContent=insertion?'빠진 말 추가':'취소선 · 첨삭';
+      label.textContent=(revisionTypes[entry.revisionType]||'분류 전')+' · '+(insertion?'빠진 말 추가':'취소선');
       quote.textContent=insertion?`…${(current.body||'').slice(Math.max(0,entry.start-18),entry.start)}│${(current.body||'').slice(entry.start,entry.start+18)}…`:entry.quote;
       preview.textContent=entry.replacement||entry.memo||(insertion?'추가할 말과 메모를 적어보세요.':'고칠 문장과 메모를 적어보세요.');
       summary.append(label,quote,preview);card.append(summary);
       detail.className='material-note-detail';detail.hidden=openId!==entry.id;
+      const typeLabel=document.createElement('label'),typeCaption=document.createElement('span'),typeSelect=document.createElement('select');
+      typeCaption.textContent='첨삭 종류';typeSelect.setAttribute('aria-label','첨삭 종류');
+      typeSelect.add(new Option('종류 선택',''));
+      for(const [type,name] of Object.entries(revisionTypes))typeSelect.add(new Option(name,type));
+      typeSelect.value=entry.revisionType||'';
+      typeSelect.onchange=()=>{entry.revisionType=typeSelect.value;card.dataset.revisionType=entry.revisionType||'other';label.textContent=(revisionTypes[entry.revisionType]||'분류 전')+' · '+(insertion?'빠진 말 추가':'취소선');save()};
+      typeLabel.append(typeCaption,typeSelect);detail.append(typeLabel);
       detail.append(input(insertion?'추가할 단어·문장':'고칠 문장',entry.replacement,value=>{entry.replacement=value;preview.textContent=value||entry.memo||'추가할 말과 메모를 적어보세요.';save()}));
       detail.append(input('첨삭 메모',entry.memo,value=>{entry.memo=value;preview.textContent=entry.replacement||value||'첨삭 메모를 적어보세요.';save()}));
       actions.className='material-note-actions';
@@ -314,7 +330,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       actions.append(button('삭제',()=>{current.revisions=current.revisions.filter(item=>item.id!==entry.id);save();renderRevisions()}));
       detail.append(actions);card.append(detail);root.append(card);
     }
-    if(!root.children.length){const hint=document.createElement('p');hint.className='hint';hint.textContent='본문에서 고칠 부분을 드래그해 취소선·첨삭을 선택하세요.';root.append(hint)}
+    if(!(current.revisions||[]).length){const hint=document.createElement('p');hint.className='hint';hint.textContent='본문에서 고칠 부분을 드래그해 취소선·첨삭을 선택하세요.';root.append(hint)}
   }
   function renderExpressions(openId){
     const root=$('#expression-list');
@@ -406,7 +422,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     current.revisions.push(entry);pending=null;window.getSelection()?.removeAllRanges();
     $('#material-selection-actions').hidden=true;updatePendingDuplicate();
     save();renderRevisions(entry.id);openRevision(entry.id);
-    $('#revision-list .material-note-row.open textarea')?.focus();
+    $('#revision-list .material-note-row.open select')?.focus();
     status('취소선을 긋고 첨삭 기록을 만들었어요.');
   }
   function addInsertion(index){
@@ -417,7 +433,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     current.revisions.push(entry);pending=null;window.getSelection()?.removeAllRanges();
     $('#material-selection-actions').hidden=true;updatePendingDuplicate();
     save();renderRevisions(entry.id);openRevision(entry.id);
-    $('#revision-list .material-note-row.open textarea')?.focus();
+    $('#revision-list .material-note-row.open select')?.focus();
     status('빠진 말을 넣을 자리를 표시했어요.');
   }
   async function retrieve(item){
