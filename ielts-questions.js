@@ -67,6 +67,42 @@ export function gradeIeltsAnswer(response,entry,g){
   if((g.type==='direct'||g.type==='short')&&entry.wordLimit>0&&clean(response).split(/\s+/).length>entry.wordLimit)return false;
   return choices.some(value=>normalize(value)===actual);
 }
+export function parseIeltsAnswerPaste(text,groups){
+  const targets=new Map();
+  for(const g of groups)for(const entry of g.items||[]){
+    const first=Number(entry.number),last=Number(entry.numberEnd)||first;
+    targets.set(first===last?String(first):`${first}-${last}`,{g,entry});
+  }
+  const rows=[],errors=[],seen=new Set();
+  String(text||'').split(/\r?\n/).forEach((raw,index)=>{
+    if(!raw.trim())return;
+    const match=raw.match(/^\s*(\d+)(?:\s*[-–]\s*(\d+))?\s*[,，]\s*(.*?)\s*$/);
+    if(!match){errors.push(`${index+1}행: '문제 번호, 답' 형식으로 입력해 주세요.`);return}
+    const first=Number(match[1]),last=match[2]?Number(match[2]):first;
+    const key=first===last?String(first):`${first}-${last}`;
+    if(seen.has(key)){errors.push(`${index+1}행: ${key}번이 중복됐어요.`);return}
+    seen.add(key);
+    const target=targets.get(key);
+    if(!target){errors.push(`${index+1}행: ${key}번 문제를 찾을 수 없어요.`);return}
+    const answer=clean(match[3]);
+    if(!answer){errors.push(`${index+1}행: ${key}번 정답이 비어 있어요.`);return}
+    const {g,entry}=target;
+    if(g.type==='mcq'){
+      const options=entry.options?.length?entry.options:g.options.map((value,i)=>({key:String.fromCharCode(65+i),text:value}));
+      const letters=answers(answer);
+      if(letters.length!==Number(entry.pickCount||1)||letters.some(letter=>!options.some(option=>normalize(option.key)===letter))){
+        errors.push(`${index+1}행: ${key}번의 보기 문자와 선택 개수를 확인해 주세요.`);return;
+      }
+    }else if(g.type==='tfng'){
+      if(!choicesFor(g).some(choice=>normalize(choice)===normalize(answer))){errors.push(`${index+1}행: ${key}번의 판단 유형을 확인해 주세요.`);return}
+    }else if(matching.has(g.type)||g.type==='bank'){
+      if(!choicesFor(g).some(choice=>normalize(choice)===normalize(answer))){errors.push(`${index+1}행: ${key}번의 공유 보기를 확인해 주세요.`);return}
+    }
+    rows.push({g,entry,key,answer});
+  });
+  if(!rows.length&&!errors.length)errors.push('붙여넣을 정답을 입력해 주세요.');
+  return {rows,errors};
+}
 function effectiveGrade(g,entry){
   const override=g.gradeOverrides?.[entry.id];
   if(override==='correct')return true;
@@ -369,6 +405,27 @@ export function createIeltsQuestionsUI({getItem,save,status,evidenceForItem=()=>
   function renderGradeSetup(groups){
     root.append(el('h3','정답 등록 후 채점'));
     root.append(help('정답을 입력한 문항만 채점해요. 비워 둔 문항은 미채점으로 남습니다. 채점 뒤에는 맞은 문제도 풀이를 적고 판정을 직접 수정할 수 있어요.'));
+    const paste=el('label','','ielts-paste-input ielts-answer-paste');paste.append(el('span','정답 일괄 붙여넣기'));
+    const textarea=el('textarea');textarea.placeholder='1, TRUE\n2, NOT GIVEN\n3, A\n6–7, A, C';
+    textarea.setAttribute('aria-label','문제 번호, 답 형식으로 정답 일괄 붙여넣기');
+    const preview=el('div','','ielts-paste-preview');
+    textarea.oninput=()=>preview.replaceChildren();paste.append(textarea);root.append(paste);
+    root.append(help('한 줄에 문제 번호, 답을 적으세요. 복수 선택은 `6–7, A, C`처럼 입력해요. 대소문자는 구분하지 않아요.'));
+    root.append(button('정답 미리보기',()=>{
+      const parsed=parseIeltsAnswerPaste(textarea.value,groups);preview.replaceChildren();
+      if(parsed.errors.length){
+        const list=el('ul','','ielts-errors');parsed.errors.forEach(error=>list.append(el('li',error)));
+        preview.append(el('strong','오류를 고친 뒤 다시 확인해 주세요.'),list);return;
+      }
+      preview.append(el('strong',`${parsed.rows.length}개 정답을 현재 지문에 등록해요.`));
+      parsed.rows.forEach(({entry,key,answer})=>preview.append(el('p',`${key}번: ${answer}${clean(entry.answer)?` (기존 답 ${entry.answer} 변경)`:''}`,'ielts-preview-row')));
+      preview.append(button('정답 일괄 적용',()=>{
+        const checked=parseIeltsAnswerPaste(textarea.value,ensure());
+        if(checked.errors.length){status('정답에 오류가 있어요. 다시 미리보기를 확인해 주세요.');preview.replaceChildren();return}
+        for(const {g,entry,answer} of checked.rows){entry.answer=answer;g.gradeOverrides??={};delete g.gradeOverrides[entry.id]}
+        save();status(`${checked.rows.length}개 정답을 등록했어요.`);render();
+      },'ielts-primary'));
+    }),preview);
     for(const g of groups){
       const section=el('section','','ielts-grade-group');
       section.append(el('h4',g.sourceCode||types[g.type]||g.type));

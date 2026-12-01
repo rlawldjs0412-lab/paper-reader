@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseIeltsPaste} from './ielts-paste.js';
-import {gradeIeltsAnswer} from './ielts-questions.js';
+import {gradeIeltsAnswer,parseIeltsAnswerPaste} from './ielts-questions.js';
 
 const sample=`[GROUP: TFNG]
 INSTRUCTIONS: Write TRUE, FALSE or NOT GIVEN.
@@ -66,8 +66,24 @@ test('recognizes the remaining IELTS group formats and multi-number questions',(
 
 test('grades only keyed items and applies the specified comparisons',()=>{
   assert.equal(gradeIeltsAnswer(['C','A'],{answer:'A, C',pickCount:2},{type:'mcq'}),true);
+  assert.equal(gradeIeltsAnswer('true',{answer:'TRUE'},{type:'tfng',variant:'tfng'}),true);
+  assert.equal(gradeIeltsAnswer('a',{answer:'A'},{type:'mcq'}),true);
   assert.equal(gradeIeltsAnswer('  Sunlight  ',{answer:'sunlight',wordLimit:2},{type:'direct'}),true);
   assert.equal(gradeIeltsAnswer('Solar Energy',{answer:'sunlight',alternatives:'solar energy',wordLimit:2},{type:'direct'}),true);
   assert.equal(gradeIeltsAnswer('sun light',{answer:'sunlight',alternatives:'solar energy',wordLimit:2},{type:'direct'}),false);
   assert.equal(gradeIeltsAnswer('anything',{answer:''},{type:'short'}),null);
+});
+
+test('previews numbered answers without changing questions and rejects incomplete pastes',()=>{
+  const groups=parseIeltsPaste(sample).groups;
+  const parsed=parseIeltsAnswerPaste('1, true\n2, NOT GIVEN\n3, a\n4, B\n5, b\n6, A',groups);
+  assert.deepEqual(parsed.errors,[]);
+  assert.equal(parsed.rows.length,6);
+  assert.equal(groups[0].items[0].answer,'');
+  assert.deepEqual(parseIeltsAnswerPaste('1, TRUE\n1, FALSE\n9, A',groups).errors.length,2);
+  assert.equal(parseIeltsAnswerPaste('3, Z',groups).errors.length,1);
+  const multi=parseIeltsPaste('[GROUP: MC_MULTI]\nINSTRUCTIONS: Choose TWO.\n6–7. Pick two reasons\nA. Heat\nB. Demand\nC. Cost\nSELECT: 2',[1,2,3,4,5]).groups;
+  const combined=parseIeltsAnswerPaste('6–7, a, C',multi);
+  assert.deepEqual(combined.errors,[]);
+  assert.equal(gradeIeltsAnswer(['C','A'],{...combined.rows[0].entry,answer:combined.rows[0].answer},multi[0]),true);
 });

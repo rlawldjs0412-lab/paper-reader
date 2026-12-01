@@ -13,6 +13,7 @@
 .ielts-help{margin:0;color:#66656c;font-size:13px;line-height:1.5}
 .ielts-paste-input{display:grid;gap:7px;margin:0!important;font-weight:700}
 .ielts-paste-input textarea{min-height:300px!important;resize:vertical;font:13px/1.6 ui-monospace,SFMono-Regular,monospace}
+.ielts-answer-paste textarea{min-height:130px!important}
 .ielts-paste-preview{display:grid;gap:8px;padding:14px;border:1px solid #dedbd3;border-radius:12px;background:#fff}
 .ielts-paste-preview:empty{display:none}
 .ielts-preview-row{margin:0;padding:8px 10px;border-radius:7px;background:#f7f5f1;font-size:13px}

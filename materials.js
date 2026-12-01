@@ -1,4 +1,4 @@
-import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261201-question-evidence';
+import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261201-answer-bulk';
 const $=selector=>document.querySelector(selector);
 const labels={news:'Passages · 읽기 지문',scripts:'Scripts · 유튜브',essays:'Essays · 모범 에세이'};
 const folders={
