@@ -147,7 +147,7 @@ export function createIeltsQuestionsUI({getItem,save,status}){
     }
     else top.append(button('문제 목록',()=>show('list')));
     if(groups.length&&mode!=='solve')top.append(button('문제 풀기',()=>show('solve'),'ielts-primary'));
-    if(current().url){const source=el('a','기사 원문 ↗','ielts-source');source.href=current().url;source.target='_blank';source.rel='noopener noreferrer';top.append(source)}
+    if(current().url){const source=el('a','출처 열기 ↗','ielts-source');source.href=current().url;source.target='_blank';source.rel='noopener noreferrer';top.append(source)}
     root.append(top);
     if(mode==='paste')renderPaste();
     else if(mode==='choose')renderChooser();
@@ -162,14 +162,14 @@ export function createIeltsQuestionsUI({getItem,save,status}){
     root.append(chooser);
   }
   function renderPaste(){
-    const article=current();root.append(el('h3',`현재 기사: ${article.title}`));
-    root.append(help('문제 텍스트만 붙여넣으세요. 기사 제목·링크·본문은 필요 없어요.'));
+    const article=current();root.append(el('h3',`현재 지문: ${article.title}`));
+    root.append(help('문제 텍스트만 붙여넣으세요. 지문 제목·링크·본문은 필요 없어요.'));
     const label=el('label','','ielts-paste-input');label.append(el('span','문제 텍스트'));
     const textarea=el('textarea');textarea.value=pasteText;textarea.placeholder='[GROUP: TFNG]\nINSTRUCTIONS: Write TRUE, FALSE or NOT GIVEN.\n1. ...';
     textarea.oninput=event=>{pasteText=event.target.value;pasteResult=null;preview.replaceChildren()};
     label.append(textarea);root.append(label);
     const preview=el('div','','ielts-paste-preview');root.append(button('미리보기 확인',()=>{
-      if(pasteArticleId!==current()?.id){status('다른 기사가 열려 있어요. 다시 시작해 주세요.');return}
+      if(pasteArticleId!==current()?.id){status('다른 지문이 열려 있어요. 다시 시작해 주세요.');return}
       pasteResult=parseIeltsPaste(pasteText,occupied());drawPreview();
     },'ielts-primary'),preview);
     const drawPreview=()=>{
@@ -182,19 +182,19 @@ export function createIeltsQuestionsUI({getItem,save,status}){
         for(const error of pasteResult.errors)list.append(el('li',`${error.line}행: ${error.message}`));
         preview.append(list);return;
       }
-      preview.append(help('번호와 필수 보기를 확인했어요. 저장하면 이 기사에만 추가돼요.'));
-      preview.append(button('현재 기사에 저장',()=>{
-        if(pasteArticleId!==current()?.id){status('다른 기사가 열려 있어요. 다시 시작해 주세요.');return}
+      preview.append(help('번호와 필수 보기를 확인했어요. 저장하면 이 지문에만 추가돼요.'));
+      preview.append(button('현재 지문에 저장',()=>{
+        if(pasteArticleId!==current()?.id){status('다른 지문이 열려 있어요. 다시 시작해 주세요.');return}
         const checked=parseIeltsPaste(pasteText,occupied());
         if(checked.errors.length){pasteResult=checked;drawPreview();return}
-        ensure().push(...checked.groups);save();status(`${checked.groups.length}개 문제 묶음을 현재 기사에 저장했어요.`);
+        ensure().push(...checked.groups);save();status(`${checked.groups.length}개 문제 묶음을 현재 지문에 저장했어요.`);
         pasteText='';pasteResult=null;show('list');
       },'ielts-primary'));
     };
     drawPreview();
   }
   function renderList(groups){
-    if(!groups.length){root.append(help('문제 묶음을 추가하면 이 기사에서 바로 풀 수 있어요.'));return}
+    if(!groups.length){root.append(help('문제 묶음을 추가하면 이 지문에서 바로 풀 수 있어요.'));return}
     root.append(help(`${groups.length}개 묶음 · 편집과 순서 변경은 여기에서 할 수 있어요.`));
     groups.forEach((g,index)=>{
       const card=el('article','','ielts-card');

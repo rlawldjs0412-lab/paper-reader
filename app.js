@@ -1,8 +1,8 @@
 import * as pdfjs from './pdf.min.mjs';
-import {createMaterialUI,sentenceAround} from './materials.js?v=20261201-ielts-paste';
+import {createMaterialUI,sentenceAround} from './materials.js?v=20261201-passages';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
-const folderBackLabel=category=>'← '+({academic:'논문',news:'기사',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
+const folderBackLabel=category=>'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
 const cloud=window.supabase.createClient('https://vopgmwxirlkzmkwawsey.supabase.co','sb_publishable_SbPu-UEo-bN4Xpgv7fushw_DjedtQZ0');
 let signedIn=null,cloudTimer,syncing=false;
 let pdf, page=1, key='first-paper', notes=[], draft=null, type='word';

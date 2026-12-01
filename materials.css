@@ -33,9 +33,12 @@
 #library-empty{grid-column:1/-1;color:#64746b!important}
 @media(prefers-reduced-motion:reduce){#library-tabs button,#library .card{transition:none}}
 #material-form{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin:22px 0}
+#library[data-category=news] #material-form{grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+#library[data-category=news] #material-text{min-height:280px;line-height:1.65}
+#library[data-category=news] #material-submit{justify-self:start}
 #library[data-category=essays] #material-form{grid-template-columns:minmax(0,1fr);gap:15px}
 #essay-source-choice{display:flex;gap:10px;flex-wrap:wrap;margin:0;padding:0;border:0}
-#essay-source-choice[hidden],#material-edit-essay-origin-wrap[hidden]{display:none!important}
+#essay-source-choice[hidden],#material-edit-essay-origin-wrap[hidden],#material-edit-url-wrap[hidden]{display:none!important}
 #essay-source-choice legend{margin-bottom:8px;font-size:13px;font-weight:700}
 #material-form #essay-source-choice label{display:flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid #d7d4cc;border-radius:9px;background:#fff;cursor:pointer}
 #material-form #essay-source-choice input{width:auto;margin:0;accent-color:#b77a15}
