@@ -1,3 +1,4 @@
+import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261201-ielts';
 const $=selector=>document.querySelector(selector);
 const labels={news:'News · 해설기사',scripts:'Scripts · 유튜브',essays:'Essays · 모범 에세이'};
 const folders={
@@ -96,7 +97,8 @@ async function fetchArticle(url){
 
 export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak,findSaved,openSaved,addReviewContext,practiceSaved,renderAcademicCards}){
   let category='academic',current=null,pending=null,loadingId=0,materialPanel='study',selectedDuplicate=null,selectedTerm=null,essayView='annotated',lastCleanText='';
-  const save=()=>{if(!current)return;current.updatedAt=Date.now();renderDisplayBody();saveItems()};
+  const save=()=>{if(!current)return;current.updatedAt=Date.now();renderDisplayBody();ieltsUI.markSections();saveItems()};
+  const ieltsUI=createIeltsQuestionsUI({getItem:()=>current,save,status});
   const input=(label,value,change,tag='textarea')=>{
     const wrapper=document.createElement('label'),caption=document.createElement('span'),field=document.createElement(tag);
     caption.textContent=label;field.value=value||'';field.oninput=()=>change(field.value);
@@ -187,24 +189,30 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   }
   function setMaterialPanel(panel){
     materialPanel=panel;
+    $('#material-save-guide').hidden=panel==='ielts';
     $('#material-save-guide').textContent=panel==='revisions'?'스펠링·문법·맥락 정리를 골라 첨삭하세요. 색과 이름이 본문과 기록에 함께 표시돼요.':saveGuides[current?.category]||'';
     for(const tab of document.querySelectorAll('#material-record-tabs button')){
       const selected=tab.dataset.materialPanel===panel;
       tab.classList.toggle('active',selected);tab.setAttribute('aria-selected',String(selected));
     }
     $('#news-record').hidden=panel!=='study'||current?.category!=='news';
+    $('#ielts-record').hidden=panel!=='ielts'||current?.category!=='news';
     $('#study-record').hidden=panel!=='study'||current?.category==='news';
     $('#expression-record').hidden=panel!=='expressions';
     $('#revision-record').hidden=panel!=='revisions';
   }
   function open(item){
     current=item;category=item.category;$('#library').dataset.category=category;
+    ieltsUI.reset();
     lastCleanText=item.category==='essays'&&item.essayOrigin==='mine'?revisedEssayText(item.body,item.revisions):'';
     pending=null;selectedDuplicate=null;selectedTerm=null;activate(item);
     $('#material-view').hidden=false;
     essayView='annotated';$('#material-view').dataset.essayView=essayView;
     for(const button of document.querySelectorAll('#essay-view-toggle button'))button.setAttribute('aria-pressed',String(button.dataset.essayView===essayView));
     $('#material-view').dataset.category=item.category;
+    $('#material-view').dataset.newsView='passage';
+    for(const control of document.querySelectorAll('#news-mobile-switch button'))control.setAttribute('aria-pressed',String(control.dataset.newsView==='passage'));
+    $('#ielts-tab').hidden=item.category!=='news';
     $('#material-view').dataset.essayOrigin=item.essayOrigin||'reference';
     $('#material-heading').textContent=item.title;
     $('#material-kind').textContent=item.category==='essays'?(item.essayOrigin==='mine'?'Essays · 내가 작성':'Essays · 가져온 에세이'):labels[item.category];
@@ -237,7 +245,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     body.hidden=!current.body?.trim();empty.hidden=!!current.body?.trim();
     $('#material-empty-message').textContent=current.category==='news'?'기사 본문을 가져오지 못했어요. 원문을 열어 본문을 복사한 뒤 아래의 ‘본문 수정’에 붙여넣어 주세요.':current.category==='scripts'?'스크립트를 붙여넣으면 표현을 선택해 저장할 수 있어요.':'에세이 본문을 붙여넣어 주세요.';
     $('#material-retry').hidden=current.category!=='news';
-    renderDisplayBody();
+    renderDisplayBody();ieltsUI.markSections();
   }
   function renderDisplayBody(){
     if(!current)return;
@@ -334,25 +342,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     current.summary??='';
     summary.append(input('내 기록',current.summary,value=>{current.summary=value;save()}));
     summary.querySelector('textarea').placeholder='요약, 궁금한 점, 내 생각을 자유롭게 적어보세요.';
-    const questions=$('#news-questions');questions.replaceChildren();
-    const updateQuestionStatus=()=>{
-      const total=(current.questions||[]).length,answered=(current.questions||[]).filter(entry=>entry.prompt?.trim()&&entry.response?.trim()).length;
-      $('#news-question-status').textContent=total?`${total}개 중 ${answered}개 답변 작성`:'읽으며 풀 문제를 하나씩 추가해 보세요.';
-    };
-    updateQuestionStatus();
-    for(const [index,entry] of (current.questions||[]).entries()){
-      const card=document.createElement('article'),heading=document.createElement('h3'),answerKey=document.createElement('details'),summary=document.createElement('summary');
-      card.className='material-note news-question';heading.textContent=`문제 ${index+1}`;card.append(heading);
-      const prompt=input('문제',entry.prompt,value=>{entry.prompt=value;save();updateQuestionStatus()});
-      prompt.querySelector('textarea').placeholder='읽으며 풀 문제를 적어보세요.';card.append(prompt);
-      const response=input('내 답',entry.response,value=>{entry.response=value;save();updateQuestionStatus()});
-      response.querySelector('textarea').placeholder='기사 내용을 바탕으로 답해보세요.';card.append(response);
-      summary.textContent='정답·해설 (선택)';answerKey.append(summary);
-      const key=input('정답·해설',entry.key,value=>{entry.key=value;save()});
-      key.querySelector('textarea').placeholder='나중에 답을 확인할 내용을 적어두세요.';answerKey.append(key);card.append(answerKey);
-      card.append(button('문제 삭제',()=>{current.questions=current.questions.filter(item=>item.id!==entry.id);save();renderNews()}));
-      questions.append(card);
-    }
+    ieltsUI.render();
     const concepts=$('#news-concepts');concepts.replaceChildren();
     const updateConceptStatus=()=>{
       const completed=(current.concepts||[]).filter(entry=>entry.term?.trim()&&entry.explanation?.trim()).length;
@@ -603,7 +593,11 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   $('#save-revision').onclick=saveRevision;
   $('#save-mimic').onclick=()=>saveSelection('mimic');
   $('#add-concept').onclick=()=>{if(!current)return;current.concepts??=[];current.concepts.push({id:crypto.randomUUID(),term:'',explanation:''});save();renderNews();$('#news-concepts').lastElementChild?.querySelector('input')?.focus()};
-  $('#add-news-question').onclick=()=>{if(!current||current.category!=='news')return;current.questions??=[];current.questions.push({id:crypto.randomUUID(),prompt:'',response:'',key:''});save();renderNews();$('#news-questions').lastElementChild?.querySelector('textarea')?.focus()};
+  document.querySelectorAll('#news-mobile-switch button').forEach(control=>control.onclick=()=>{
+    const view=control.dataset.newsView;$('#material-view').dataset.newsView=view;
+    for(const button of document.querySelectorAll('#news-mobile-switch button'))button.setAttribute('aria-pressed',String(button===control));
+    if(view==='questions')setMaterialPanel('ielts');
+  });
   $('#material-edit').onclick=()=>showEditPanel();
   $('#material-edit-save').onclick=()=>{
     if(!current)return;
