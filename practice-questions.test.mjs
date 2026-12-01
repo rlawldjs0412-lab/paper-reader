@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parsePracticeQuestions,matchPracticeQuestions,blankPracticeSentence} from './practice-questions.js';
+import {parsePracticeQuestions,matchPracticeQuestions,blankPracticeSentence,shufflePracticeQuestions,advancePracticeQueue} from './practice-questions.js';
 
 test('bulk rows attach multiple questions to one saved form',()=>{
   const parsed=parsePracticeQuestions('A is used to calculate B | This formula is used to calculate speed. | 이 공식은 속도를 계산한다.\nA is used to calculate B | This method is used to calculate costs. | 이 방법은 비용을 계산한다.');
@@ -36,4 +36,14 @@ test('three-line entries can be pasted without separators',()=>{
 test('saved phrase becomes a blank only when it appears in the sentence',()=>{
   assert.equal(blankPracticeSentence('We wait it out.', 'wait it out'),'We ____.');
   assert.equal(blankPracticeSentence('We wait it out.', 'A is used to calculate B'),null);
+});
+
+test('practice order is shuffled and wrong questions return until correct',()=>{
+  const original=['one','two','three'];
+  assert.deepEqual(shufflePracticeQuestions(original,()=>0),['two','three','one']);
+  assert.deepEqual(original,['one','two','three']);
+  assert.deepEqual(advancePracticeQueue(['one','two','three'],false),['two','three','one']);
+  assert.deepEqual(advancePracticeQueue(['one','two','three'],true),['two','three']);
+  assert.deepEqual(advancePracticeQueue(['one'],false),['one']);
+  assert.deepEqual(advancePracticeQueue(['one'],true),[]);
 });

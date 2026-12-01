@@ -269,7 +269,9 @@ header button:not(#brand-home):hover{background:#3b4050}
 #collection-type-tabs button{padding:10px 18px;border:1px solid #d8d5cd;border-radius:9px;background:#fff;color:#55555b;font-weight:700}
 #collection-type-tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}
 #wordbook-view #practice-answer{display:block;width:100%;min-height:90px;margin:14px 0 8px;padding:10px;border:1px solid #d7d4cc;border-radius:8px;font:inherit;resize:vertical;box-sizing:border-box}
+#wordbook-view #practice-answer[hidden]{display:none}
 #wordbook-view #practice-feedback{font-weight:700;color:var(--accent)}
+#wordbook-view #practice-next:disabled,#wordbook-view #practice-check:disabled{opacity:.5;cursor:not-allowed}
 #wordbook-view #practice-hint{padding:7px 11px;border:1px solid #d7d4cc;border-radius:8px}
 #wordbook-view #practice-form-hint{display:inline-block;margin:9px 0;padding:8px 11px;border-left:3px solid var(--accent);background:var(--accent-soft);font-weight:700}
 #wordbook-view #practice-form-hint[hidden]{display:none}

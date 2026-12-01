@@ -45,3 +45,16 @@ export function blankPracticeSentence(sentence,form){
   const position=sentence.toLocaleLowerCase('en').indexOf(form.toLocaleLowerCase('en'));
   return position<0?null:sentence.slice(0,position)+'____'+sentence.slice(position+form.length);
 }
+
+export function shufflePracticeQuestions(items,random=Math.random){
+  const shuffled=[...items];
+  for(let i=shuffled.length-1;i>0;i--){
+    const j=Math.floor(random()*(i+1));
+    [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+  }
+  return shuffled;
+}
+
+export function advancePracticeQueue(queue,correct){
+  return correct?queue.slice(1):[...queue.slice(1),queue[0]];
+}
