@@ -95,8 +95,8 @@ async function fetchArticle(url){
 }
 
 export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak,findSaved,openSaved,addReviewContext,practiceSaved,renderAcademicCards}){
-  let category='academic',current=null,pending=null,loadingId=0,materialPanel='study',selectedDuplicate=null,selectedTerm=null,essayView='annotated';
-  const save=()=>{if(!current)return;current.updatedAt=Date.now();saveItems();renderDisplayBody()};
+  let category='academic',current=null,pending=null,loadingId=0,materialPanel='study',selectedDuplicate=null,selectedTerm=null,essayView='annotated',lastCleanText='';
+  const save=()=>{if(!current)return;current.updatedAt=Date.now();renderDisplayBody();saveItems()};
   const input=(label,value,change,tag='textarea')=>{
     const wrapper=document.createElement('label'),caption=document.createElement('span'),field=document.createElement(tag);
     caption.textContent=label;field.value=value||'';field.oninput=()=>change(field.value);
@@ -113,6 +113,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     essayView=view;
     $('#material-view').dataset.essayView=view;
     for(const button of document.querySelectorAll('#essay-view-toggle button'))button.setAttribute('aria-pressed',String(button.dataset.essayView===view));
+    $('#save-revision').hidden=view==='clean'||current?.category!=='essays'||current?.essayOrigin!=='mine';
     pending=null;window.getSelection()?.removeAllRanges();$('#material-selection-actions').hidden=true;
     renderDisplayBody();
   }
@@ -198,6 +199,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   }
   function open(item){
     current=item;category=item.category;$('#library').dataset.category=category;
+    lastCleanText=item.category==='essays'&&item.essayOrigin==='mine'?revisedEssayText(item.body,item.revisions):'';
     pending=null;selectedDuplicate=null;selectedTerm=null;activate(item);
     $('#material-view').hidden=false;
     essayView='annotated';$('#material-view').dataset.essayView=essayView;
@@ -239,9 +241,37 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   }
   function renderDisplayBody(){
     if(!current)return;
-    if(essayView==='clean'&&current.category==='essays'&&current.essayOrigin==='mine')$('#material-body').textContent=revisedEssayText(current.body,current.revisions);
+    const ownEssay=current.category==='essays'&&current.essayOrigin==='mine';
+    const cleanText=ownEssay?revisedEssayText(current.body,current.revisions):'';
+    if(ownEssay){
+      if(cleanText!==lastCleanText){
+        for(const entry of current.expressions||[]){
+          if(entry.view!=='clean'||!entry.quote||cleanText.slice(entry.start,entry.end)===entry.quote)continue;
+          let match=cleanText.indexOf(entry.quote),nearest=-1;
+          while(match>=0){if(nearest<0||Math.abs(match-entry.start)<Math.abs(nearest-entry.start))nearest=match;match=cleanText.indexOf(entry.quote,match+1)}
+          if(nearest>=0){entry.start=nearest;entry.end=nearest+entry.quote.length;entry.context=sentenceAround(cleanText,entry.start,entry.end)}
+        }
+        lastCleanText=cleanText;
+      }
+    }
+    if(essayView==='clean'&&ownEssay)renderCleanBody(cleanText);
     else renderMarks();
     updateEssayCounts();
+  }
+  function renderCleanBody(text){
+    const root=$('#material-body'),marks=(current.expressions||[]).filter(entry=>entry.view==='clean'
+      &&Number.isInteger(entry.start)&&Number.isInteger(entry.end)&&entry.end>entry.start&&text.slice(entry.start,entry.end)===entry.quote);
+    root.replaceChildren();
+    const points=[...new Set([0,text.length,...marks.flatMap(entry=>[entry.start,entry.end])])].sort((a,b)=>a-b);
+    for(let i=0;i<points.length-1;i++){
+      const start=points[i],end=points[i+1],active=marks.filter(entry=>entry.start<=start&&entry.end>=end);
+      if(!active.length){root.append(document.createTextNode(text.slice(start,end)));continue}
+      const mark=document.createElement('mark');mark.textContent=text.slice(start,end);
+      mark.className=active.map(entry=>entry.kind||'expression').join(' ');
+      mark.dataset.entryIds=active.map(entry=>entry.id).join(',');
+      mark.onclick=()=>openExpression(active[0].id);
+      root.append(mark);
+    }
   }
   function showEditPanel(focus='title'){
     if(!current)return;
@@ -255,7 +285,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   }
   function renderMarks(){
     if(!current)return;
-    const root=$('#material-body'),text=current.body||'',revisions=current.category==='essays'&&current.essayOrigin==='mine'?(current.revisions||[]):[],marks=[...(current.expressions||[]),...revisions]
+    const root=$('#material-body'),text=current.body||'',revisions=current.category==='essays'&&current.essayOrigin==='mine'?(current.revisions||[]):[],marks=[...(current.expressions||[]).filter(entry=>entry.view!=='clean'),...revisions]
       .filter(entry=>Number.isInteger(entry.start)&&Number.isInteger(entry.end)&&entry.end>entry.start&&text.slice(entry.start,entry.end)===entry.quote);
     root.replaceChildren();
     const insertions=revisions.filter(entry=>entry.kind==='insertion'&&Number.isInteger(entry.start)&&entry.start>=0&&entry.start<=text.length);
@@ -319,7 +349,9 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     }
   }
   function openExpression(id){
-    if(essayView==='clean'&&current?.category==='essays')setEssayView('annotated');
+    const entry=(current?.expressions||[]).find(value=>value.id===id);
+    if(entry?.view==='clean'&&essayView!=='clean')setEssayView('clean');
+    else if(entry?.view!=='clean'&&essayView==='clean')setEssayView('annotated');
     setMaterialPanel('expressions');
     const row=[...$('#expression-list').querySelectorAll('[data-saved-id]')].find(element=>element.dataset.savedId===id);
     if(!row)return;
@@ -390,7 +422,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       card.className='material-note material-note-row'+(openId===entry.id?' open':'');card.dataset.savedId=entry.id;
       summary.className='material-note-summary';summary.setAttribute('aria-expanded',String(openId===entry.id));
       const label=document.createElement('small'),quote=document.createElement('strong'),meaning=document.createElement('span');
-      label.textContent=({mimic:'따라할 문장',sentence:'문장',memo:'메모 밑줄',expression:'단어·표현'})[entry.kind]||'단어·표현';
+      label.textContent=(entry.view==='clean'?'수정본 · ':'')+(({mimic:'따라할 문장',sentence:'문장',memo:'메모 밑줄',expression:'단어·표현'})[entry.kind]||'단어·표현');
       quote.textContent=entry.quote;meaning.textContent=entry.kind==='memo'?(entry.memo||'메모 보기'):(entry.meaning||'한국어 뜻·해석 미입력');
       summary.append(label,quote,meaning);card.append(summary);
       if(entry.kind!=='memo'){
@@ -401,14 +433,15 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       if(entry.kind!=='memo'){
         detail.append(input('한국어 뜻·해석',entry.meaning,value=>{entry.meaning=value;meaning.textContent=value||'한국어 뜻·해석 미입력';save()}));
         const context=document.createElement('p');context.className='material-context';
-        context.textContent=entry.context||sentenceAround(current.body,entry.start,entry.end);
+        context.textContent=entry.context||sentenceAround(entry.view==='clean'?revisedEssayText(current.body,current.revisions):current.body,entry.start,entry.end);
         detail.append(context);
       }
       detail.append(input('내 메모',entry.memo,value=>{entry.memo=value;if(entry.kind==='memo')meaning.textContent=value||'메모 보기';save()}));
       if(current.category==='essays'&&entry.kind!=='memo')detail.append(input('더 세련된 표현',entry.refined,value=>{entry.refined=value;save()}));
       actions.className='material-note-actions';
       actions.append(button('본문에서 보기',()=>{
-        if(essayView==='clean')setEssayView('annotated');
+        if(entry.view==='clean'&&essayView!=='clean')setEssayView('clean');
+        else if(entry.view!=='clean'&&essayView==='clean')setEssayView('annotated');
         const mark=[...$('#material-body').querySelectorAll('mark')].find(element=>element.dataset.entryIds.split(',').includes(entry.id));
         mark?.scrollIntoView({block:'center',behavior:'smooth'});mark?.focus();
       }));
@@ -418,7 +451,6 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(!root.children.length){const hint=document.createElement('p');hint.className='hint';hint.textContent='본문에서 글을 드래그하면 여기에 저장할 수 있어요.';root.append(hint)}
   }
   function selectedText(){
-    if(essayView==='clean')return null;
     const selection=window.getSelection();
     if(!selection||selection.isCollapsed||!selection.rangeCount)return null;
     const root=$('#material-body'),range=selection.getRangeAt(0);
@@ -426,8 +458,9 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     const from=document.createRange();from.selectNodeContents(root);from.setEnd(range.startContainer,range.startOffset);
     const to=document.createRange();to.selectNodeContents(root);to.setEnd(range.endContainer,range.endOffset);
     const start=from.toString().length,end=to.toString().length;
-    const quote=(current?.body||'').slice(start,end);
-    return quote.trim()?{start,end,quote}:null;
+    const view=essayView==='clean'?'clean':'annotated';
+    const quote=(view==='clean'?revisedEssayText(current?.body,current?.revisions):current?.body||'').slice(start,end);
+    return quote.trim()?{start,end,quote,view}:null;
   }
   function updatePendingDuplicate(){
     selectedTerm=pending?findSaved('term',pending.quote):null;
@@ -439,7 +472,8 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     $('#material-duplicate-hint').hidden=!selectedDuplicate;
     $('#material-duplicate-practice').hidden=!selectedTerm;
     if(!selectedDuplicate)return;
-    const added=selectedTerm&&addReviewContext(pending.quote,sentenceAround(current.body,pending.start,pending.end),'material',current.id,current.title,selectedTerm);
+    const text=pending.view==='clean'?revisedEssayText(current.body,current.revisions):current.body;
+    const added=selectedTerm&&addReviewContext(pending.quote,sentenceAround(text,pending.start,pending.end),'material',current.id,current.title,selectedTerm);
     $('#material-duplicate-hint').firstChild.textContent=added?'이미 저장한 단어·표현이에요. 이 문장을 빈칸 복습에 추가했어요. ':'이미 저장한 내용이에요. ';
   }
   function saveSelection(kind){
@@ -448,7 +482,8 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     current.expressions??=[];
     const saved=kind==='memo'?null:findSaved(kind==='expression'?'term':'sentence',pending.quote);
     if(saved){updatePendingDuplicate();status('이미 저장한 내용이에요. 처음 저장한 곳에서 확인해 주세요.');return}
-    const entry={id:crypto.randomUUID(),kind,...pending,createdAt:Date.now(),context:sentenceAround(current.body,pending.start,pending.end),meaning:'',memo:'',refined:''};
+    const sourceText=pending.view==='clean'?revisedEssayText(current.body,current.revisions):current.body;
+    const entry={id:crypto.randomUUID(),kind,...pending,createdAt:Date.now(),context:sentenceAround(sourceText,pending.start,pending.end),meaning:'',memo:'',refined:''};
     current.expressions.push(entry);
     pending=null;window.getSelection()?.removeAllRanges();
     $('#material-selection-actions').hidden=true;updatePendingDuplicate();
@@ -464,7 +499,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     }
   }
   function saveRevision(){
-    if(!current||current.category!=='essays'||current.essayOrigin!=='mine'||!pending)return;
+    if(!current||current.category!=='essays'||current.essayOrigin!=='mine'||essayView==='clean'||!pending)return;
     current.revisions??=[];
     const entry={id:crypto.randomUUID(),kind:'revision',...pending,replacement:'',memo:'',createdAt:Date.now()};
     current.revisions.push(entry);pending=null;window.getSelection()?.removeAllRanges();
@@ -524,7 +559,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     else if(category==='scripts')showEditPanel('body');
   };
   $('#material-body').addEventListener('mouseup',()=>{
-    if(!current||essayView==='clean')return;
+    if(!current)return;
     pending=selectedText();
     $('#material-selection-actions').hidden=!pending;
     if(pending)$('#material-selection-quote').textContent='“'+pending.quote.slice(0,80)+'”';
@@ -568,6 +603,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(body!==current.body){
       current.body=body;
       for(const entry of current.expressions||[]){
+        if(entry.view==='clean')continue;
         if(current.body.slice(entry.start,entry.end)!==entry.quote){
           const index=current.body.indexOf(entry.quote);entry.start=index;entry.end=index<0?-1:index+entry.quote.length;
         }
