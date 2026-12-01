@@ -166,9 +166,9 @@ header button:not(#brand-home):hover{background:#3b4050}
 #material-view [data-revision-type=spelling]{--revision-ink:#a7393c;--revision-soft:#fde7e7}
 #material-view [data-revision-type=grammar]{--revision-ink:#3a52b0;--revision-soft:#e8ecff}
 #material-view [data-revision-type=context]{--revision-ink:#08796d;--revision-soft:#ddf4ec}
-#material-view .material-body mark.revision{background:var(--revision-soft,#fff0cc);color:inherit;text-decoration:line-through;text-decoration-color:var(--revision-ink,#b77a15);text-decoration-thickness:2px}
-#material-view .material-body mark.revision:is(.expression,.sentence,.mimic){background:var(--revision-soft,#fff0cc);color:inherit;text-decoration:line-through;text-decoration-color:var(--revision-ink,#b77a15);text-decoration-thickness:2px}
-#material-view .material-body .essay-addition{display:inline;cursor:pointer;color:var(--revision-ink,#815313);background:var(--revision-soft,#fff0cc);border-radius:3px;font-weight:700}
+#material-view .material-body mark.revision{background:transparent;color:inherit;text-decoration:line-through;text-decoration-color:var(--revision-ink,#b77a15);text-decoration-thickness:2px}
+#material-view .material-body mark.revision:is(.expression,.sentence,.mimic){background:var(--highlight);color:inherit}
+#material-view .material-body .essay-addition{display:inline;cursor:pointer;color:var(--revision-ink,#815313);background:transparent;font-weight:700}
 #material-view .material-body .essay-addition::after{content:'(' attr(data-addition) ')';white-space:pre-wrap}
 #material-view .material-body .essay-addition[data-empty="true"]::after{content:'＋';padding:0 3px;border:1px dashed var(--revision-ink,#b77a15);border-radius:3px}
 #material-view .material-body .essay-addition:focus-visible{outline:2px solid var(--revision-ink,#b77a15);outline-offset:3px}
@@ -176,7 +176,7 @@ header button:not(#brand-home):hover{background:#3b4050}
 #revision-list .material-note-summary small{color:var(--revision-ink,#b77a15)}
 #revision-list [data-revision-kind=revision] .material-note-summary strong{text-decoration:line-through;text-decoration-color:var(--revision-ink,#b77a15)}
 .revision-legend{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 14px;font-size:12px;font-weight:700}
-.revision-legend span{padding:5px 8px;border-radius:6px;color:var(--revision-ink);background:var(--revision-soft)}
+.revision-legend span{padding:3px 8px;border-left:3px solid var(--revision-ink);color:var(--revision-ink)}
 #material-view .material-note{border-color:#dedbd3}
 #material-view .material-note blockquote{color:var(--accent)}
 .material-context{padding:9px 11px;background:var(--tint);border-left:3px solid var(--accent);font-size:13px;line-height:1.55;color:#454750}
