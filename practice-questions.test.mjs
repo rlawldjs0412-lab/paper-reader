@@ -18,6 +18,15 @@ test('bad rows and unmatched forms block import',()=>{
   assert.equal(matchPracticeQuestions(parsed.rows,[{form:'saved'}]).errors.length,1);
 });
 
+test('exact forms can match cards from either collection tab',()=>{
+  const rows=parsePracticeQuestions('Once + clause | Once the rain stops, we can go. | 비가 그치면 갈 수 있다.\nno apparent cause | There was no apparent cause. | 뚜렷한 원인이 없었다.').rows;
+  const sentence={id:'sentence',form:'Once + clause'},term={id:'term',form:'no apparent cause'};
+  const result=matchPracticeQuestions(rows,[sentence,term]);
+  assert.deepEqual(result.errors,[]);
+  assert.deepEqual(result.matches.map(row=>row.card.id),['sentence','term']);
+  assert.equal(matchPracticeQuestions([{line:1,form:'no apparent + noun'}],[sentence,term]).errors.length,1);
+});
+
 test('three-line entries can be pasted without separators',()=>{
   const parsed=parsePracticeQuestions('saved form\nI use this phrase.\n나는 이 표현을 쓴다.\n\nsaved form\nI used it again.\n나는 다시 썼다.');
   assert.equal(parsed.rows.length,2);

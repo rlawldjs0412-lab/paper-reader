@@ -347,14 +347,14 @@ function refreshMaterialFilter(){
   for(const item of materials.filter(value=>value.category===collectionCategory&&!value.deletedAt))select.add(new Option(item.title,item.id));
   select.value=materials.some(item=>item.id===selected&&item.category===collectionCategory&&!item.deletedAt)?selected:'';
 }
-function collectionCards(){
-  if(collectionCategory==='academic')return collectionType==='terms'
+function collectionCards(type=collectionType){
+  if(collectionCategory==='academic')return type==='terms'
     ?collectedWords().map(group=>({id:'word:'+group.word,form:group.word,sources:group.sources,entry:group.sources[0]?.note,paper:true}))
     :collectedSentences().map(source=>({id:'sentence:'+source.note.id,form:source.note.quote,sources:[source],entry:source.note,paper:true}));
   const entries=materials.filter(item=>item.category===collectionCategory&&!item.deletedAt)
-    .flatMap(item=>(item.expressions||[]).filter(entry=>collectionType==='sentences'
+    .flatMap(item=>(item.expressions||[]).filter(entry=>type==='sentences'
       ?['sentence','mimic'].includes(entry.kind):!['memo','sentence','mimic'].includes(entry.kind)).map(entry=>({item,entry})));
-  return groupExpressionSources(entries).map(group=>({id:'material:'+practiceKey(group.form),form:group.form,sources:group.sources,entry:group.sources[0]?.entry,paper:false}));
+  return groupExpressionSources(entries).map(group=>({id:'material:'+type+':'+practiceKey(group.form),form:group.form,sources:group.sources,entry:group.sources[0]?.entry,paper:false}));
 }
 function cardQuestions(card){return card.sources.flatMap(source=>(source.note||source.entry).practiceQuestions||[])}
 function cardAttempts(card){return card.sources.reduce((sum,source)=>sum+((source.note||source.entry).practiceAttempts||0),0)}
@@ -427,7 +427,7 @@ function renderMaterialCollection(){
       localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave();renderWordbook();status('형태와 뜻을 수정했어요. 본문 예문은 그대로 남아 있어요.');
     };
     editForm.append(formLabel,meaningLabel,saveEdit,cancelEdit);actions.append(edit);
-    card.append(actions,editForm);addPracticeControls(card,{id:'material:'+practiceKey(form),sources:allSources});root.append(card);
+    card.append(actions,editForm);addPracticeControls(card,{id:'material:'+collectionType+':'+practiceKey(form),sources:allSources});root.append(card);
   }
 }
 function renderAcademicSentences(){
@@ -643,10 +643,10 @@ $('#practice-check').onclick=()=>{
 $('#practice-next').onclick=()=>{practiceIndex=(practiceIndex+1)%practiceQueue.length;renderPracticeQuestion()};
 $('#practice-close').onclick=closePractice;
 function previewPracticeImport(){
-  const parsed=parsePracticeQuestions($('#practice-paste').value),matched=matchPracticeQuestions(parsed.rows,collectionCards());
+  const parsed=parsePracticeQuestions($('#practice-paste').value),matched=matchPracticeQuestions(parsed.rows,[...collectionCards('terms'),...collectionCards('sentences')]);
   const errors=[...parsed.errors,...matched.errors],preview=$('#practice-preview');
   preview.replaceChildren();
-  if(errors.length){preview.textContent=errors.join('\\n');$('#practice-import-save').disabled=true;return null}
+  if(errors.length){preview.textContent=errors.join('\n');$('#practice-import-save').disabled=true;return null}
   const counts=new Map();for(const row of matched.matches)counts.set(row.card.form,(counts.get(row.card.form)||0)+1);
   preview.textContent=matched.matches.length+'문제 → '+counts.size+'개 카드\n'+[...counts].map(([form,count])=>form+' · '+count+'문제').join('\n');
   $('#practice-import-save').disabled=false;
