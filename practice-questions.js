@@ -28,9 +28,11 @@ export function parsePracticeQuestions(text){
 export function matchPracticeQuestions(rows,cards){
   const byKey=new Map();
   for(const card of cards){
-    const key=practiceKey(card.form);
-    if(!byKey.has(key))byKey.set(key,[]);
-    byKey.get(key).push(card);
+    for(const form of new Set([card.form,...(card.forms||[])])){
+      const key=practiceKey(form);
+      if(!byKey.has(key))byKey.set(key,[]);
+      if(!byKey.get(key).includes(card))byKey.get(key).push(card);
+    }
   }
   const matches=[],errors=[];
   for(const row of rows){

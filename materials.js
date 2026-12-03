@@ -57,14 +57,18 @@ export function sentenceAround(text,start,end){
   return text.slice(left,right<0?Math.min(text.length,left+500):right).trim();
 }
 
-export const expressionFormKey=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('en');
+export const expressionFormKey=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('en')
+  .replace(/\b(have\/has|have|has|had) (?:a|an) (?=\S)/g,'$1 ');
 
 export function groupExpressionSources(entries){
   const groups=new Map();
   for(const source of entries){
     const form=source.entry.form||source.entry.quote,key=expressionFormKey(form);
     if(!groups.has(key))groups.set(key,{form,sources:[]});
-    groups.get(key).sources.push(source);
+    const group=groups.get(key);
+    if(/\b(?:have\/has|have|has|had) (?:a|an) \S/i.test(form)
+      && !/\b(?:have\/has|have|has|had) (?:a|an) \S/i.test(group.form))group.form=form;
+    group.sources.push(source);
   }
   return [...groups.values()];
 }

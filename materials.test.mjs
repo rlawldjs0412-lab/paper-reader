@@ -38,3 +38,13 @@ test('keeps a selected excerpt linked to its original sentence',()=>{
   const start=body.indexOf('are used to calculate');
   assert.equal(sentenceAround(body,start,start+'are used to calculate'.length),'Variables are used to calculate the result.');
 });
+
+test('groups article variants under one expression and keeps both examples',()=>{
+  const groups=groupExpressionSources([
+    {item:{id:'one'},entry:{form:'have/has negative impact on + noun',quote:'has negative impact on health'}},
+    {item:{id:'two'},entry:{form:'have/has a negative impact on + noun',quote:'has a negative impact on learning'}},
+  ]);
+  assert.equal(groups.length,1);
+  assert.equal(groups[0].form,'have/has a negative impact on + noun');
+  assert.deepEqual(groups[0].sources.map(source=>source.entry.quote),['has negative impact on health','has a negative impact on learning']);
+});

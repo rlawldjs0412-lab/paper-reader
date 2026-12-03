@@ -42,3 +42,11 @@ test('practice order is shuffled and wrong questions return until correct',()=>{
   assert.deepEqual(advancePracticeQueue(['one'],false),['one']);
   assert.deepEqual(advancePracticeQueue(['one'],true),[]);
 });
+
+test('bulk questions match an existing spelling variant of a grouped card',()=>{
+  const card={form:'have/has a negative impact on + noun',forms:['have/has negative impact on + noun','have/has a negative impact on + noun']};
+  const rows=parsePracticeQuestions('have/has negative impact on + noun | It has a negative impact on health. | 건강에 악영향을 미친다.').rows;
+  const matched=matchPracticeQuestions(rows,[card]);
+  assert.deepEqual(matched.errors,[]);
+  assert.equal(matched.matches[0].card,card);
+});

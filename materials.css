@@ -291,7 +291,10 @@ header button:not(#brand-home):hover{background:#3b4050}
 #wordbook-view .word-context-source{color:var(--accent)}
 #wordbook-view .favorite.active,#wordbook-view #favorite-filter.active{color:#9b650b;background:#fff1ca;border-color:#dec178}
 #wordbook-view #practice-panel{border-color:#d8d5cd}
-.practice-select{display:inline-flex;align-items:center;gap:5px;margin-top:12px;font-size:13px;cursor:pointer}
+#wordbook-view .word-card.practice-selectable{cursor:pointer;transition:border-color .15s,box-shadow .15s,background .15s}
+#wordbook-view .word-card.practice-selectable:hover,#wordbook-view .word-card.practice-selectable:focus-visible{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+#wordbook-view .word-card.practice-selected{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent)}
+#wordbook-view .word-card.practice-selected::before{content:'✓ 선택됨';display:block;color:var(--accent);font-size:13px;font-weight:700;margin-bottom:8px}
 .practice-count{display:block;text-align:right;margin-top:8px}
 #practice-import{width:min(700px,calc(100vw - 32px));border:1px solid #d8d5cd;border-radius:14px;padding:24px;color:#22252d}
 #practice-import::backdrop{background:#15171e99}
