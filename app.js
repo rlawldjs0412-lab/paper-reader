@@ -1,5 +1,5 @@
 import * as pdfjs from './pdf.min.mjs';
-import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261204-script-speech';
+import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261204-answer-audio';
 import {practiceKey,parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue} from './practice-questions.js?v=20261203-grouped-forms';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
@@ -490,11 +490,10 @@ async function speakWord(word){
   if(request!==pronunciationRequest)return;
   const english=voices.filter(voice=>/^en[-_]/i.test(voice.lang));
   const preferred=['Samantha','Google US English'];
-  const voice=preferred.map(name=>english.find(item=>item.name===name||item.name.startsWith(name+' '))).find(Boolean);
-  if(!voice){status('일반 영어 음성을 찾지 못했어요. 기기의 음성 설정을 확인해 주세요.');return}
+  const voice=preferred.map(name=>english.find(item=>item.name===name||item.name.startsWith(name+' '))).find(Boolean)||english.find(item=>/^en[-_]US$/i.test(item.lang))||english[0];
   const utterance=new SpeechSynthesisUtterance(word);
-  utterance.lang='en-US';utterance.voice=voice;utterance.rate=1;utterance.pitch=1;utterance.volume=1;
-  utterance.onstart=()=>status('발음 음성: '+voice.name);
+  utterance.lang='en-US';if(voice)utterance.voice=voice;utterance.rate=1;utterance.pitch=1;utterance.volume=1;
+  utterance.onstart=()=>status('발음 음성: '+(voice?.name||'기본 영어 음성'));
   utterance.onerror=()=>status('발음을 재생하지 못했어요.');
   speechSynthesis.speak(utterance);
 }
@@ -619,6 +618,7 @@ async function fillMissingWordMeanings(){
 }
 function closePractice(){
   stopPracticeRecognition();
+  $('#practice-listen-answer').hidden=true;
   $('#practice-panel').hidden=true;$('#word-list').hidden=false;$('#word-filters').hidden=false;
   $('#practice-select-mode').hidden=false;
   practiceQueue=[];practiceSessionCards=[];practiceResult=null;selectedCards.clear();selectingCards=false;renderWordbook();
@@ -644,6 +644,7 @@ function renderPracticeQuestion(){
   $('#practice-answer').hidden=false;$('#practice-answer').value='';
   $('#practice-speak').hidden=false;$('#practice-speech-status').textContent='';
   $('#practice-feedback').textContent='';
+  $('#practice-listen-answer').hidden=true;
   practiceResult=null;
   $('#practice-check').hidden=false;$('#practice-check').disabled=false;
   $('#practice-next').textContent='다음 문제';$('#practice-next').disabled=true;
@@ -664,6 +665,7 @@ function startSelectedPractice(){
 }
 function finishPractice(){
   stopPracticeRecognition();$('#practice-speak').hidden=true;$('#practice-speech-status').textContent='';
+  $('#practice-listen-answer').hidden=true;
   for(const card of practiceSessionCards){card.entry.practiceCompletions=(card.entry.practiceCompletions||0)+1;savePracticeCard(card)}
   selectedCards.clear();selectingCards=false;
   $('#practice-progress').textContent=practiceTotal+' / '+practiceTotal+'개 완료';
@@ -707,6 +709,7 @@ $('#practice-check').onclick=()=>{
   const expected=question.english;
   practiceResult=collectionCategory==='scripts'?spokenTranscriptMatches(answer,expected):practiceKey(answer)===practiceKey(expected);
   $('#practice-feedback').textContent=(practiceResult?'맞았어요! 정답: ':'틀렸어요. 정답: ')+expected+(practiceResult?'':' · 이 문제는 뒤에서 다시 나와요.');
+  $('#practice-listen-answer').hidden=false;
   if(!practiceResult){
     card.entry.practiceMistakes=(card.entry.practiceMistakes||0)+1;
     savePracticeCard(card);
@@ -715,6 +718,7 @@ $('#practice-check').onclick=()=>{
   $('#practice-next').disabled=false;
   $('#practice-next').textContent=practiceResult&&practiceQueue.length===1?'완료하기':practiceQueue.length===1?'다시 풀기':'다음 문제';
 };
+$('#practice-listen-answer').onclick=()=>{if(practiceResult!==null&&practiceQueue[0]?.question?.english)speakWord(practiceQueue[0].question.english)};
 $('#practice-next').onclick=()=>{
   if(!practiceQueue.length){closePractice();return}
   if(practiceResult===null)return;

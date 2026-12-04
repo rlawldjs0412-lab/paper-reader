@@ -129,6 +129,7 @@
 .script-speech-status{min-height:1.5em;color:#59636c;font-size:13px}
 .script-speech-actions{display:flex;gap:8px;flex-wrap:wrap}
 #script-speech-dialog [data-mic],#script-speech-dialog [data-check]{border-color:#168c7b;background:#168c7b;color:#fff}
+#script-speech-dialog [data-listen]{border-color:#168c7b;color:#126e61}
 .script-speech-result{margin-top:16px;padding:12px;border-radius:8px;background:#f2f7f5;line-height:1.55}
 .script-speech-result[hidden]{display:none!important}
 .script-speech-feedback{font-weight:700}
@@ -288,6 +289,8 @@ header button:not(#brand-home):hover{background:#3b4050}
 #wordbook-view #practice-answer{display:block;width:100%;min-height:90px;margin:14px 0 8px;padding:10px;border:1px solid #d7d4cc;border-radius:8px;font:inherit;resize:vertical;box-sizing:border-box}
 #wordbook-view #practice-answer[hidden]{display:none}
 #wordbook-view #practice-feedback{font-weight:700;color:var(--accent)}
+#wordbook-view #practice-listen-answer{padding:9px 13px;border:1px solid var(--accent);border-radius:8px;background:#fff;color:var(--accent);font:inherit;cursor:pointer}
+#wordbook-view #practice-listen-answer[hidden]{display:none}
 #wordbook-view #practice-next:disabled,#wordbook-view #practice-check:disabled{opacity:.5;cursor:not-allowed}
 #wordbook-view #practice-hint{padding:7px 11px;border:1px solid #d7d4cc;border-radius:8px}
 #wordbook-view #practice-form-hint{display:inline-block;margin:9px 0;padding:8px 11px;border-left:3px solid var(--accent);background:var(--accent-soft);font-weight:700}

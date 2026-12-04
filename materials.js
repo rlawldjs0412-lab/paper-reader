@@ -135,7 +135,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   let category='academic',current=null,pending=null,loadingId=0,materialPanel='study',selectedDuplicate=null,selectedTerm=null,essayView='annotated',lastCleanText='';
   let activeRecognition=null,activeSpeechEntry=null;
   const speechDialog=document.createElement('dialog');speechDialog.id='script-speech-dialog';
-  speechDialog.innerHTML='<div class="script-speech-head"><h2>영어로 말하고 확인</h2><button type="button" data-close aria-label="연습 닫기">×</button></div><p class="script-speech-guide">마이크를 누르면 영어로 인식해요. 인식된 글을 고친 뒤 원문과 비교할 수 있어요.</p><p class="script-speech-prompt"></p><label for="script-speech-transcript">내가 말한 내용</label><textarea id="script-speech-transcript" placeholder="마이크를 누르거나 영어 문장을 직접 적어보세요"></textarea><p class="script-speech-status" role="status"></p><div class="script-speech-actions"><button type="button" data-mic>🎙️ 영어로 말하기</button><button type="button" data-check>정답 확인</button></div><div class="script-speech-result" hidden><p class="script-speech-feedback"></p><p class="script-speech-answer"></p></div>';
+  speechDialog.innerHTML='<div class="script-speech-head"><h2>영어로 말하고 확인</h2><button type="button" data-close aria-label="연습 닫기">×</button></div><p class="script-speech-guide">마이크를 누르면 영어로 인식해요. 인식된 글을 고친 뒤 원문과 비교할 수 있어요.</p><p class="script-speech-prompt"></p><label for="script-speech-transcript">내가 말한 내용</label><textarea id="script-speech-transcript" placeholder="마이크를 누르거나 영어 문장을 직접 적어보세요"></textarea><p class="script-speech-status" role="status"></p><div class="script-speech-actions"><button type="button" data-mic>🎙️ 영어로 말하기</button><button type="button" data-check>정답 확인</button></div><div class="script-speech-result" hidden><p class="script-speech-feedback"></p><p class="script-speech-answer"></p><button type="button" data-listen>🔊 정답 듣기</button></div>';
   document.body.append(speechDialog);
   const speechTranscript=speechDialog.querySelector('#script-speech-transcript'),speechStatus=speechDialog.querySelector('.script-speech-status'),speechResult=speechDialog.querySelector('.script-speech-result'),speechMic=speechDialog.querySelector('[data-mic]');
   function stopSpeechRecognition(){
@@ -175,6 +175,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     speechResult.querySelector('.script-speech-answer').textContent='원문: '+original;
     speechResult.hidden=false;speechStatus.textContent='';
   };
+  speechDialog.querySelector('[data-listen]').onclick=()=>{if(activeSpeechEntry?.quote)speak(activeSpeechEntry.quote)};
   speechDialog.querySelector('[data-close]').onclick=()=>speechDialog.close();
   speechDialog.addEventListener('close',()=>{stopSpeechRecognition();activeSpeechEntry=null});
   const save=()=>{if(!current)return;current.updatedAt=Date.now();renderDisplayBody();ieltsUI.markSections();renderEvidence();saveItems()};
