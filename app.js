@@ -1,6 +1,7 @@
 import * as pdfjs from './pdf.min.mjs';
 import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261204-answer-audio';
 import {practiceKey,parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue} from './practice-questions.js?v=20261203-grouped-forms';
+import {cardMetric,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-completion-order';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -357,21 +358,7 @@ function collectionCards(type=collectionType){
   return groupExpressionSources(entries).map(group=>({id:'material:'+type+':'+practiceKey(group.form),form:group.form,forms:group.sources.map(({entry})=>entry.form||entry.quote),sources:group.sources,entry:group.sources[0]?.entry,paper:false}));
 }
 function cardQuestions(card){return card.sources.flatMap(source=>(source.note||source.entry).practiceQuestions||[])}
-function cardMetric(card,field){return card.sources.reduce((sum,source)=>sum+((source.note||source.entry)[field]||0),0)}
-function cardCreatedAt(card){return Math.max(0,...card.sources.map(source=>(source.note||source.entry).createdAt||source.item?.createdAt||0))}
-function compareStudyCards(a,b){
-  const mode=$('#practice-sort').value,completedA=cardMetric(a,'practiceCompletions'),completedB=cardMetric(b,'practiceCompletions');
-  if(mode==='new-first'||mode==='review-first'){
-    const rank=card=>!cardQuestions(card).length?2:mode==='new-first'?(cardMetric(card,'practiceCompletions')||cardMetric(card,'practiceMistakes')?1:0)
-      :(cardMetric(card,'practiceCompletions')||cardMetric(card,'practiceMistakes')?0:1);
-    const rankDiff=rank(a)-rank(b);if(rankDiff)return rankDiff;
-    if(mode==='review-first'&&completedA&&completedB){
-      const mistakes=cardMetric(b,'practiceMistakes')-cardMetric(a,'practiceMistakes');if(mistakes)return mistakes;
-    }
-  }
-  const factor=mode==='oldest'?1:-1;
-  return factor*(cardCreatedAt(a)-cardCreatedAt(b))||a.form.localeCompare(b.form,'en');
-}
+function compareStudyCards(a,b){return compareSavedCards(a,b,$('#practice-sort').value)}
 function sortCards(cards){return cards.sort(compareStudyCards)}
 function addPracticeControls(card,model){
   const questions=cardQuestions(model),footer=document.createElement('small'),selected=selectedCards.has(model.id);
@@ -651,7 +638,7 @@ function renderPracticeQuestion(){
   $('#practice-answer').focus();
 }
 function savePracticeCard(card){
-  if(card.paper)updateStoredNote(card.sources[0],{practiceQuestions:card.entry.practiceQuestions,practiceMistakes:card.entry.practiceMistakes,practiceCompletions:card.entry.practiceCompletions});
+  if(card.paper)updateStoredNote(card.sources[0],{practiceQuestions:card.entry.practiceQuestions,practiceMistakes:card.entry.practiceMistakes,practiceCompletions:card.entry.practiceCompletions,practiceLastCompletedAt:card.entry.practiceLastCompletedAt});
   else{card.sources[0].item.updatedAt=Date.now();localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()}
 }
 function startSelectedPractice(){
@@ -666,7 +653,8 @@ function startSelectedPractice(){
 function finishPractice(){
   stopPracticeRecognition();$('#practice-speak').hidden=true;$('#practice-speech-status').textContent='';
   $('#practice-listen-answer').hidden=true;
-  for(const card of practiceSessionCards){card.entry.practiceCompletions=(card.entry.practiceCompletions||0)+1;savePracticeCard(card)}
+  const completedAt=Date.now();
+  for(const card of practiceSessionCards){card.entry.practiceCompletions=(card.entry.practiceCompletions||0)+1;card.entry.practiceLastCompletedAt=completedAt;savePracticeCard(card)}
   selectedCards.clear();selectingCards=false;
   $('#practice-progress').textContent=practiceTotal+' / '+practiceTotal+'개 완료';
   $('#practice-heading').textContent='모든 문제를 맞혔어요!';

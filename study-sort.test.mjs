@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {compareStudyCards} from './study-sort.js';
+
+const card=(form,completions,createdAt,lastCompletedAt=0,mistakes=0)=>({
+  form,sources:[{entry:{createdAt,practiceCompletions:completions,practiceLastCompletedAt:lastCompletedAt,practiceMistakes:mistakes}}]
+});
+const sorted=(cards,mode)=>cards.sort((a,b)=>compareStudyCards(a,b,mode)).map(item=>item.form);
+
+test('new expressions sort by completion count, then newest saved card',()=>{
+  const cards=[card('twice',2,50),card('once',1,200),card('new old',0,100,0,8),card('new recent',0,300)];
+  assert.deepEqual(sorted(cards,'new-first'),['new recent','new old','once','twice']);
+});
+
+test('review sorts completed cards by oldest completion, with untouched cards afterward',()=>{
+  const cards=[card('new',0,300),card('recent',1,50,3000),card('oldest',3,200,1000),card('middle',1,400,2000)];
+  assert.deepEqual(sorted(cards,'review-first'),['oldest','middle','recent','new']);
+});
+
+test('legacy completions without a date stay sortable using saved date',()=>{
+  const cards=[card('new',0,400),card('legacy later',1,200),card('dated',1,300,5000),card('legacy earlier',2,100)];
+  assert.deepEqual(sorted(cards,'review-first'),['legacy earlier','legacy later','dated','new']);
+});
