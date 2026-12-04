@@ -707,7 +707,7 @@ $('#practice-check').onclick=()=>{
   const {card,question}=practiceQueue[0],answer=$('#practice-answer').value.trim();
   if(!answer){$('#practice-feedback').textContent='답을 적어주세요.';return}
   const expected=question.english;
-  practiceResult=collectionCategory==='scripts'?spokenTranscriptMatches(answer,expected):practiceKey(answer)===practiceKey(expected);
+  practiceResult=spokenTranscriptMatches(answer,expected);
   $('#practice-feedback').textContent=(practiceResult?'맞았어요! 정답: ':'틀렸어요. 정답: ')+expected+(practiceResult?'':' · 이 문제는 뒤에서 다시 나와요.');
   $('#practice-listen-answer').hidden=false;
   if(!practiceResult){

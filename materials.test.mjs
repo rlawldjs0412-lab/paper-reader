@@ -52,6 +52,8 @@ test('groups article variants under one expression and keeps both examples',()=>
 test('spoken sentence comparison ignores case and punctuation but keeps the words',()=>{
   assert.equal(spokenTranscriptMatches("It's a good idea!","its a good idea."),true);
   assert.equal(spokenTranscriptMatches('I AM READY TO GO','I am ready to go.'),true);
+  assert.equal(spokenTranscriptMatches('"Hello," she said.','Hello she said'),true);
+  assert.equal(spokenTranscriptMatches('Yes, I agree.','yes i agree'),true);
   assert.equal(spokenTranscriptMatches('I went to school','I want to school'),false);
   assert.equal(spokenTranscriptMatches('','I went to school'),false);
 });
