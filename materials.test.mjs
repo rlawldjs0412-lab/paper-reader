@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {groupExpressionSources,expressionFormKey,sameFormAtSelection,sentenceAround} from './materials.js';
+import {groupExpressionSources,expressionFormKey,sameFormAtSelection,sentenceAround,spokenTranscriptMatches} from './materials.js';
 
 test('groups expression examples by study form while preserving each passage quote',()=>{
   const sources=[
@@ -47,4 +47,10 @@ test('groups article variants under one expression and keeps both examples',()=>
   assert.equal(groups.length,1);
   assert.equal(groups[0].form,'have/has a negative impact on + noun');
   assert.deepEqual(groups[0].sources.map(source=>source.entry.quote),['has negative impact on health','has a negative impact on learning']);
+});
+
+test('spoken sentence comparison ignores case and punctuation but keeps the words',()=>{
+  assert.equal(spokenTranscriptMatches("It's a good idea!","its a good idea."),true);
+  assert.equal(spokenTranscriptMatches('I went to school','I want to school'),false);
+  assert.equal(spokenTranscriptMatches('','I went to school'),false);
 });

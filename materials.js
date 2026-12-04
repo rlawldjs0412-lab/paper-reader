@@ -57,6 +57,10 @@ export function sentenceAround(text,start,end){
   return text.slice(left,right<0?Math.min(text.length,left+500):right).trim();
 }
 
+export const spokenTextKey=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('en')
+  .replace(/['’‘]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
+export const spokenTranscriptMatches=(heard,original)=>!!spokenTextKey(heard)&&spokenTextKey(heard)===spokenTextKey(original);
+
 export const expressionFormKey=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('en')
   .replace(/\b(have\/has|have|has|had) (?:a|an) (?=\S)/g,'$1 ');
 
@@ -129,6 +133,50 @@ async function fetchArticle(url){
 
 export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak,findSaved,openSaved,renderAcademicCards}){
   let category='academic',current=null,pending=null,loadingId=0,materialPanel='study',selectedDuplicate=null,selectedTerm=null,essayView='annotated',lastCleanText='';
+  let activeRecognition=null,activeSpeechEntry=null;
+  const speechDialog=document.createElement('dialog');speechDialog.id='script-speech-dialog';
+  speechDialog.innerHTML='<div class="script-speech-head"><h2>영어로 말하고 확인</h2><button type="button" data-close aria-label="연습 닫기">×</button></div><p class="script-speech-guide">마이크를 누르면 영어로 인식해요. 인식된 글을 고친 뒤 원문과 비교할 수 있어요.</p><p class="script-speech-prompt"></p><label for="script-speech-transcript">내가 말한 내용</label><textarea id="script-speech-transcript" placeholder="마이크를 누르거나 영어 문장을 직접 적어보세요"></textarea><p class="script-speech-status" role="status"></p><div class="script-speech-actions"><button type="button" data-mic>🎙️ 영어로 말하기</button><button type="button" data-check>정답 확인</button></div><div class="script-speech-result" hidden><p class="script-speech-feedback"></p><p class="script-speech-answer"></p></div>';
+  document.body.append(speechDialog);
+  const speechTranscript=speechDialog.querySelector('#script-speech-transcript'),speechStatus=speechDialog.querySelector('.script-speech-status'),speechResult=speechDialog.querySelector('.script-speech-result'),speechMic=speechDialog.querySelector('[data-mic]');
+  function stopSpeechRecognition(){
+    const recognition=activeRecognition;activeRecognition=null;
+    if(recognition)recognition.abort();
+    speechMic.textContent='🎙️ 영어로 말하기';
+  }
+  function openSpeechPractice(entry){
+    stopSpeechRecognition();activeSpeechEntry=entry;
+    speechDialog.querySelector('.script-speech-prompt').textContent=entry.meaning?.trim()||'한국어 뜻이 없어요. 원문을 기억해 영어로 말해 보세요.';
+    speechTranscript.value='';speechResult.hidden=true;speechStatus.textContent='';speechDialog.showModal();
+  }
+  speechMic.onclick=()=>{
+    if(activeRecognition){stopSpeechRecognition();speechStatus.textContent='듣기를 멈췄어요.';return}
+    const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SpeechRecognition){speechStatus.textContent='이 브라우저는 음성 인식을 지원하지 않아요. 영어로 직접 적어 확인할 수 있어요.';return}
+    const recognition=new SpeechRecognition();activeRecognition=recognition;
+    recognition.lang='en-US';recognition.continuous=false;recognition.interimResults=false;recognition.maxAlternatives=1;
+    recognition.onstart=()=>{if(activeRecognition===recognition){speechMic.textContent='듣는 중… 멈추기';speechStatus.textContent='영어로 말해 보세요.'}};
+    recognition.onresult=event=>{
+      if(activeRecognition!==recognition)return;
+      speechTranscript.value=event.results?.[0]?.[0]?.transcript||'';
+      speechResult.hidden=true;speechStatus.textContent='영어로 인식했어요. 내용을 확인하고 정답을 눌러 주세요.';
+    };
+    recognition.onerror=event=>{
+      if(activeRecognition!==recognition)return;
+      speechStatus.textContent=({'not-allowed':'마이크 권한을 허용해 주세요.','audio-capture':'마이크를 찾지 못했어요.','no-speech':'목소리가 들리지 않았어요. 다시 시도해 주세요.','network':'음성 인식 연결에 실패했어요. 다시 시도해 주세요.'})[event.error]||'음성 인식에 실패했어요. 다시 시도해 주세요.';
+    };
+    recognition.onend=()=>{if(activeRecognition===recognition){activeRecognition=null;speechMic.textContent='🎙️ 영어로 말하기'}};
+    try{recognition.start()}catch{activeRecognition=null;speechMic.textContent='🎙️ 영어로 말하기';speechStatus.textContent='마이크를 시작하지 못했어요. 다시 시도해 주세요.'}
+  };
+  speechTranscript.oninput=()=>{speechResult.hidden=true};
+  speechDialog.querySelector('[data-check]').onclick=()=>{
+    const heard=speechTranscript.value.trim(),original=activeSpeechEntry?.quote||'';
+    if(!heard){speechStatus.textContent='먼저 영어로 말하거나 문장을 적어 주세요.';speechTranscript.focus();return}
+    speechResult.querySelector('.script-speech-feedback').textContent=spokenTranscriptMatches(heard,original)?'원문과 같아요.':'인식된 글과 원문이 달라요. 비교해 보세요.';
+    speechResult.querySelector('.script-speech-answer').textContent='원문: '+original;
+    speechResult.hidden=false;speechStatus.textContent='';
+  };
+  speechDialog.querySelector('[data-close]').onclick=()=>speechDialog.close();
+  speechDialog.addEventListener('close',()=>{stopSpeechRecognition();activeSpeechEntry=null});
   const save=()=>{if(!current)return;current.updatedAt=Date.now();renderDisplayBody();ieltsUI.markSections();renderEvidence();saveItems()};
   const ieltsUI=createIeltsQuestionsUI({getItem:()=>current,save,status,evidenceForItem:renderQuestionEvidence});
   const evidenceRecord=document.createElement('details');evidenceRecord.id='passage-evidence-record';evidenceRecord.hidden=true;
@@ -291,6 +339,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     }
   }
   function close(){
+    if(speechDialog.open)speechDialog.close();
     current=null;pending=null;selectedDuplicate=null;selectedTerm=null;loadingId++;
     if(expressionDialog.open)expressionDialog.close();
     if(expressionChoices.open)expressionChoices.close();
@@ -312,6 +361,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     $('#revision-record').hidden=panel!=='revisions';
   }
   function open(item){
+    if(speechDialog.open)speechDialog.close();
     if(expressionDialog.open)expressionDialog.close();
     if(expressionChoices.open)expressionChoices.close();
     current=item;category=item.category;$('#library').dataset.category=category;
@@ -672,6 +722,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
         const context=document.createElement('p');context.className='material-context';
         appendExpressionExample(context,entry.context||sentenceAround(entry.view==='clean'?revisedEssayText(current.body,current.revisions):current.body,entry.start,entry.end),entry.quote);
         detail.append(context);
+        if(current.category==='scripts')detail.append(button('🎙️ 영어로 말하고 확인',()=>openSpeechPractice(entry)));
       }
       detail.append(input('내 메모',entry.memo,value=>{entry.memo=value;if(entry.kind==='memo')meaning.textContent=value||'메모 보기';save()}));
       if(entry.kind==='sentence'||entry.kind==='mimic'){

@@ -116,6 +116,23 @@
 .material-note-row.open{border-color:var(--accent);box-shadow:0 0 0 2px var(--highlight)}
 .material-note-detail{padding:10px 3px 2px;border-top:1px solid #e3e0d9}
 .material-note-detail[hidden]{display:none!important}
+.script-speech-guide{color:#555963;line-height:1.5}
+#script-speech-dialog{width:min(560px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;padding:22px;border:1px solid #d9d5cf;border-radius:15px;background:#fff;color:#242832;box-shadow:0 18px 55px #12141a66}
+#script-speech-dialog::backdrop{background:#15171eb8}
+.script-speech-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.script-speech-head h2{margin:0}
+#script-speech-dialog button{padding:8px 12px;border:1px solid #d1cdc5;border-radius:8px;background:#fff;color:#126e61;font:inherit;cursor:pointer}
+#script-speech-dialog [data-close]{border:0;font-size:24px;color:#555963}
+.script-speech-prompt{padding:14px;border-left:4px solid #168c7b;border-radius:7px;background:#e4f3ee;line-height:1.6}
+#script-speech-dialog label{display:block;margin:16px 0 6px;font-weight:700}
+#script-speech-transcript{box-sizing:border-box;width:100%;min-height:100px;padding:10px;font:inherit}
+.script-speech-status{min-height:1.5em;color:#59636c;font-size:13px}
+.script-speech-actions{display:flex;gap:8px;flex-wrap:wrap}
+#script-speech-dialog [data-mic],#script-speech-dialog [data-check]{border-color:#168c7b;background:#168c7b;color:#fff}
+.script-speech-result{margin-top:16px;padding:12px;border-radius:8px;background:#f2f7f5;line-height:1.55}
+.script-speech-result[hidden]{display:none!important}
+.script-speech-feedback{font-weight:700}
+.script-speech-answer{overflow-wrap:anywhere}
 .material-context mark,.collection-example-text mark,.expression-example mark{padding:0 2px;border-radius:3px;background:var(--highlight,#f8d8d4);color:inherit}
 #expression-form-dialog{width:min(520px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;padding:22px;border:1px solid #d9d5cf;border-radius:15px;background:#fff;color:#242832;box-shadow:0 18px 55px #12141a66}
 #expression-form-dialog::backdrop{background:#15171e99}
