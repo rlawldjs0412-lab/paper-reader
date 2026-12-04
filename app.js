@@ -1,5 +1,5 @@
 import * as pdfjs from './pdf.min.mjs';
-import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample} from './materials.js?v=20261204-script-speech';
+import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261204-script-speech';
 import {practiceKey,parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue} from './practice-questions.js?v=20261203-grouped-forms';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
@@ -705,7 +705,7 @@ $('#practice-check').onclick=()=>{
   const {card,question}=practiceQueue[0],answer=$('#practice-answer').value.trim();
   if(!answer){$('#practice-feedback').textContent='답을 적어주세요.';return}
   const expected=question.english;
-  practiceResult=practiceKey(answer)===practiceKey(expected);
+  practiceResult=collectionCategory==='scripts'?spokenTranscriptMatches(answer,expected):practiceKey(answer)===practiceKey(expected);
   $('#practice-feedback').textContent=(practiceResult?'맞았어요! 정답: ':'틀렸어요. 정답: ')+expected+(practiceResult?'':' · 이 문제는 뒤에서 다시 나와요.');
   if(!practiceResult){
     card.entry.practiceMistakes=(card.entry.practiceMistakes||0)+1;
