@@ -308,6 +308,8 @@ header button:not(#brand-home):hover{background:#3b4050}
 #wordbook-view .word-context-source{color:var(--accent)}
 #wordbook-view .favorite.active,#wordbook-view #favorite-filter.active{color:#9b650b;background:#fff1ca;border-color:#dec178}
 #wordbook-view #practice-panel{border-color:#d8d5cd}
+#wordbook-view #practice-speak{margin-top:10px;padding:9px 13px;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:#fff;font:inherit;cursor:pointer}
+#wordbook-view #practice-speech-status{min-height:1.3em;margin:5px 0 0;color:#59636c;font-size:13px}
 #wordbook-view .word-card.practice-selectable{cursor:pointer;transition:border-color .15s,box-shadow .15s,background .15s}
 #wordbook-view .word-card.practice-selectable:hover,#wordbook-view .word-card.practice-selectable:focus-visible{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 #wordbook-view .word-card.practice-selected{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent)}

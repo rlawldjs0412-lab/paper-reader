@@ -618,11 +618,19 @@ async function fillMissingWordMeanings(){
   }finally{fillingWords=false}
 }
 function closePractice(){
+  stopPracticeRecognition();
   $('#practice-panel').hidden=true;$('#word-list').hidden=false;$('#word-filters').hidden=false;
   $('#practice-select-mode').hidden=false;
   practiceQueue=[];practiceSessionCards=[];practiceResult=null;selectedCards.clear();selectingCards=false;renderWordbook();
 }
+let practiceRecognition=null;
+function stopPracticeRecognition(){
+  const recognition=practiceRecognition;practiceRecognition=null;
+  if(recognition)recognition.abort();
+  $('#practice-speak').textContent='🎙️ 영어로 말하기';
+}
 function renderPracticeQuestion(){
+  stopPracticeRecognition();
   const {card,question}=practiceQueue[0];
   $('#practice-progress').textContent=(practiceTotal-practiceQueue.length)+' / '+practiceTotal+'개 완료 · 남은 문제 '+practiceQueue.length+'개';
   $('#practice-heading').textContent='문제 풀기';
@@ -634,6 +642,7 @@ function renderPracticeQuestion(){
   $('#practice-prompt').hidden=false;$('#practice-prompt').textContent='한국어를 보고 영어 문장을 써보세요.';
   $('#practice-korean').hidden=false;$('#practice-korean').textContent=question.korean;
   $('#practice-answer').hidden=false;$('#practice-answer').value='';
+  $('#practice-speak').hidden=false;$('#practice-speech-status').textContent='';
   $('#practice-feedback').textContent='';
   practiceResult=null;
   $('#practice-check').hidden=false;$('#practice-check').disabled=false;
@@ -654,6 +663,7 @@ function startSelectedPractice(){
   renderPracticeQuestion();
 }
 function finishPractice(){
+  stopPracticeRecognition();$('#practice-speak').hidden=true;$('#practice-speech-status').textContent='';
   for(const card of practiceSessionCards){card.entry.practiceCompletions=(card.entry.practiceCompletions||0)+1;savePracticeCard(card)}
   selectedCards.clear();selectingCards=false;
   $('#practice-progress').textContent=practiceTotal+' / '+practiceTotal+'개 완료';
@@ -664,6 +674,25 @@ function finishPractice(){
   $('#practice-check').hidden=true;$('#practice-next').textContent='목록으로';$('#practice-next').disabled=false;
 }
 $('#practice-start').onclick=startSelectedPractice;
+$('#practice-speak').onclick=()=>{
+  if(practiceRecognition){stopPracticeRecognition();$('#practice-speech-status').textContent='듣기를 멈췄어요.';return}
+  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SpeechRecognition){$('#practice-speech-status').textContent='이 브라우저는 음성 인식을 지원하지 않아요. 영어로 직접 적어 확인할 수 있어요.';return}
+  const recognition=new SpeechRecognition();practiceRecognition=recognition;
+  recognition.lang='en-US';recognition.continuous=false;recognition.interimResults=false;recognition.maxAlternatives=1;
+  recognition.onstart=()=>{if(practiceRecognition===recognition){$('#practice-speak').textContent='듣는 중… 멈추기';$('#practice-speech-status').textContent='영어로 말해 보세요.'}};
+  recognition.onresult=event=>{
+    if(practiceRecognition!==recognition)return;
+    $('#practice-answer').value=event.results?.[0]?.[0]?.transcript||'';
+    $('#practice-speech-status').textContent='영어로 인식했어요. 내용을 확인하고 답 확인을 눌러 주세요.';
+  };
+  recognition.onerror=event=>{
+    if(practiceRecognition!==recognition)return;
+    $('#practice-speech-status').textContent=({'not-allowed':'마이크 권한을 허용해 주세요.','audio-capture':'마이크를 찾지 못했어요.','no-speech':'목소리가 들리지 않았어요. 다시 시도해 주세요.','network':'음성 인식 연결에 실패했어요. 다시 시도해 주세요.'})[event.error]||'음성 인식에 실패했어요. 다시 시도해 주세요.';
+  };
+  recognition.onend=()=>{if(practiceRecognition===recognition){practiceRecognition=null;$('#practice-speak').textContent='🎙️ 영어로 말하기'}};
+  try{recognition.start()}catch{practiceRecognition=null;$('#practice-speak').textContent='🎙️ 영어로 말하기';$('#practice-speech-status').textContent='마이크를 시작하지 못했어요. 다시 시도해 주세요.'}
+};
 $('#practice-select-mode').onclick=()=>{selectingCards=!selectingCards;if(!selectingCards)selectedCards.clear();renderWordbook()};
 $('#practice-hint').onclick=()=>{
   const hint=$('#practice-form-hint'),expanded=hint.hidden;
@@ -672,6 +701,7 @@ $('#practice-hint').onclick=()=>{
   $('#practice-hint').setAttribute('aria-expanded',String(expanded));
 };
 $('#practice-check').onclick=()=>{
+  stopPracticeRecognition();
   const {card,question}=practiceQueue[0],answer=$('#practice-answer').value.trim();
   if(!answer){$('#practice-feedback').textContent='답을 적어주세요.';return}
   const expected=question.english;
