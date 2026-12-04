@@ -1,7 +1,7 @@
 import * as pdfjs from './pdf.min.mjs';
 import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261204-answer-audio';
 import {practiceKey,parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue} from './practice-questions.js?v=20261203-grouped-forms';
-import {cardMetric,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-completion-order';
+import {cardMetric,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-completion-legacy';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';

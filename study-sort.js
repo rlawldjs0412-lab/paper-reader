@@ -3,6 +3,7 @@ const cardEntries=card=>card.sources.map(source=>source.note||source.entry);
 export const cardMetric=(card,field)=>cardEntries(card).reduce((sum,entry)=>sum+(entry[field]||0),0);
 const cardCreatedAt=card=>Math.max(0,...card.sources.map(source=>(source.note||source.entry).createdAt||source.item?.createdAt||0));
 const cardLastCompletedAt=card=>Math.max(0,...cardEntries(card).map(entry=>entry.practiceLastCompletedAt||0));
+const cardLegacyActivityAt=card=>Math.max(cardCreatedAt(card),...card.sources.map(source=>source.item?.updatedAt||source.note?.updatedAt||source.entry?.updatedAt||0));
 
 export function compareStudyCards(a,b,mode){
   const completedA=cardMetric(a,'practiceCompletions'),completedB=cardMetric(b,'practiceCompletions');
@@ -14,8 +15,8 @@ export function compareStudyCards(a,b,mode){
     if(!completedA&&completedB)return 1;
     if(completedA&&!completedB)return -1;
     if(completedA&&completedB){
-      // Older saved cards provide a stable fallback when no completion date was recorded yet.
-      const ageDiff=(cardLastCompletedAt(a)||cardCreatedAt(a))-(cardLastCompletedAt(b)||cardCreatedAt(b));
+      // Older cards have no completion timestamp; use their latest saved activity as a fallback.
+      const ageDiff=(cardLastCompletedAt(a)||cardLegacyActivityAt(a))-(cardLastCompletedAt(b)||cardLegacyActivityAt(b));
       if(ageDiff)return ageDiff;
       const countDiff=completedA-completedB;
       if(countDiff)return countDiff;

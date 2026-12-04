@@ -21,3 +21,10 @@ test('legacy completions without a date stay sortable using saved date',()=>{
   const cards=[card('new',0,400),card('legacy later',1,200),card('dated',1,300,5000),card('legacy earlier',2,100)];
   assert.deepEqual(sorted(cards,'review-first'),['legacy earlier','legacy later','dated','new']);
 });
+
+test('legacy material cards use their last saved activity when completion time is missing',()=>{
+  const older=card('older',1,100),newer=card('newer',1,200);
+  older.sources[0].item={updatedAt:3000};
+  newer.sources[0].item={updatedAt:2000};
+  assert.deepEqual(sorted([older,newer],'review-first'),['newer','older']);
+});
