@@ -3,6 +3,7 @@ const cardEntries=card=>card.sources.map(source=>source.note||source.entry);
 export const cardMetric=(card,field)=>cardEntries(card).reduce((sum,entry)=>sum+(entry[field]||0),0);
 const cardCreatedAt=card=>Math.max(0,...card.sources.map(source=>(source.note||source.entry).createdAt||source.item?.createdAt||0));
 const cardLastCompletedAt=card=>Math.max(0,...cardEntries(card).map(entry=>entry.practiceLastCompletedAt||0));
+export const cardLastStudiedAt=card=>Math.max(0,...cardEntries(card).flatMap(entry=>[entry.practiceLastStudiedAt||0,entry.practiceLastCompletedAt||0]));
 const cardLegacyActivityAt=card=>Math.max(cardCreatedAt(card),...card.sources.map(source=>source.item?.updatedAt||source.note?.updatedAt||source.entry?.updatedAt||0));
 
 export function compareStudyCards(a,b,mode){

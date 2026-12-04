@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compareStudyCards} from './study-sort.js';
+import {cardLastStudiedAt,compareStudyCards} from './study-sort.js';
 
 const card=(form,completions,createdAt,lastCompletedAt=0,mistakes=0)=>({
   form,sources:[{entry:{createdAt,practiceCompletions:completions,practiceLastCompletedAt:lastCompletedAt,practiceMistakes:mistakes}}]
@@ -27,4 +27,12 @@ test('legacy material cards use their last saved activity when completion time i
   older.sources[0].item={updatedAt:3000};
   newer.sources[0].item={updatedAt:2000};
   assert.deepEqual(sorted([older,newer],'review-first'),['newer','older']);
+});
+
+test('last study date uses the newest attempt across examples and an older completion date if needed',()=>{
+  const grouped=card('grouped',1,100,500);
+  grouped.sources.push({entry:{practiceLastStudiedAt:900}});
+  assert.equal(cardLastStudiedAt(grouped),900);
+  assert.equal(cardLastStudiedAt(card('legacy',1,100,500)),500);
+  assert.equal(cardLastStudiedAt(card('new',0,100)),0);
 });
