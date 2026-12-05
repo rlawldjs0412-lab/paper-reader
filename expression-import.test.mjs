@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseExpressionImport,locateExpressionImport,studyEntryType} from './expression-import.js';
-import {revisedEssayText} from './materials.js';
+import {revisedEssayText,groupExpressionSources} from './materials.js';
 
 test('mixed paste separates words, expressions, and sentences',()=>{
-  const parsed=parseExpressionImport('단어 | impact | It has an impact. | 영향\n표현 | has an impact | It has an impact. | have an impact on + 명사 | ~에 영향을 주다\n문장 | It has an impact. | It has an impact. | It has an impact. | 영향을 준다');
+  const parsed=parseExpressionImport('단어 | impact | It has an impact. | impact | 영향\n표현 | has an impact | It has an impact. | have an impact on + 명사 | ~에 영향을 주다\n문장 | It has an impact. | It has an impact. | It has an impact. | 영향을 준다');
   assert.deepEqual(parsed.errors,[]);
   assert.deepEqual(parsed.rows.map(row=>row.kind),['word','expression','sentence']);
   const result=locateExpressionImport(parsed.rows,'It has an impact.');
@@ -17,11 +17,23 @@ test('mixed paste separates words, expressions, and sentences',()=>{
 
 test('paste rejects malformed rows, missing text, repeated positions, and wrong view',()=>{
   assert.equal(parseExpressionImport('표현 | no form | source | meaning').errors.length,1);
-  const row=parseExpressionImport('단어 | impact | It has an impact. | 영향').rows;
+  const row=parseExpressionImport('단어 | impact | It has an impact. | impact | 영향').rows;
   assert.equal(locateExpressionImport(row,'It has an effect.').errors.length,1);
   assert.equal(locateExpressionImport(row,'It has an impact. It has an impact.').errors.length,1);
   assert.equal(locateExpressionImport(row,'It has an impact.','annotated',[{kind:'word',quote:'impact',form:'impact',start:10,end:16}]).errors.length,1);
   assert.equal(locateExpressionImport(row,'It has an effect.','clean').errors[0].includes('수정본'),true);
+});
+
+test('inflected words keep their passage text and group under one lemma',()=>{
+  const rows=parseExpressionImport('단어 | cars | Several cars passed. | car | 자동차\n단어 | car | A car stopped. | car | 자동차').rows;
+  const located=locateExpressionImport(rows,'Several cars passed. A car stopped.');
+  assert.deepEqual(located.errors,[]);
+  assert.deepEqual(located.located.map(row=>row.quote),['cars','car']);
+  const groups=groupExpressionSources(located.located.map(entry=>({item:{},entry})));
+  assert.equal(groups.length,1);
+  assert.equal(groups[0].form,'car');
+  assert.equal(groups[0].sources.length,2);
+  assert.equal(parseExpressionImport('단어 | cars | Several cars passed. | car cars | 자동차').errors.length,1);
 });
 
 test('legacy single words and new words appear together in the word category',()=>{

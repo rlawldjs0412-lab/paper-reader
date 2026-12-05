@@ -1,8 +1,8 @@
 import * as pdfjs from './pdf.min.mjs';
-import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261205-practice-all-cards';
-import {practiceKey,parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue} from './practice-questions.js?v=20261205-practice-all-cards';
+import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261205-word-lemma';
+import {practiceKey,parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue} from './practice-questions.js?v=20261205-word-lemma';
 import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
-import {studyEntryType,parseExpressionImport,locateExpressionImport} from './expression-import.js?v=20261205-practice-all-cards';
+import {studyEntryType,parseExpressionImport,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261205-word-lemma';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -61,7 +61,18 @@ let reviewContexts=[];
 try{wordbook=JSON.parse(localStorage.getItem('reader:wordbook'))||{}}catch{wordbook={}}
 try{favorites=JSON.parse(localStorage.getItem('reader:favorites'))||{}}catch{favorites={}}
 try{reviewContexts=JSON.parse(localStorage.getItem('reader:review-contexts'))||[]}catch{reviewContexts=[]}
-for(let i=0;i<localStorage.length;i++){const itemKey=localStorage.key(i);if(!itemKey.startsWith('reader:')||itemKey.startsWith('reader:summary:'))continue;try{const items=JSON.parse(localStorage.getItem(itemKey));if(Array.isArray(items))for(const item of items)if(item.type==='word'&&item.meaning&&/^[a-zA-Z-]+$/.test(item.quote))wordbook[item.quote.toLowerCase()]??=item.meaning}catch{}}
+for(let i=0;i<localStorage.length;i++){
+  const itemKey=localStorage.key(i);
+  if(!itemKey?.startsWith('reader:')||itemKey.startsWith('reader:summary:'))continue;
+  try{
+    const items=JSON.parse(localStorage.getItem(itemKey));
+    if(!Array.isArray(items))continue;
+    for(const item of items){
+      const form=item.form||item.quote;
+      if(item.type==='word'&&item.meaning&&/^[a-zA-Z-]+$/.test(form))wordbook[form.toLowerCase()]??=item.meaning;
+    }
+  }catch{}
+}
 localStorage.setItem('reader:wordbook',JSON.stringify(wordbook));
 try{papers=JSON.parse(localStorage.getItem('reader:papers'))||[]}catch{papers=[]}
 try{materials=JSON.parse(localStorage.getItem('reader:materials'))||[]}catch{materials=[]}
@@ -239,11 +250,7 @@ function backfillVisibleContexts(){
 function addMark(note,r){const b=document.createElement('span');b.className='mark '+note.type;b.title=note.meaning||note.memo||note.quote;b.style.cssText='left:'+r.x*100+'%;top:'+r.y*100+'%;width:'+r.w*100+'%;height:'+r.h*100+'%';b.note=note;marks.append(b);return b}
 function draw(){
   marks.replaceChildren();
-  const firstWordNotes=new Set(collectedWords().map(item=>item.sources.reduce((first,source)=>
-    (source.note.createdAt||0)<(first.note.createdAt||0)?source:first
-  ).note.id));
   for(const note of notes.filter(n=>n.page===page)){
-    if(note.type==='word'&&!firstWordNotes.has(note.id))continue;
     for(const r of note.rects||[])addMark(note,r);
   }
 }
@@ -262,7 +269,7 @@ function list(){
     const row=document.createElement('div'),b=document.createElement('button'),a=document.createElement('small'),q=document.createElement('strong'),m=document.createElement('span');
     row.className='note-row';b.className='note';
     a.textContent=({word:'단어',expression:'표현',sentence:'문장',memo:'메모'})[n.type]+' · '+n.page+'쪽';q.textContent=n.form||n.quote;
-    m.textContent=n.type==='word'?(wordbook[n.quote.toLowerCase()]||n.meaning||n.memo||'한국어 뜻 미입력'):n.type==='sentence'||n.type==='expression'?(n.meaning||n.memo||'뜻·해석 미입력'):(n.memo||'연결한 논문 정리에서 확인');
+    m.textContent=n.type==='word'?(n.meaning||wordbook[(n.form||n.quote).toLowerCase()]||n.memo||'한국어 뜻 미입력'):n.type==='sentence'||n.type==='expression'?(n.meaning||n.memo||'뜻·해석 미입력'):(n.memo||'연결한 논문 정리에서 확인');
     b.append(a,q,m);b.onclick=()=>jumpNote(n);row.append(b);
     if(n.type==='word'||n.type==='expression'||n.type==='sentence'){
       const listen=document.createElement('button');listen.type='button';listen.className='note-listen';
@@ -310,9 +317,9 @@ function collectedWords(){
     let items=[];try{items=JSON.parse(localStorage.getItem('reader:'+paperKey(paper)))||[]}catch{}
     for(const note of items){
       if(note.type!=='word'||!note.quote?.trim())continue;
-      const id=note.quote.trim().toLowerCase();
+      const id=(note.form||note.quote).trim().toLowerCase();
       if(!found.has(id))found.set(id,{word:id,meaning:'',sources:[]});
-      const item=found.get(id);item.meaning=wordbook[id]||item.meaning||note.meaning||'';
+      const item=found.get(id);item.meaning=item.meaning||note.meaning||wordbook[id]||wordbook[note.quote.toLowerCase()]||'';
       item.sources.push({paper,note});
     }
   }
@@ -435,9 +442,9 @@ function renderMaterialCollection(){
     if(entry.refined){const refined=document.createElement('p');refined.className='collection-refined';refined.textContent='더 세련된 표현 · '+entry.refined;card.append(refined)}
     const actions=document.createElement('div');actions.className='word-actions';
     const edit=document.createElement('button'),editForm=document.createElement('form'),formLabel=document.createElement('label'),formInput=document.createElement('input'),meaningLabel=document.createElement('label'),meaningInput=document.createElement('textarea'),saveEdit=document.createElement('button'),cancelEdit=document.createElement('button');
-    edit.type='button';edit.textContent=collectionType==='words'?'뜻 수정':'형태·뜻 수정';
+    edit.type='button';edit.textContent=collectionType==='words'?'원형·뜻 수정':'형태·뜻 수정';
     editForm.className='collection-edit-form';editForm.hidden=true;
-    formLabel.textContent=collectionType==='sentences'?'문장 형태':collectionType==='words'?'단어':'표현 형태';formInput.type='text';formInput.required=true;formInput.value=form;formLabel.hidden=collectionType==='words';formLabel.append(formInput);
+    formLabel.textContent=collectionType==='sentences'?'문장 형태':collectionType==='words'?'원형':'표현 형태';formInput.type='text';formInput.required=true;formInput.value=form;formLabel.append(formInput);
     meaningLabel.textContent='한국어 뜻';meaningInput.required=true;meaningInput.value=entry.meaning||'';meaningLabel.append(meaningInput);
     saveEdit.type='submit';saveEdit.textContent='변경 저장';cancelEdit.type='button';cancelEdit.textContent='취소';
     edit.onclick=()=>{editForm.hidden=false;edit.hidden=true;formInput.focus()};
@@ -445,7 +452,8 @@ function renderMaterialCollection(){
     editForm.onsubmit=event=>{
       event.preventDefault();const nextForm=formInput.value.trim(),nextMeaning=meaningInput.value.trim();
       if(!nextForm||!nextMeaning)return;
-      for(const {item,entry} of allSources){entry.form=collectionType==='words'?form:nextForm;entry.meaning=nextMeaning;item.updatedAt=Date.now()}
+      if(collectionType==='words'&&!isSingleWord(nextForm)){status('원형에는 단어 하나를 적어 주세요.');formInput.focus();return}
+      for(const {item,entry} of allSources){entry.form=nextForm;entry.meaning=nextMeaning;item.updatedAt=Date.now()}
       localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave();renderWordbook();status('형태와 뜻을 수정했어요. 본문 예문은 그대로 남아 있어요.');
     };
     editForm.append(formLabel,meaningLabel,saveEdit,cancelEdit);actions.append(edit);
@@ -801,8 +809,9 @@ function choose(t){
     $('#duplicate-hint').firstChild.textContent='이미 저장한 내용이에요. ';
   }
   $('#save').hidden=false;
-  $('#pdf-form-field').hidden=t==='word'||t==='memo';
-  $('#pdf-form').required=t==='expression'||t==='sentence';
+  $('#pdf-form-field').hidden=t==='memo';
+  $('#pdf-form-field').firstChild.textContent=t==='word'?'원형':'공부할 형태';
+  $('#pdf-form').required=t!=='memo';
   if(!draft?.id)$('#pdf-form').value=quote||'';
   $('#language-panel').hidden=t==='memo';$('#memo-panel').hidden=t!=='memo';
   $('#meaning-field').hidden=!$('#meaning').value.trim();$('#add-meaning').hidden=!$('#meaning-field').hidden;
@@ -824,7 +833,7 @@ function choose(t){
     return translated;
   });
 }
-function edit(n,rect){draft=n;$('#quote').textContent='“'+n.quote+'”';$('#meaning').value=n.meaning||(n.type==='word'?wordbook[n.quote.toLowerCase()]||'':'');$('#pdf-form').value=n.form||n.quote;$('#memo').value=n.memo||'';$('#tag-search').value=sections.find(s=>s[0]===n.section)?.[1]||'';$('#remove').hidden=!n.id;editor.hidden=false;choose(n.type);const side=$('aside').getBoundingClientRect(),desktop=side.width>=300;editor.style.left=(desktop?Math.min(innerWidth-editor.offsetWidth-10,side.left+8):Math.max(10,Math.min(rect.left,innerWidth-editor.offsetWidth-10)))+'px';editor.style.top=desktop?'70px':'10px';editor.style.maxHeight=desktop?'calc(100dvh - 80px)':'calc(100dvh - 20px)';editor.scrollTop=0}
+function edit(n,rect){draft=n;$('#quote').textContent='“'+n.quote+'”';$('#meaning').value=n.meaning||(n.type==='word'?wordbook[(n.form||n.quote).toLowerCase()]||'':'');$('#pdf-form').value=n.form||n.quote;$('#memo').value=n.memo||'';$('#tag-search').value=sections.find(s=>s[0]===n.section)?.[1]||'';$('#remove').hidden=!n.id;editor.hidden=false;choose(n.type);const side=$('aside').getBoundingClientRect(),desktop=side.width>=300;editor.style.left=(desktop?Math.min(innerWidth-editor.offsetWidth-10,side.left+8):Math.max(10,Math.min(rect.left,innerWidth-editor.offsetWidth-10)))+'px';editor.style.top=desktop?'70px':'10px';editor.style.maxHeight=desktop?'calc(100dvh - 80px)':'calc(100dvh - 20px)';editor.scrollTop=0}
 function caretAt(x,y){
   let span=document.elementsFromPoint(x,y).map(el=>el.closest?.('#text span')).find(Boolean);
   if(!span){
@@ -896,8 +905,9 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeEditor(
 $('#save').onclick=async()=>{
   if(!draft)return;
   const selectedDraft=draft,selectedType=type,selectedLookup=lookupId;
-  const form=selectedType==='expression'||selectedType==='sentence'?$('#pdf-form').value.trim():selectedDraft.quote;
-  if((selectedType==='expression'||selectedType==='sentence')&&!form){status('형태를 적어 주세요.');$('#pdf-form').focus();return}
+  const form=selectedType==='memo'?selectedDraft.quote:$('#pdf-form').value.trim();
+  if(selectedType!=='memo'&&!form){status('형태를 적어 주세요.');$('#pdf-form').focus();return}
+  if(selectedType==='word'&&!isSingleWord(form)){status('원형에는 단어 하나를 적어 주세요.');$('#pdf-form').focus();return}
   if(!selectedDraft.id&&notes.some(note=>note.type===selectedType&&note.page===page&&note.quote===selectedDraft.quote
     &&(note.form||note.quote).toLocaleLowerCase('en')===form.toLocaleLowerCase('en')
     &&Math.abs((note.rects?.[0]?.x||0)-(selectedDraft.rects?.[0]?.x||0))<.002
@@ -919,11 +929,11 @@ $('#save').onclick=async()=>{
     section=tag?.[0]||'';
     if(!memo&&!section){status('메모를 적거나 논문 정리 태그를 선택해 주세요.');return}
   }
-  const quote=selectedType==='word'?draft.quote.toLowerCase():draft.quote;
+  const quote=draft.quote;
   if(draft.id)Object.assign(draft,{quote,type,form:selectedType==='memo'?undefined:form,meaning,memo,section});
   else notes.push({...draft,quote,id:crypto.randomUUID(),createdAt:Date.now(),type,form:selectedType==='memo'?undefined:form,meaning,memo,section});
-  if(type==='word'&&meaning&&/^[a-zA-Z-]+$/.test(quote)){
-    wordbook[quote]=meaning;localStorage.setItem('reader:wordbook',JSON.stringify(wordbook));
+  if(type==='word'&&meaning){
+    wordbook[form.toLowerCase()]=meaning;localStorage.setItem('reader:wordbook',JSON.stringify(wordbook));
   }
   persist();draw();list();renderTags();closeEditor();status('본문에 저장했어요.');
 };
@@ -978,10 +988,10 @@ $('#pdf-expression-import-save').onclick=()=>{
     const range=pdfRangeFor(row.start,row.end,preview.segments);
     const rects=[...range.getClientRects()].filter(rect=>rect.width>1).map(rect=>({x:(rect.left-ref.left)/ref.width,y:(rect.top-ref.top)/ref.height,w:rect.width/ref.width,h:rect.height/ref.height}));
     if(!rects.length){$('#pdf-expression-import-preview').textContent=`${row.line}행의 하이라이트 위치를 찾지 못했어요. 저장하지 않았어요.`;return}
-    created.push({id:crypto.randomUUID(),type:row.kind,quote:row.kind==='word'?row.quote.toLowerCase():row.quote,form:row.form,meaning:row.meaning,context:row.context,page,rects,createdAt:Date.now()});
+    created.push({id:crypto.randomUUID(),type:row.kind,quote:row.quote,form:row.form,meaning:row.meaning,context:row.context,page,rects,createdAt:Date.now()});
   }
   notes.push(...created);
-  for(const note of created)if(note.type==='word'&&/^[a-zA-Z-]+$/.test(note.quote))wordbook[note.quote]=note.meaning;
+  for(const note of created)if(note.type==='word')wordbook[note.form.toLowerCase()]=note.meaning;
   localStorage.setItem('reader:wordbook',JSON.stringify(wordbook));persist();draw();list();renderTags();
   $('#pdf-expression-import').close();status(`${created.length}개를 현재 PDF 페이지에 저장했어요.`);
 };

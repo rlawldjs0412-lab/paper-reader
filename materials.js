@@ -1,5 +1,5 @@
 import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261201-answer-bulk';
-import {parseExpressionImport,locateExpressionImport,studyEntryType} from './expression-import.js?v=20261205-practice-all-cards';
+import {parseExpressionImport,locateExpressionImport,studyEntryType,isSingleWord} from './expression-import.js?v=20261205-word-lemma';
 const $=selector=>document.querySelector(selector);
 const labels={news:'Passages · 읽기 지문',scripts:'Scripts · 유튜브',essays:'Essays · 모범 에세이'};
 const folders={
@@ -199,15 +199,14 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     expressionDialog.style.setProperty('--accent',({news:'#d64141',scripts:'#168c7b',essays:'#d99929'})[current.category]||'#324ddd');
     const sentence=kind==='sentence'||kind==='mimic',word=kind==='word';
     expressionDialog.querySelector('h2').textContent=word?'단어 저장':sentence?'문장 형태 저장':'표현 저장';
-    expressionDialog.querySelector('form > p').textContent=word?'선택한 단어와 본문 예문을 함께 저장해요.':sentence?'공부할 문장 형태를 적으세요. 본문 문장은 이 형태 아래 예문으로 모여요.':'본문에서 선택한 말은 예문에 남고, 표현 형태는 모음집의 제목이 돼요.';
-    expressionFormInput.closest('label').hidden=word;
-    expressionFormInput.required=!word;
-    expressionFormInput.placeholder=sentence?'예: Once A is formed, it is difficult to B':'예: A is used to calculate B';
+    expressionDialog.querySelector('form > p').textContent=word?'본문의 단어는 그대로 하이라이트하고, 입력한 원형 아래에 예문을 모아요.':sentence?'공부할 문장 형태를 적으세요. 본문 문장은 이 형태 아래 예문으로 모여요.':'본문에서 선택한 말은 예문에 남고, 표현 형태는 모음집의 제목이 돼요.';
+    expressionFormInput.closest('label').firstChild.textContent=word?'원형':sentence?'문장 형태':'표현 형태';
+    expressionFormInput.placeholder=word?'예: car':sentence?'예: Once A is formed, it is difficult to B':'예: A is used to calculate B';
     const sourceText=pending.view==='clean'?revisedEssayText(current.body,current.revisions):current.body;
     expressionFormInput.value=newForm?'':pending.quote.trim();expressionMeaningInput.value='';
     const example=expressionDialog.querySelector('.expression-example p');example.replaceChildren();
     appendExpressionExample(example,sentenceAround(sourceText,pending.start,pending.end),pending.quote);
-    updateExpressionMatch();expressionDialog.showModal();(word?expressionMeaningInput:expressionFormInput).focus();if(!word)expressionFormInput.select();
+    updateExpressionMatch();expressionDialog.showModal();expressionFormInput.focus();expressionFormInput.select();
   }
   function updateExpressionMatch(){
     const matched=matchingForm(expressionFormKey(expressionFormInput.value),formKind);
@@ -220,6 +219,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   expressionDialog.querySelector('form').onsubmit=event=>{
     event.preventDefault();const form=expressionFormInput.value.trim(),meaning=expressionMeaningInput.value.trim();
     if(!form||!meaning)return;
+    if(formKind==='word'&&!isSingleWord(form)){status('원형에는 단어 하나를 적어 주세요.');expressionFormInput.focus();return}
     if(saveSelection(formKind,{form,meaning}))expressionDialog.close();
   };
   const mixedImportDialog=$('#expression-import');
@@ -289,7 +289,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   const evidenceInk=entry=>evidenceColor(resolveEvidenceQuestion(entry)?.group.id||entry.groupId)+(evidenceFaded(entry)?'66':'');
   const input=(label,value,change,tag='textarea')=>{
     const wrapper=document.createElement('label'),caption=document.createElement('span'),field=document.createElement(tag);
-    caption.textContent=label;field.value=value||'';field.oninput=()=>change(field.value);
+    caption.textContent=label;field.value=value||'';field.oninput=()=>change(field.value,field);
     wrapper.append(caption,field);return wrapper;
   };
   const button=(text,click)=>{const element=document.createElement('button');element.type='button';element.textContent=text;element.onclick=click;return element};
@@ -752,7 +752,10 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       }
       detail.className='material-note-detail';detail.hidden=openId!==entry.id;
       if(entry.kind!=='memo'){
-        if(entry.kind!=='word')detail.append(input(entry.kind==='expression'?'표현 형태':'문장 형태',entry.form||entry.quote,value=>{entry.form=value;quote.textContent=value||entry.quote;save()},'input'));
+        detail.append(input(studyEntryType(entry)==='words'?'원형':entry.kind==='expression'?'표현 형태':'문장 형태',entry.form||entry.quote,(value,field)=>{
+          if(studyEntryType(entry)==='words'&&value.trim()&&!isSingleWord(value)){field.value=entry.form||entry.quote;status('원형에는 단어 하나를 적어 주세요.');return}
+          entry.form=value;quote.textContent=value||entry.quote;save();
+        },'input'));
         detail.append(input('한국어 뜻·해석',entry.meaning,value=>{entry.meaning=value;meaning.textContent=value||'한국어 뜻·해석 미입력';save()}));
         const context=document.createElement('p');context.className='material-context';
         appendExpressionExample(context,entry.context||sentenceAround(entry.view==='clean'?revisedEssayText(current.body,current.revisions):current.body,entry.start,entry.end),entry.quote);
@@ -803,7 +806,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     selectedTerm=pending?findSaved('term',pending.quote):null;
     const selectedSentence=pending?findSaved('sentence',pending.quote):null;
     selectedDuplicate=selectedTerm||selectedSentence;
-    $('#save-word').disabled=!/^[\p{L}]+(?:[-’'][\p{L}]+)*$/u.test(pending?.quote.trim()||'');
+    $('#save-word').disabled=!isSingleWord(pending?.quote);
     $('#save-expression').disabled=false;
     $('#save-sentence').disabled=false;
     $('#save-mimic').disabled=false;
@@ -816,7 +819,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     const source=current;
     const existingForm=details.form?matchingForm(expressionFormKey(details.form),kind):null;
     current.expressions??=[];
-    const saved=kind==='memo'?null:findSaved(kind==='expression'?'term':'sentence',pending.quote);
+    const saved=kind==='memo'?null:findSaved(kind==='word'||kind==='expression'?'term':'sentence',pending.quote);
     if(kind!=='memo'&&current.expressions.some(entry=>sameFormAtSelection(entry,kind,pending,details.form))){
       status('이 위치에 같은 형태가 이미 저장되어 있어요. 다른 형태를 적어 주세요.');return false;
     }
