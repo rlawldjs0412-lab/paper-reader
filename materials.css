@@ -90,6 +90,8 @@
 #material-duplicate-hint button{margin:3px 4px 0 0;padding:5px 8px!important;font-size:12px}
 #material-selection-actions button:disabled{opacity:.5;cursor:not-allowed}
 #study-note{min-height:230px!important;line-height:1.65}
+#essay-overall-review{width:100%;min-height:180px;line-height:1.65;resize:vertical}
+#essay-overall-review-help{margin:6px 0 18px}
 #material-side h2{margin:4px 0 8px;font-size:18px}
 #material-side h2:not(:first-child){margin-top:25px}
 #material-side label{display:block;margin:12px 0;font-size:13px;font-weight:650}

@@ -662,6 +662,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   function renderRevisions(openId){
     const root=$('#revision-list');root.replaceChildren();
     if(current.category!=='essays'||current.essayOrigin!=='mine')return;
+    $('#essay-overall-review').value=current.essayReview||'';
     const legend=document.createElement('p');legend.className='revision-legend';
     for(const [type,label] of Object.entries(revisionTypes)){
       const key=document.createElement('span');key.dataset.revisionType=type;key.textContent=label;legend.append(key);
@@ -850,6 +851,12 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   document.querySelectorAll('#material-record-tabs button').forEach(tab=>tab.onclick=()=>setMaterialPanel(tab.dataset.materialPanel));
   document.querySelectorAll('#essay-view-toggle button').forEach(button=>button.onclick=()=>setEssayView(button.dataset.essayView));
   $('#study-note').oninput=event=>{if(!current)return;current.studyNote=event.target.value;save()};
+  $('#essay-overall-review').oninput=event=>{
+    if(current?.category!=='essays'||current.essayOrigin!=='mine')return;
+    current.essayReview=event.target.value;
+    current.updatedAt=Date.now();
+    saveItems();
+  };
   $('#archive-back').onclick=showArchive;
   $('#material-form').onsubmit=event=>{
     event.preventDefault();
