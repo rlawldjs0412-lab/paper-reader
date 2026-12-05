@@ -10,6 +10,9 @@ test('mixed paste separates words, expressions, and sentences',()=>{
   const result=locateExpressionImport(parsed.rows,'It has an impact.');
   assert.deepEqual(result.errors,[]);
   assert.deepEqual(result.located.map(row=>row.quote),['impact','has an impact','It has an impact.']);
+  assert.equal(result.located[0].context,'It has an impact.');
+  assert.equal(result.located[0].end-result.located[0].start,'impact'.length);
+  assert.equal(result.located[1].end-result.located[1].start,'has an impact'.length);
 });
 
 test('paste rejects malformed rows, missing text, repeated positions, and wrong view',()=>{

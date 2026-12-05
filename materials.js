@@ -1,5 +1,5 @@
 import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261201-answer-bulk';
-import {parseExpressionImport,locateExpressionImport,studyEntryType} from './expression-import.js?v=20261205-mixed-import';
+import {parseExpressionImport,locateExpressionImport,studyEntryType} from './expression-import.js?v=20261205-highlight-preview';
 const $=selector=>document.querySelector(selector);
 const labels={news:'Passages · 읽기 지문',scripts:'Scripts · 유튜브',essays:'Essays · 모범 에세이'};
 const folders={
@@ -232,7 +232,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(errors.length){preview.textContent=errors.join('\n');$('#expression-import-save').disabled=true;return null}
     const counts={word:0,expression:0,sentence:0};
     for(const row of matched.located)counts[row.kind]++;
-    preview.textContent=`${current.title} · ${view==='clean'?'수정본':'원문'}\n단어 ${counts.word}개 · 표현 ${counts.expression}개 · 문장 ${counts.sentence}개`;
+    preview.textContent=`${current.title} · ${view==='clean'?'수정본':'원문'}\n단어 ${counts.word}개 · 표현 ${counts.expression}개 · 문장 ${counts.sentence}개\n하이라이트: ${matched.located.map(row=>`${row.line}행 “${row.quote}”`).join(' · ')}`;
     $('#expression-import-save').disabled=false;
     return matched.located;
   }

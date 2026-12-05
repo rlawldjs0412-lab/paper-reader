@@ -9,7 +9,7 @@ export function parseExpressionImport(text){
     const kind=({단어:'word',표현:'expression',문장:'sentence',word:'word',expression:'expression',sentence:'sentence'})[parts[0]?.toLowerCase()];
     if(!kind){errors.push(`${index+1}행: 첫 칸에 단어, 표현, 문장 중 하나를 적어 주세요.`);return}
     const expected=kind==='word'?4:5;
-    if(parts.length!==expected||parts.some(part=>!part)){errors.push(`${index+1}행: ${kind==='word'?'종류 | 단어 | 원문 | 뜻':'종류 | 저장할 말 | 원문 | 형태 | 뜻'} 순서로 빈칸 없이 적어 주세요.`);return}
+    if(parts.length!==expected||parts.some(part=>!part)){errors.push(`${index+1}행: ${kind==='word'?'단어 | 하이라이트될 부분 | 포함된 문장 | 뜻':'표현·문장 | 하이라이트될 부분 | 포함된 문장 | 형태 | 뜻'} 순서로 빈칸 없이 적어 주세요.`);return}
     const [,quote,original]=parts,form=kind==='word'?quote:parts[3],meaning=parts.at(-1);
     if(kind==='word'&&!/^[\p{L}]+(?:[-’'][\p{L}]+)*$/u.test(quote)){errors.push(`${index+1}행: 단어 칸에는 단어 하나만 적어 주세요.`);return}
     rows.push({line:index+1,kind,quote,original,form,meaning});

@@ -1,8 +1,8 @@
 import * as pdfjs from './pdf.min.mjs';
-import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261205-mixed-import';
+import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261205-highlight-preview';
 import {practiceKey,parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue} from './practice-questions.js?v=20261203-grouped-forms';
 import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
-import {studyEntryType,parseExpressionImport,locateExpressionImport} from './expression-import.js?v=20261205-mixed-import';
+import {studyEntryType,parseExpressionImport,locateExpressionImport} from './expression-import.js?v=20261205-highlight-preview';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -957,7 +957,7 @@ function previewPdfExpressionImport(){
   const preview=$('#pdf-expression-import-preview');
   if(errors.length){preview.textContent=errors.join('\n');$('#pdf-expression-import-save').disabled=true;return null}
   const counts={word:0,expression:0,sentence:0};for(const row of matched.located)counts[row.kind]++;
-  preview.textContent=`${$('#title').textContent} · ${page}쪽\n단어 ${counts.word}개 · 표현 ${counts.expression}개 · 문장 ${counts.sentence}개`;
+  preview.textContent=`${$('#title').textContent} · ${page}쪽\n단어 ${counts.word}개 · 표현 ${counts.expression}개 · 문장 ${counts.sentence}개\n하이라이트: ${matched.located.map(row=>`${row.line}행 “${row.quote}”`).join(' · ')}`;
   $('#pdf-expression-import-save').disabled=false;
   return {rows:matched.located,segments:pageSource.segments};
 }
