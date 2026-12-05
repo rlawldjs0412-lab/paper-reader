@@ -27,6 +27,21 @@ test('exact forms can match cards from either collection tab',()=>{
   assert.equal(matchPracticeQuestions([{line:1,form:'no apparent + noun'}],[sentence,term]).errors.length,1);
 });
 
+test('bulk questions search every category and all three saved card types',()=>{
+  const rows=parsePracticeQuestions('outweigh | The benefits outweigh the costs. | 이점이 비용보다 크다.\nOnce + clause | Once the rain stops, we can go. | 비가 그치면 갈 수 있다.').rows;
+  const cards=[{category:'news',form:'outweigh',id:'word'},{category:'scripts',form:'Once + clause',id:'sentence'}];
+  const result=matchPracticeQuestions(rows,cards,'essays');
+  assert.deepEqual(result.errors,[]);
+  assert.deepEqual(result.matches.map(row=>row.card.id),['word','sentence']);
+});
+
+test('a form saved in the current category wins over the same form elsewhere',()=>{
+  const rows=parsePracticeQuestions('outweigh | The benefits outweigh the costs. | 이점이 비용보다 크다.').rows;
+  const result=matchPracticeQuestions(rows,[{category:'news',form:'outweigh',id:'news'},{category:'essays',form:'outweigh',id:'essays'}],'essays');
+  assert.deepEqual(result.errors,[]);
+  assert.equal(result.matches[0].card.id,'essays');
+});
+
 test('three-line entries can be pasted without separators',()=>{
   const parsed=parsePracticeQuestions('saved form\nI use this phrase.\n나는 이 표현을 쓴다.\n\nsaved form\nI used it again.\n나는 다시 썼다.');
   assert.equal(parsed.rows.length,2);

@@ -1,5 +1,5 @@
 import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261201-answer-bulk';
-import {parseExpressionImport,locateExpressionImport,studyEntryType} from './expression-import.js?v=20261205-highlight-preview';
+import {parseExpressionImport,locateExpressionImport,studyEntryType} from './expression-import.js?v=20261205-practice-all-cards';
 const $=selector=>document.querySelector(selector);
 const labels={news:'Passages · 읽기 지문',scripts:'Scripts · 유튜브',essays:'Essays · 모범 에세이'};
 const folders={

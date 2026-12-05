@@ -1,8 +1,8 @@
 import * as pdfjs from './pdf.min.mjs';
-import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261205-highlight-preview';
-import {practiceKey,parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue} from './practice-questions.js?v=20261203-grouped-forms';
+import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261205-practice-all-cards';
+import {practiceKey,parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue} from './practice-questions.js?v=20261205-practice-all-cards';
 import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
-import {studyEntryType,parseExpressionImport,locateExpressionImport} from './expression-import.js?v=20261205-highlight-preview';
+import {studyEntryType,parseExpressionImport,locateExpressionImport} from './expression-import.js?v=20261205-practice-all-cards';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -363,15 +363,16 @@ function refreshMaterialFilter(){
   for(const item of materials.filter(value=>value.category===collectionCategory&&!value.deletedAt))select.add(new Option(item.title,item.id));
   select.value=materials.some(item=>item.id===selected&&item.category===collectionCategory&&!item.deletedAt)?selected:'';
 }
-function collectionCards(type=collectionType){
-  if(collectionCategory==='academic')return type==='words'
-    ?collectedWords().map(group=>({id:'word:'+group.word,form:group.word,sources:group.sources,entry:group.sources[0]?.note,paper:true}))
-    :type==='expressions'?collectedPdfExpressions().map(group=>({id:'pdf-expression:'+group.word.toLocaleLowerCase('en'),form:group.word,sources:group.sources,entry:group.sources[0]?.note,paper:true}))
-    :collectedSentences().map(source=>({id:'sentence:'+source.note.id,form:source.note.quote,sources:[source],entry:source.note,paper:true}));
-  const entries=materials.filter(item=>item.category===collectionCategory&&!item.deletedAt)
+function collectionCards(type=collectionType,category=collectionCategory){
+  if(category==='academic')return type==='words'
+    ?collectedWords().map(group=>({id:'word:'+group.word,category,form:group.word,sources:group.sources,entry:group.sources[0]?.note,paper:true}))
+    :type==='expressions'?collectedPdfExpressions().map(group=>({id:'pdf-expression:'+group.word.toLocaleLowerCase('en'),category,form:group.word,sources:group.sources,entry:group.sources[0]?.note,paper:true}))
+    :collectedSentences().map(source=>({id:'sentence:'+source.note.id,category,form:source.note.form||source.note.quote,forms:[source.note.quote],sources:[source],entry:source.note,paper:true}));
+  const entries=materials.filter(item=>item.category===category&&!item.deletedAt)
     .flatMap(item=>(item.expressions||[]).filter(entry=>studyEntryType(entry)===type).map(entry=>({item,entry})));
-  return groupExpressionSources(entries).map(group=>({id:'material:'+type+':'+practiceKey(group.form),form:group.form,forms:group.sources.map(({entry})=>entry.form||entry.quote),sources:group.sources,entry:group.sources[0]?.entry,paper:false}));
+  return groupExpressionSources(entries).map(group=>({id:'material:'+type+':'+practiceKey(group.form),category,form:group.form,forms:group.sources.map(({entry})=>entry.form||entry.quote),sources:group.sources,entry:group.sources[0]?.entry,paper:false}));
 }
+function allCollectionCards(){return ['academic','news','scripts','essays'].flatMap(category=>['words','expressions','sentences'].flatMap(type=>collectionCards(type,category)))}
 function cardQuestions(card){return card.sources.flatMap(source=>(source.note||source.entry).practiceQuestions||[])}
 function compareStudyCards(a,b){return compareSavedCards(a,b,$('#practice-sort').value)}
 function sortCards(cards){return cards.sort(compareStudyCards)}
@@ -731,12 +732,13 @@ $('#practice-next').onclick=()=>{
 };
 $('#practice-close').onclick=closePractice;
 function previewPracticeImport(){
-  const parsed=parsePracticeQuestions($('#practice-paste').value),matched=matchPracticeQuestions(parsed.rows,[...collectionCards('terms'),...collectionCards('sentences')]);
+  const parsed=parsePracticeQuestions($('#practice-paste').value),matched=matchPracticeQuestions(parsed.rows,allCollectionCards(),collectionCategory);
   const errors=[...parsed.errors,...matched.errors],preview=$('#practice-preview');
   preview.replaceChildren();
   if(errors.length){preview.textContent=errors.join('\n');$('#practice-import-save').disabled=true;return null}
-  const counts=new Map();for(const row of matched.matches)counts.set(row.card.form,(counts.get(row.card.form)||0)+1);
-  preview.textContent=matched.matches.length+'문제 → '+counts.size+'개 카드\n'+[...counts].map(([form,count])=>form+' · '+count+'문제').join('\n');
+  const counts=new Map();for(const row of matched.matches){const key=row.card.category+'\0'+row.card.form;counts.set(key,{card:row.card,count:(counts.get(key)?.count||0)+1})}
+  const categoryName={academic:'Academic Articles',news:'Passages',scripts:'Scripts',essays:'Essays'};
+  preview.textContent=matched.matches.length+'문제 → '+counts.size+'개 카드\n'+[...counts.values()].map(({card,count})=>categoryName[card.category]+' · '+card.form+' · '+count+'문제').join('\n');
   $('#practice-import-save').disabled=false;
   return matched.matches;
 }

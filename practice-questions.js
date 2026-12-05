@@ -25,7 +25,7 @@ export function parsePracticeQuestions(text){
   return {rows,errors};
 }
 
-export function matchPracticeQuestions(rows,cards){
+export function matchPracticeQuestions(rows,cards,preferredCategory){
   const byKey=new Map();
   for(const card of cards){
     for(const form of new Set([card.form,...(card.forms||[])])){
@@ -36,8 +36,10 @@ export function matchPracticeQuestions(rows,cards){
   }
   const matches=[],errors=[];
   for(const row of rows){
-    const found=byKey.get(practiceKey(row.form))||[];
-    if(found.length!==1){errors.push(`${row.line}행: “${row.form}” ${found.length?'같은 형태의 카드가 여러 개예요.':'저장된 카드를 찾지 못했어요.'}`);continue}
+    const candidates=byKey.get(practiceKey(row.form))||[];
+    const preferred=candidates.filter(card=>card.category===preferredCategory);
+    const found=preferred.length===1?preferred:candidates;
+    if(found.length!==1){errors.push(`${row.line}행: “${row.form}” ${found.length?'여러 파트에 같은 형태의 카드가 있어요. 해당 파트에서 다시 시도해 주세요.':'모든 파트의 저장된 카드에서 찾지 못했어요. 먼저 카드를 저장했는지 확인해 주세요.'}`);continue}
     matches.push({...row,card:found[0]});
   }
   return {matches,errors};
