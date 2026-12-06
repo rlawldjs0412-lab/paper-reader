@@ -1,5 +1,5 @@
 import * as pdfjs from './pdf.min.mjs';
-import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261206-file-folders';
+import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261206-muted-folders';
 import {practiceKey,parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,pickRandomCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js?v=20261206-composition';
 import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
 import {studyEntryType,parseExpressionImport,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261205-word-lemma';
@@ -85,9 +85,8 @@ function renderCards(){
   if(materialUI?.getCategory()!=='academic'){materialUI.renderCards();return}
   for(const paper of papers){
     const card=document.createElement('button');card.className='card';
-    const label=document.createElement('small'),title=document.createElement('strong'),detail=document.createElement('span');
-    label.textContent=paper.kind==='file'?'업로드한 PDF':'PDF 링크';title.textContent=paper.title;detail.textContent=paper.kind==='file'?'기기에 저장됨':paper.source;
-    card.append(label,title,detail);card.style.setProperty('--stack-order',root.children.length);card.onclick=()=>openPaper(paper);root.append(card);
+    const title=document.createElement('strong');title.textContent=paper.title;
+    card.append(title);card.style.setProperty('--stack-order',root.children.length);card.onclick=()=>openPaper(paper);root.append(card);
   }
 }
 function database(){return new Promise((resolve,reject)=>{const req=indexedDB.open('paper-reader-files',1);req.onupgradeneeded=()=>req.result.createObjectStore('files');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}

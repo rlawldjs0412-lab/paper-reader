@@ -373,10 +373,8 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     for(const item of getItems().filter(value=>value.category===category&&!value.deletedAt)){
       const card=button('',()=>open(item));
       card.className='card material-card';
-      const label=document.createElement('small'),title=document.createElement('strong'),detail=document.createElement('span');
-      label.textContent=item.category==='essays'?(item.essayOrigin==='mine'?'Essays · 내가 작성':'Essays · 가져온 에세이'):labels[item.category];title.textContent=item.title;
-      detail.textContent=item.body?.trim()?item.body.trim().slice(0,130):'본문을 추가해 주세요';
-      card.append(label,title,detail);card.style.setProperty('--stack-order',root.children.length);root.append(card);
+      const title=document.createElement('strong');title.textContent=item.title;
+      card.append(title);card.style.setProperty('--stack-order',root.children.length);root.append(card);
     }
     if(!root.children.length){
       const empty=document.createElement('p');empty.className='library-empty';

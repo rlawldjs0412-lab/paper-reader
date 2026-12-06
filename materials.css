@@ -409,19 +409,17 @@ header button:not(#brand-home):hover{background:#3b4050}
 #wordbook-view #composition-test-korean{padding:20px 22px;border-left:5px solid #e9c855;border-radius:0 16px 16px 0;background:#fff8e8;color:#29272b;font-size:18px;line-height:1.8}
 #wordbook-view #composition-test-result{padding:17px;border:1px solid #686047;border-radius:15px;background:#2b303b;color:#f8f7f2}
 
-/* Files inside a category use the same stacked folder language as the archive. */
-#library #cards{display:flex;flex-direction:column;align-items:stretch;gap:0;min-height:190px;margin-top:6px;padding:22px 8px 28px;background:transparent;box-shadow:none;isolation:isolate}
-#library #cards .card{position:relative;z-index:calc(1000 - var(--stack-order,0));display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;column-gap:16px;row-gap:8px;width:100%;min-height:116px;margin:0 0 -14px;padding:20px 25px;border:0;border-radius:15px 23px 5px 5px;background:var(--folder-accent);color:#fff;text-align:left;box-shadow:0 -3px 12px #0002;transition:transform .25s ease,filter .25s ease,box-shadow .25s ease}
+/* Keep the full folder width; let each title set its height. */
+#library #cards{--file-folder-color:#b9c7df;display:flex;flex-direction:column;align-items:stretch;gap:0;min-height:120px;margin-top:6px;padding:22px 8px 28px;background:transparent;box-shadow:none;isolation:isolate}
+#library[data-category=news] #cards{--file-folder-color:#dec1c1}
+#library[data-category=scripts] #cards{--file-folder-color:#b8d5cb}
+#library[data-category=essays] #cards{--file-folder-color:#dfca9f}
+#library #cards .card{position:relative;z-index:calc(1000 - var(--stack-order,0));display:block;width:100%;min-height:58px;margin:0 0 -8px;padding:17px 23px;border:0;border-radius:15px 23px 5px 5px;background:var(--file-folder-color);color:#263039;text-align:left;box-shadow:0 -3px 12px #0002;transition:transform .25s ease,box-shadow .25s ease}
 #library #cards .card::before{content:'';position:absolute;top:-8px;left:18px;width:clamp(110px,18vw,180px);height:18px;border-radius:11px 11px 0 0;background:inherit}
-#library #cards .card strong{grid-column:1;grid-row:1;min-width:0;margin:0;color:inherit;font-size:clamp(18px,2.4vw,24px);font-weight:760;line-height:1.25;overflow-wrap:anywhere}
-#library #cards .card small{grid-column:2;grid-row:1;align-self:center;margin:0;color:#fffbd4;font-size:12px;font-weight:750;text-align:right;white-space:nowrap}
-#library #cards .card span{grid-column:1/-1;grid-row:2;min-width:0;margin:0;color:#f7f5e7cc;font-size:13px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#library #cards .card:hover,#library #cards .card:focus-visible{transform:translateX(12px);filter:brightness(1.08);box-shadow:0 7px 20px #0004;outline:2px solid #fff;outline-offset:2px}
-#library[data-category=essays] #cards .card{color:#241f18}
-#library[data-category=essays] #cards .card small{color:#493617}
-#library[data-category=essays] #cards .card span{color:#493617c9}
+#library #cards .card strong{display:block;margin:0;color:inherit;font-size:12px;font-weight:760;line-height:1.4;overflow-wrap:anywhere;white-space:normal}
+#library #cards .card:hover,#library #cards .card:focus-visible{transform:translateX(10px);box-shadow:0 7px 20px #0003;outline:2px solid #263039;outline-offset:2px}
 #library #cards .library-empty{width:100%;padding:26px;border:1px dashed #cbc7bf;border-radius:14px;background:#fff;color:#64746b}
-@media(max-width:600px){#library #cards .card{grid-template-columns:1fr;grid-template-rows:auto auto auto;min-height:124px;padding:19px 18px}#library #cards .card small{grid-column:1;grid-row:1;text-align:left}#library #cards .card strong{grid-column:1;grid-row:2}#library #cards .card span{grid-row:3}}
+@media(max-width:600px){#library #cards .card{padding:16px 18px}}
 @media(prefers-reduced-motion:reduce){#library #cards .card{transition:none}}
 .collection-refined{font-weight:650}
 #paper-filter[hidden],#material-filter[hidden]{display:none!important}
