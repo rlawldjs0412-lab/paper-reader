@@ -54,6 +54,37 @@ export function shufflePracticeQuestions(items,random=Math.random){
   return shuffled;
 }
 
+export function pickRandomCards(cards,count,random=Math.random){
+  const unique=[...new Map(cards.map(card=>[card.id,card])).values()];
+  const amount=Number(count);
+  if(!Number.isInteger(amount)||amount<1||amount>unique.length)return [];
+  return shufflePracticeQuestions(unique,random).slice(0,amount);
+}
+
+export function validateCompositionTask({mode,cards,english,korean}){
+  if(!['sentence','paragraph'].includes(mode))return '한 문장 또는 한 문단을 선택해 주세요.';
+  if(!cards?.length)return '활용할 카드를 하나 이상 선택해 주세요.';
+  if(!String(english||'').trim()||!String(korean||'').trim())return '영어와 한국어 버전을 모두 적어 주세요.';
+  return '';
+}
+
+export function restorePracticeQueue(draft,cards){
+  const byId=new Map(cards.map(card=>[card.id,card]));
+  const queue=(draft?.queue||[]).map(({cardId,questionId})=>{
+    const card=byId.get(cardId);
+    const question=card?.sources?.flatMap(source=>(source.note||source.entry).practiceQuestions||[]).find(item=>item.id===questionId);
+    return card&&question?{card,question}:null;
+  }).filter(Boolean);
+  const sessionCards=(draft?.cardIds||[]).map(id=>byId.get(id)).filter(Boolean);
+  return {queue,sessionCards};
+}
+
+export function unfinishedPassages(materials){
+  return materials.filter(item=>item.category==='news'&&!item.deletedAt&&item.questionGroups?.some(group=>
+    !group.submitted&&Object.values(group.responses||{}).some(answer=>Array.isArray(answer)?answer.length:String(answer||'').trim())
+  )).sort((a,b)=>b.updatedAt-a.updatedAt);
+}
+
 export function advancePracticeQueue(queue,correct){
   return correct?queue.slice(1):[...queue.slice(1),queue[0]];
 }

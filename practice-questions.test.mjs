@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue} from './practice-questions.js';
+import {parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,pickRandomCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js';
 
 test('bulk rows attach multiple questions to one saved form',()=>{
   const parsed=parsePracticeQuestions('A is used to calculate B | This formula is used to calculate speed. | 이 공식은 속도를 계산한다.\nA is used to calculate B | This method is used to calculate costs. | 이 방법은 비용을 계산한다.');
@@ -64,4 +64,31 @@ test('bulk questions match an existing spelling variant of a grouped card',()=>{
   const matched=matchPracticeQuestions(rows,[card]);
   assert.deepEqual(matched.errors,[]);
   assert.equal(matched.matches[0].card,card);
+});
+
+test('composition can select unique cards across categories and validate both language versions',()=>{
+  const cards=[{id:'academic:word'},{id:'essays:expression'},{id:'scripts:sentence'}];
+  assert.deepEqual(pickRandomCards(cards,2,()=>0).map(card=>card.id),['essays:expression','scripts:sentence']);
+  assert.deepEqual(pickRandomCards(cards,4),[]);
+  assert.deepEqual(pickRandomCards([...cards,cards[0]],4),[]);
+  assert.equal(validateCompositionTask({mode:'paragraph',cards,english:'I write a paragraph.',korean:'나는 문단을 쓴다.'}),'');
+  assert.match(validateCompositionTask({mode:'sentence',cards:[],english:'English',korean:'한국어'}),/카드/);
+});
+
+test('a paused card quiz restores its question order and skips removed questions',()=>{
+  const card={id:'scripts:word:one',sources:[{entry:{practiceQuestions:[{id:'q1',english:'One',korean:'하나'}]}}]};
+  const draft={queue:[{cardId:card.id,questionId:'q1'},{cardId:card.id,questionId:'removed'}],cardIds:[card.id],total:2};
+  const restored=restorePracticeQueue(draft,[card]);
+  assert.deepEqual(restored.queue.map(row=>row.question.id),['q1']);
+  assert.deepEqual(restored.sessionCards,[card]);
+});
+
+test('home shows only unfinished passages with a saved answer',()=>{
+  const materials=[
+    {id:'empty',category:'news',questionGroups:[{submitted:false,responses:{}}],updatedAt:3},
+    {id:'started',category:'news',questionGroups:[{submitted:false,responses:{a:'True'}}],updatedAt:2},
+    {id:'complete',category:'news',questionGroups:[{submitted:true,responses:{a:'True'}}],updatedAt:4},
+    {id:'multi',category:'news',questionGroups:[{submitted:false,responses:{a:['A','B']}}],updatedAt:5}
+  ];
+  assert.deepEqual(unfinishedPassages(materials).map(item=>item.id),['multi','started']);
 });
