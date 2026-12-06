@@ -327,14 +327,18 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     $('#essay-draft-count').hidden=origin!=='mine';updateEssayCounts();
   }
 
-  function setCategory(next){
+  function setCategoryView(view){
+    $('#category-shell').dataset.view=view;
+    document.querySelectorAll('#category-actions button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.categoryView===view)));
+  }
+  function setCategory(next,view='list'){
     category=next;
     $('#library').dataset.category=category;
     $('#archive-home').hidden=true;$('#category-shell').hidden=false;
     $('#category-kicker').textContent=folders[category][0];
     $('#category-heading').textContent=folders[category][1];
     $('#category-description').textContent=folders[category][2];
-    for(const tab of document.querySelectorAll('#library-tabs button')){
+    for(const tab of document.querySelectorAll('#library-tabs .archive-folder-main')){
       const selected=tab.dataset.category===category;
       tab.classList.toggle('active',selected);tab.setAttribute('aria-selected',String(selected));
     }
@@ -354,6 +358,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     $('#material-url-label').firstChild.textContent=category==='scripts'?'유튜브 링크':'출처 링크 (선택, 나중에 추가 가능)';
     if(category==='news'){$('#material-text-label').firstChild.textContent='지문 본문';$('#material-text').placeholder='읽을 지문을 여기에 붙여넣으세요.'}
     $('#material-submit').textContent=category==='news'?'지문 추가하기':'추가하기';
+    setCategoryView(view);
     if(category==='academic')renderAcademicCards();else renderCards();
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
       $('#category-shell').animate([{opacity:.55,transform:'translateY(-20px) rotate(-.5deg)'},{opacity:1,transform:'translateY(0) rotate(0)'}],{duration:400,easing:'cubic-bezier(.2,.7,.2,1)'});
@@ -361,7 +366,8 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   }
   function showArchive(){
     $('#archive-home').hidden=false;$('#category-shell').hidden=true;$('#pdf-upload').hidden=true;
-    document.querySelectorAll('#library-tabs button').forEach(tab=>{tab.classList.remove('active');tab.setAttribute('aria-selected','false')});
+    closeArchiveMenus();
+    document.querySelectorAll('#library-tabs .archive-folder-main').forEach(tab=>{tab.classList.remove('active');tab.setAttribute('aria-selected','false')});
     status('폴더를 열어 자료를 추가해 보세요.');
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
       $('#archive-home').animate([{opacity:.5,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],{duration:320,easing:'ease-out'});
@@ -896,7 +902,24 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       if(current?.id===item.id)renderBody();
     }
   }
-  document.querySelectorAll('#library-tabs button').forEach(tab=>tab.onclick=()=>setCategory(tab.dataset.category));
+  function closeArchiveMenus(except){
+    document.querySelectorAll('#library-tabs .archive-folder').forEach(folder=>{
+      if(folder===except)return;
+      folder.classList.remove('open');folder.querySelector('.archive-folder-main').setAttribute('aria-expanded','false');
+    });
+  }
+  document.querySelectorAll('#library-tabs .archive-folder').forEach(folder=>{
+    const main=folder.querySelector('.archive-folder-main');
+    main.onclick=()=>{
+      const opening=!folder.classList.contains('open');closeArchiveMenus();
+      folder.classList.toggle('open',opening);main.setAttribute('aria-expanded',String(opening));
+    };
+    folder.addEventListener('pointerenter',()=>closeArchiveMenus(folder));
+    folder.addEventListener('focusin',()=>closeArchiveMenus(folder));
+  });
+  document.addEventListener('pointerdown',event=>{if(!event.target.closest('#library-tabs'))closeArchiveMenus()});
+  document.querySelectorAll('#library-tabs .archive-folder-actions button').forEach(button=>button.onclick=()=>setCategory(button.dataset.category,button.dataset.action));
+  document.querySelectorAll('#category-actions button').forEach(button=>button.onclick=()=>setCategoryView(button.dataset.categoryView));
   document.querySelectorAll('input[name="essay-origin"]').forEach(radio=>radio.onchange=()=>updateEssayForm(radio.value));
   $('#material-edit-essay-origin').onchange=event=>{$('#material-view').dataset.essayOrigin=event.target.value;$('#essay-edit-count').hidden=event.target.value!=='mine'};
   $('#material-text').oninput=updateEssayCounts;
