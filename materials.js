@@ -376,7 +376,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       const label=document.createElement('small'),title=document.createElement('strong'),detail=document.createElement('span');
       label.textContent=item.category==='essays'?(item.essayOrigin==='mine'?'Essays · 내가 작성':'Essays · 가져온 에세이'):labels[item.category];title.textContent=item.title;
       detail.textContent=item.body?.trim()?item.body.trim().slice(0,130):'본문을 추가해 주세요';
-      card.append(label,title,detail);root.append(card);
+      card.append(label,title,detail);card.style.setProperty('--stack-order',root.children.length);root.append(card);
     }
     if(!root.children.length){
       const empty=document.createElement('p');empty.className='library-empty';
