@@ -87,3 +87,16 @@ test('previews numbered answers without changing questions and rejects incomplet
   assert.deepEqual(combined.errors,[]);
   assert.equal(gradeIeltsAnswer(['C','A'],{...combined.rows[0].entry,answer:combined.rows[0].answer},multi[0]),true);
 });
+
+test('answer paste keeps optional evidence and explanation for reveal after grading',()=>{
+  const groups=parseIeltsPaste(sample).groups;
+  const parsed=parseIeltsAnswerPaste('1 | TRUE | The first sentence. / The second sentence. | 두 문장이 근거예요.\n2 | NOT GIVEN | | 언급되지 않아요.\n3, A',groups);
+  assert.deepEqual(parsed.errors,[]);
+  assert.deepEqual(parsed.rows.map(row=>[row.answer,row.evidence,row.explanation]),[
+    ['TRUE','The first sentence.\nThe second sentence.','두 문장이 근거예요.'],
+    ['NOT GIVEN','','언급되지 않아요.'],
+    ['A',null,null],
+  ]);
+  assert.equal(groups[0].items[0].explanation,'');
+  assert.equal(parseIeltsAnswerPaste('1 | TRUE | evidence | explanation | extra',groups).errors.length,1);
+});

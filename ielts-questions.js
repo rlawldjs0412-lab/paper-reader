@@ -76,15 +76,17 @@ export function parseIeltsAnswerPaste(text,groups){
   const rows=[],errors=[],seen=new Set();
   String(text||'').split(/\r?\n/).forEach((raw,index)=>{
     if(!raw.trim())return;
-    const match=raw.match(/^\s*(\d+)(?:\s*[-–]\s*(\d+))?\s*[,，]\s*(.*?)\s*$/);
-    if(!match){errors.push(`${index+1}행: '문제 번호, 답' 형식으로 입력해 주세요.`);return}
+    const parts=raw.includes('|')?raw.split('|').map(clean):null;
+    if(parts&&(parts.length<2||parts.length>4)){errors.push(`${index+1}행: '번호 | 정답 | 근거 | 해설' 순서로 적어 주세요.`);return}
+    const match=parts?parts[0].match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/):raw.match(/^\s*(\d+)(?:\s*[-–]\s*(\d+))?\s*[,，]\s*(.*?)\s*$/);
+    if(!match){errors.push(`${index+1}행: '번호 | 정답 | 근거 | 해설' 또는 '번호, 정답' 형식으로 입력해 주세요.`);return}
     const first=Number(match[1]),last=match[2]?Number(match[2]):first;
     const key=first===last?String(first):`${first}-${last}`;
     if(seen.has(key)){errors.push(`${index+1}행: ${key}번이 중복됐어요.`);return}
     seen.add(key);
     const target=targets.get(key);
     if(!target){errors.push(`${index+1}행: ${key}번 문제를 찾을 수 없어요.`);return}
-    const answer=clean(match[3]);
+    const answer=parts?parts[1]:clean(match[3]);
     if(!answer){errors.push(`${index+1}행: ${key}번 정답이 비어 있어요.`);return}
     const {g,entry}=target;
     if(g.type==='mcq'){
@@ -98,7 +100,7 @@ export function parseIeltsAnswerPaste(text,groups){
     }else if(matching.has(g.type)||g.type==='bank'){
       if(!choicesFor(g).some(choice=>normalize(choice)===normalize(answer))){errors.push(`${index+1}행: ${key}번의 공유 보기를 확인해 주세요.`);return}
     }
-    rows.push({g,entry,key,answer});
+    rows.push({g,entry,key,answer,evidence:parts?.length>2?parts[2].replace(/\s+\/\s+/g,'\n'):null,explanation:parts?.length>3?parts[3]:null});
   });
   if(!rows.length&&!errors.length)errors.push('붙여넣을 정답을 입력해 주세요.');
   return {rows,errors};
@@ -134,7 +136,7 @@ function renderInline(container,g,createInput){
   }else append(container,g.template||'');
 }
 export function createIeltsQuestionsUI({getItem,save,status,evidenceForItem=()=>null}){
-  const root=$('#ielts-record');let mode='list',draft=null,editingId=null,pasteText='',pasteResult=null,pasteArticleId=null;
+  const root=$('#ielts-record'),revealedExplanations=new Set();let mode='list',draft=null,editingId=null,pasteText='',pasteResult=null,pasteArticleId=null;
   const current=()=>getItem();
   function ensure(){
     const news=current();if(!news||news.category!=='news')return [];
@@ -404,13 +406,13 @@ export function createIeltsQuestionsUI({getItem,save,status,evidenceForItem=()=>
   }
   function renderGradeSetup(groups){
     root.append(el('h3','정답 등록 후 채점'));
-    root.append(help('정답을 입력한 문항만 채점해요. 비워 둔 문항은 미채점으로 남습니다. 채점 뒤에는 맞은 문제도 풀이를 적고 판정을 직접 수정할 수 있어요.'));
+    root.append(help('문제를 다 푼 뒤 정답·근거·해설을 등록하세요. 정답이 없는 문항은 미채점으로 남고, 저장한 해설은 채점 후에도 직접 열 때만 보여요.'));
     const paste=el('label','','ielts-paste-input ielts-answer-paste');paste.append(el('span','정답 일괄 붙여넣기'));
-    const textarea=el('textarea');textarea.placeholder='1, TRUE\n2, NOT GIVEN\n3, A\n6–7, A, C';
-    textarea.setAttribute('aria-label','문제 번호, 답 형식으로 정답 일괄 붙여넣기');
+    const textarea=el('textarea');textarea.placeholder='1 | TRUE | The passage states this directly. | 지문이 같은 사실을 명시해요.\n2 | NOT GIVEN | | 해당 정보가 나오지 않아요.\n6–7 | A, C | First sentence / Second sentence | 두 문장을 함께 확인해요.';
+    textarea.setAttribute('aria-label','문제 번호, 정답, 근거, 해설 순서로 일괄 붙여넣기');
     const preview=el('div','','ielts-paste-preview');
     textarea.oninput=()=>preview.replaceChildren();paste.append(textarea);root.append(paste);
-    root.append(help('한 줄에 문제 번호, 답을 적으세요. 복수 선택은 `6–7, A, C`처럼 입력해요. 대소문자는 구분하지 않아요.'));
+    root.append(help('한 줄에 번호 | 정답 | 근거 문장 | 해설 순서로 적으세요. 근거가 여러 문장이면 / 로 나누세요. 근거·해설은 비워도 되고, 기존의 번호, 정답 형식도 사용할 수 있어요.'));
     root.append(button('정답 미리보기',()=>{
       const parsed=parseIeltsAnswerPaste(textarea.value,groups);preview.replaceChildren();
       if(parsed.errors.length){
@@ -418,11 +420,16 @@ export function createIeltsQuestionsUI({getItem,save,status,evidenceForItem=()=>
         preview.append(el('strong','오류를 고친 뒤 다시 확인해 주세요.'),list);return;
       }
       preview.append(el('strong',`${parsed.rows.length}개 정답을 현재 지문에 등록해요.`));
-      parsed.rows.forEach(({entry,key,answer})=>preview.append(el('p',`${key}번: ${answer}${clean(entry.answer)?` (기존 답 ${entry.answer} 변경)`:''}`,'ielts-preview-row')));
+      parsed.rows.forEach(({entry,key,answer,evidence,explanation})=>preview.append(el('p',`${key}번: ${answer}${evidence?' · 근거 포함':''}${explanation?' · 해설 포함':''}${clean(entry.answer)?` (기존 답 ${entry.answer} 변경)`:''}`,'ielts-preview-row')));
       preview.append(button('정답 일괄 적용',()=>{
         const checked=parseIeltsAnswerPaste(textarea.value,ensure());
         if(checked.errors.length){status('정답에 오류가 있어요. 다시 미리보기를 확인해 주세요.');preview.replaceChildren();return}
-        for(const {g,entry,answer} of checked.rows){entry.answer=answer;g.gradeOverrides??={};delete g.gradeOverrides[entry.id]}
+        for(const {g,entry,answer,evidence,explanation} of checked.rows){
+          entry.answer=answer;
+          if(evidence!==null)entry.evidence=evidence;
+          if(explanation!==null)entry.explanation=explanation;
+          g.gradeOverrides??={};delete g.gradeOverrides[entry.id];
+        }
         save();status(`${checked.rows.length}개 정답을 등록했어요.`);render();
       },'ielts-primary'));
     }),preview);
@@ -436,7 +443,10 @@ export function createIeltsQuestionsUI({getItem,save,status,evidenceForItem=()=>
         const answer=field('정답',entry.answer||'',value=>{
           entry.answer=value;g.gradeOverrides??={};delete g.gradeOverrides[entry.id];save();
         },'input',g.type==='mcq'&&Number(entry.pickCount)>1?'예: A, C':'정답을 입력하세요');
-        row.append(answer);section.append(row);
+        row.append(answer);
+        row.append(field('근거 문장 (선택)',entry.evidence||'',value=>{entry.evidence=value;save()},'textarea','본문에서 확인한 문장'));
+        row.append(field('해설 (선택)',entry.explanation||'',value=>{entry.explanation=value;save()},'textarea','풀이할 때 필요하면 펼쳐 볼 해설'));
+        section.append(row);
       }
       root.append(section);
     }
@@ -500,7 +510,7 @@ export function createIeltsQuestionsUI({getItem,save,status,evidenceForItem=()=>
     else{
       actions.append(el('strong',`전체 ${correct} / ${total} 정답 · ${ungraded} 미채점`));
       actions.append(button('정답 수정·재채점',()=>show('grade')));
-      actions.append(button('다시 풀기',()=>{groups.forEach(g=>{g.submitted=false;g.responses={};g.gradeOverrides={}});save();render()}));
+      actions.append(button('다시 풀기',()=>{revealedExplanations.clear();groups.forEach(g=>{g.submitted=false;g.responses={};g.gradeOverrides={}});save();render()}));
     }
     root.append(actions);
   }
@@ -552,7 +562,18 @@ export function createIeltsQuestionsUI({getItem,save,status,evidenceForItem=()=>
       result.append(el('p',`내 답: ${displayAnswer(response)}${outcome===null?' · 정답 미등록':` · 정답: ${entry.answer}`}`));
       if(outcome!==null&&entry.alternatives)result.append(el('p',`허용 답안: ${accepted(entry.alternatives).join(', ')}`));
       if(entry.evidence)result.append(el('p',`근거: ${entry.evidence}`));
-      if(entry.explanation)result.append(el('p',`해설: ${entry.explanation}`));
+      if(entry.explanation){
+        const explanation=el('p',entry.explanation,'ielts-saved-explanation');
+        explanation.id=`ielts-explanation-${entry.id}`;explanation.hidden=!revealedExplanations.has(entry.id);
+        const reveal=button(explanation.hidden?'해설 보기':'해설 접기',()=>{
+          explanation.hidden=!explanation.hidden;
+          reveal.textContent=explanation.hidden?'해설 보기':'해설 접기';
+          reveal.setAttribute('aria-expanded',String(!explanation.hidden));
+          if(explanation.hidden)revealedExplanations.delete(entry.id);else revealedExplanations.add(entry.id);
+        });
+        reveal.setAttribute('aria-controls',explanation.id);reveal.setAttribute('aria-expanded',String(!explanation.hidden));
+        result.append(reveal,explanation);
+      }
       const verdict=select('채점 결과 수정',[['','자동 판정'],['correct','정답'],['incorrect','오답'],['ungraded','미채점']],g.gradeOverrides?.[entry.id]||'',value=>{
         g.gradeOverrides??={};if(value)g.gradeOverrides[entry.id]=value;else delete g.gradeOverrides[entry.id];save();render();
       });
@@ -592,5 +613,5 @@ export function createIeltsQuestionsUI({getItem,save,status,evidenceForItem=()=>
     mode='solve';render();
     root.querySelector(`[data-question-id="${CSS.escape(questionId)}"]`)?.scrollIntoView({block:'center',behavior:'smooth'});
   }
-  return {render,markSections,focusQuestion,reset:()=>{mode='list';draft=null;editingId=null;pasteText='';pasteResult=null;pasteArticleId=null}};
+  return {render,markSections,focusQuestion,reset:()=>{mode='list';draft=null;editingId=null;pasteText='';pasteResult=null;pasteArticleId=null;revealedExplanations.clear()}};
 }

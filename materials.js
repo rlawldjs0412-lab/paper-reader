@@ -1,4 +1,4 @@
-import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261201-answer-bulk';
+import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261206-answer-explanations';
 import {parseExpressionImport,locateExpressionImport,studyEntryType,isSingleWord} from './expression-import.js?v=20261205-word-lemma';
 const $=selector=>document.querySelector(selector);
 const labels={news:'Passages · 읽기 지문',scripts:'Scripts · 유튜브',essays:'Essays · 모범 에세이'};

@@ -69,6 +69,8 @@
 .ielts-diagram-point{position:absolute;display:grid;place-items:center;width:24px;height:24px;transform:translate(-50%,-50%);border-radius:50%;background:#d64141;color:#fff;font-weight:800;font-size:13px}
 .ielts-result{padding:9px;border-radius:8px;font-size:12px;line-height:1.45}
 .ielts-result p{margin:3px 0;white-space:pre-wrap}
+.ielts-result .ielts-saved-explanation{margin-top:8px;padding:9px;border-radius:7px;background:#fff;color:#242832}
+.ielts-result .ielts-saved-explanation[hidden]{display:none}
 .ielts-result.correct{background:#e6f3e9;color:#215d37}
 .ielts-result.incorrect{background:#fff0e9;color:#8c3929}
 .ielts-result.ungraded{background:#f1f0ec;color:#57575c}
