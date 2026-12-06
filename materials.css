@@ -2,24 +2,19 @@
 #library h1{font:700 clamp(29px,4vw,46px)/1.1 Georgia,serif;color:#f9f8f2}
 #archive-home[hidden],#category-shell[hidden]{display:none!important}
 #archive-home{min-height:650px;padding:8px 4px 12px}
-#open-wordbook.expressions-entry{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;margin:0 0 32px;padding:18px 22px;border:1px solid #77705a;border-radius:16px;background:#292b32;color:#f8f6ef;text-align:left;box-shadow:0 10px 24px #0003;transition:transform .25s ease,background .25s ease}
-#open-wordbook.expressions-entry small,#open-wordbook.expressions-entry strong,#open-wordbook.expressions-entry em{display:block}
-#open-wordbook.expressions-entry small{margin-bottom:5px;color:#e9c855;font-size:10px;font-weight:800;letter-spacing:.17em}
-#open-wordbook.expressions-entry strong{font:700 clamp(23px,3vw,30px)/1.1 Georgia,serif}
-#open-wordbook.expressions-entry em{margin-top:6px;color:#c7c9c6;font-size:12px;font-style:normal}
-#open-wordbook.expressions-entry>span:last-child{color:#e9c855;font-size:25px}
-#open-wordbook.expressions-entry:hover,#open-wordbook.expressions-entry:focus-visible{transform:translateY(-3px);background:#35383f;outline:2px solid #e9c855;outline-offset:2px}
 #archive-home>p{color:#b9c0bb}
 #archive-home .archive-kicker{margin:0 0 13px;color:#e9c855;font-size:12px;font-weight:800;letter-spacing:.18em}
 #archive-home .archive-footnote{margin:28px 0 0;color:#b9c0bb;font-size:13px}
 #library-tabs{display:flex;flex-direction:column;align-items:stretch;margin:32px 0 0;padding:9px 8px 0;isolation:isolate}
 .archive-folder{position:relative;margin:0 0 -14px;border-radius:14px 23px 4px 4px;background:var(--archive-folder-color);color:#fff;box-shadow:0 -3px 10px #0003;transition:transform .3s ease,filter .3s ease}
-.archive-folder:nth-child(1){--archive-folder-color:#324ddd;--tab-left:4%;z-index:1}
-.archive-folder:nth-child(2){--archive-folder-color:#d64141;--tab-left:49%;z-index:2}
-.archive-folder:nth-child(3){--archive-folder-color:#168c7b;--tab-left:18%;z-index:3}
-.archive-folder:nth-child(4){--archive-folder-color:#d99929;--tab-left:62%;z-index:4}
+.archive-folder[data-folder=expressions]{--archive-folder-color:#765388;--tab-left:34%;z-index:1}
+.archive-folder[data-folder=academic]{--archive-folder-color:#324ddd;--tab-left:4%;z-index:2}
+.archive-folder[data-folder=news]{--archive-folder-color:#d64141;--tab-left:49%;z-index:3}
+.archive-folder[data-folder=scripts]{--archive-folder-color:#168c7b;--tab-left:18%;z-index:4}
+.archive-folder[data-folder=essays]{--archive-folder-color:#d99929;--tab-left:62%;z-index:5}
 .archive-folder-main{position:relative;display:flex;align-items:center;width:100%;height:78px;padding:33px 23px 16px;text-align:left;border:0;border-radius:inherit;background:transparent;color:inherit;transition:height .32s ease}
 .archive-folder-tab{position:absolute;left:var(--tab-left);top:-13px;display:block;min-width:105px;max-width:35%;height:30px;padding:5px 14px;border-radius:16px 16px 0 0;background:var(--archive-folder-color);color:#fff;font-size:13px;font-weight:800;line-height:20px;text-align:center;white-space:nowrap}
+.archive-folder[data-folder=expressions] .archive-folder-tab{min-width:155px;max-width:60%}
 .archive-folder-description{max-width:47%;color:#fffbe3;font-size:13px;font-weight:650;line-height:1.4;opacity:0;transform:translateY(5px);transition:opacity .24s ease,transform .24s ease}
 .archive-folder-actions{position:absolute;top:59px;right:23px;display:flex;gap:9px;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .24s ease,visibility .24s ease}
 .archive-folder-actions button{min-width:110px;padding:9px 13px;border:1px solid #ffffffa8;border-radius:999px;background:#ffffff24;color:#fff;font:700 12px/1.3 system-ui}
@@ -50,7 +45,7 @@
 #library #material-form{margin-bottom:0}
 #library #material-form label{color:#263a31}
 #library-empty{grid-column:1/-1;color:#64746b!important}
-@media(prefers-reduced-motion:reduce){.archive-folder,.archive-folder-main,.archive-folder-description,.archive-folder-actions,#open-wordbook.expressions-entry,#library .card{transition:none}}
+@media(prefers-reduced-motion:reduce){.archive-folder,.archive-folder-main,.archive-folder-description,.archive-folder-actions,#library .card{transition:none}}
 #material-form{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin:22px 0}
 #library[data-category=news] #material-form{grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 #library[data-category=news] #material-text{min-height:280px;line-height:1.65}

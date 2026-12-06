@@ -918,7 +918,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     folder.addEventListener('focusin',()=>closeArchiveMenus(folder));
   });
   document.addEventListener('pointerdown',event=>{if(!event.target.closest('#library-tabs'))closeArchiveMenus()});
-  document.querySelectorAll('#library-tabs .archive-folder-actions button').forEach(button=>button.onclick=()=>setCategory(button.dataset.category,button.dataset.action));
+  document.querySelectorAll('#library-tabs .archive-folder-actions button[data-category][data-action]').forEach(button=>button.onclick=()=>setCategory(button.dataset.category,button.dataset.action));
   document.querySelectorAll('#category-actions button').forEach(button=>button.onclick=()=>setCategoryView(button.dataset.categoryView));
   document.querySelectorAll('input[name="essay-origin"]').forEach(radio=>radio.onchange=()=>updateEssayForm(radio.value));
   $('#material-edit-essay-origin').onchange=event=>{$('#material-view').dataset.essayOrigin=event.target.value;$('#essay-edit-count').hidden=event.target.value!=='mine'};
