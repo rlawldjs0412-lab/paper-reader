@@ -367,6 +367,12 @@ header button:not(#brand-home):hover{background:#3b4050}
 #composition-selected{display:flex;gap:7px;flex-wrap:wrap}
 #composition-selected button{font-size:12px}
 .composition-editor{display:grid;gap:9px;padding:14px;border-radius:9px;background:var(--accent-soft)}
+#composition-setup[data-mode=sentence] .composition-editor,#composition-setup[data-mode=sentence] #composition-paragraph-tasks,#composition-setup[data-mode=paragraph] #composition-sentence-actions{display:none}
+#composition-sentence-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:16px;border:1px solid #4c515d;border-radius:16px;background:#242a35}
+#composition-sentence-actions p{width:100%;color:#f6e9be;line-height:1.5}
+#wordbook-view #composition-sentence-start{border-color:#e9c855;background:#e9c855;color:#24232b}
+#wordbook-view #composition-sentence-start:disabled{opacity:.5;cursor:not-allowed}
+#composition-paragraph-tasks{display:grid;gap:10px}
 .composition-editor label,.composition-panel>label{display:grid;gap:5px;font-weight:700}
 .composition-editor textarea,#composition-test-answer{width:100%;padding:10px;border:1px solid #d7d4cc;border-radius:8px;font:inherit;resize:vertical}
 .composition-task{display:grid;gap:5px;padding:10px;border-top:1px solid #e8e3dd}

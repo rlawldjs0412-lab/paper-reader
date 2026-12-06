@@ -643,7 +643,9 @@ function closePractice(){
   $('#practice-listen-answer').hidden=true;
   $('#practice-panel').hidden=true;$('#word-list').hidden=false;$('#word-filters').hidden=false;
   $('#practice-select-mode').hidden=false;
-  practiceQueue=[];practiceSessionCards=[];practiceResult=null;selectedCards.clear();selectingCards=false;renderWordbook();
+  practiceQueue=[];practiceSessionCards=[];practiceResult=null;selectedCards.clear();selectingCards=compositionMode==='sentence';
+  if(compositionMode==='sentence'){$('#composition-setup').hidden=false;$('#wordbook-view').dataset.compositionTesting='false'}
+  renderWordbook();
 }
 function savePracticeDraft(){
   if(!practiceQueue.length)return;
@@ -681,11 +683,12 @@ function savePracticeCard(card){
   else{card.sources[0].item.updatedAt=Date.now();localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()}
 }
 function startSelectedPractice(){
-  const cards=sortCards(allCollectionCards()).filter(card=>selectedCards.has(card.id));
+  const cards=sortCards(allCollectionCards()).filter(card=>selectedCards.has(card.id)&&cardQuestions(card).length);
   practiceQueue=shufflePracticeQuestions(cards.flatMap(card=>cardQuestions(card).map(question=>({card,question}))));
-  if(!practiceQueue.length){status('문제가 있는 카드를 먼저 선택해 주세요.');return}
+  if(!practiceQueue.length){status('선택한 카드에 저장된 문장 문제가 없어요. 문장 문제 일괄 추가로 먼저 저장해 주세요.');return}
   practiceSessionCards=cards;practiceTotal=practiceQueue.length;practiceResult=null;
   $('#word-list').hidden=true;$('#word-filters').hidden=true;$('#practice-panel').hidden=false;
+  if(compositionMode==='sentence'){$('#composition-setup').hidden=true;$('#wordbook-view').dataset.compositionTesting='true'}
   $('#practice-select-mode').hidden=true;$('#practice-start').hidden=true;
   renderPracticeQuestion();
 }
@@ -812,7 +815,11 @@ function saveCompositionSetup(){
 }
 function renderCompositionSelection(){
   const cards=allCollectionCards().filter(card=>selectedCards.has(card.id));
-  $('#composition-count').textContent=cards.length+'개 카드 선택됨';
+  $('#composition-setup').dataset.mode=compositionMode;
+  $('#composition-guide').textContent=compositionMode==='sentence'?'카드를 고른 뒤 저장된 문장 문제를 풀어 봐요. 파트와 카드 종류를 옮겨도 선택은 유지돼요.':'마음에 드는 카드를 골라 봐요. 파트와 단어·표현·문장 탭을 오가도 선택은 그대로 있어요.';
+  const questionCount=cards.reduce((count,card)=>count+cardQuestions(card).length,0);
+  $('#composition-count').textContent=cards.length+'개 카드 선택됨'+(compositionMode==='sentence'?' · 문장 문제 '+questionCount+'개':'');
+  $('#composition-sentence-start').disabled=!cards.length;
   const root=$('#composition-selected');root.replaceChildren();
   for(const card of cards){
     const button=document.createElement('button');button.type='button';button.append(compositionTag(card),document.createTextNode(card.form+' ×'));
@@ -820,7 +827,7 @@ function renderCompositionSelection(){
     button.onclick=()=>{selectedCards.delete(card.id);saveCompositionSetup();renderWordbook()};root.append(button);
   }
   document.querySelectorAll('[data-composition-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.compositionMode===compositionMode)));
-  renderCompositionTasks();
+  if(compositionMode==='paragraph')renderCompositionTasks();
 }
 function renderCompositionTasks(){
   const root=$('#composition-tasks');root.replaceChildren();
@@ -842,6 +849,7 @@ function renderCompositionTasks(){
   }
 }
 function closeComposition({keepDraft=true}={}){
+  if(!$('#practice-panel').hidden)closePractice();
   if(compositionMode&&keepDraft&&!activeCompositionTask)saveCompositionSetup();
   compositionMode=null;activeCompositionTask=null;editingCompositionId=null;selectedCards.clear();selectingCards=false;
   $('#composition-setup').hidden=true;$('#composition-test').hidden=true;$('#word-list').hidden=false;$('#word-filters').hidden=false;
@@ -879,8 +887,11 @@ $('#composition-random-pick').onclick=()=>{
   selectedCards=new Set(picked.map(card=>card.id));saveCompositionSetup();renderWordbook();
 };
 $('#composition-clear').onclick=()=>{selectedCards.clear();saveCompositionSetup();renderWordbook()};
+$('#composition-sentence-add').onclick=()=>$('#practice-add').click();
+$('#composition-sentence-start').onclick=startSelectedPractice;
 $('#composition-english').oninput=saveCompositionSetup;$('#composition-korean').oninput=saveCompositionSetup;
 $('#composition-save').onclick=()=>{
+  if(compositionMode!=='paragraph')return;
   const cards=allCollectionCards().filter(card=>selectedCards.has(card.id));
   const english=$('#composition-english').value.trim(),korean=$('#composition-korean').value.trim();
   const error=validateCompositionTask({mode:compositionMode,cards,english,korean});if(error){status(error);return}
