@@ -58,6 +58,18 @@ export function sentenceAround(text,start,end){
   return text.slice(left,right<0?Math.min(text.length,left+500):right).trim();
 }
 
+export function passageParagraphStarts(text){
+  const body=String(text||'');
+  const starts=[];
+  let cursor=0;
+  for(const part of body.split(/\r?\n[ \t]*\r?\n/)){
+    const start=body.indexOf(part,cursor);
+    if(part.trim())starts.push(start+part.search(/\S/));
+    cursor=start+part.length;
+  }
+  return starts;
+}
+
 export const spokenTextKey=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('en')
   .replace(/['’‘]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
 export const spokenTranscriptMatches=(heard,original)=>!!spokenTextKey(heard)&&spokenTextKey(heard)===spokenTextKey(original);
@@ -497,9 +509,10 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     const root=$('#material-body'),text=current.body||'',revisions=current.category==='essays'&&current.essayOrigin==='mine'?(current.revisions||[]):[],marks=[...(current.expressions||[]).filter(entry=>entry.view!=='clean'),...revisions]
       .filter(entry=>Number.isInteger(entry.start)&&Number.isInteger(entry.end)&&entry.end>entry.start&&text.slice(entry.start,entry.end)===entry.quote);
     const evidence=current.category==='news'?(current.evidenceMarks||[]).filter(entry=>Number.isInteger(entry.start)&&Number.isInteger(entry.end)&&entry.end>entry.start&&text.slice(entry.start,entry.end)===entry.quote):[];
+    const paragraphNumbers=new Map((current.category==='news'?passageParagraphStarts(text):[]).map((start,index)=>[start,index+1]));
     root.replaceChildren();
     const insertions=revisions.filter(entry=>entry.kind==='insertion'&&Number.isInteger(entry.start)&&entry.start>=0&&entry.start<=text.length);
-    const points=[...new Set([0,text.length,...marks.flatMap(entry=>[entry.start,entry.end]),...evidence.flatMap(entry=>[entry.start,entry.end]),...insertions.map(entry=>entry.start)])].sort((a,b)=>a-b);
+    const points=[...new Set([0,text.length,...paragraphNumbers.keys(),...marks.flatMap(entry=>[entry.start,entry.end]),...evidence.flatMap(entry=>[entry.start,entry.end]),...insertions.map(entry=>entry.start)])].sort((a,b)=>a-b);
     const addition=entry=>{
       const span=document.createElement('span');span.className='essay-addition';
       span.dataset.revisionId=entry.id;span.dataset.addition=entry.replacement||'';
@@ -512,6 +525,11 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     };
     for(let i=0;i<points.length-1;i++){
       const start=points[i],end=points[i+1],active=marks.filter(entry=>entry.start<=start&&entry.end>=end);
+      if(paragraphNumbers.has(start)){
+        const number=document.createElement('span');number.className='passage-paragraph-number';
+        number.dataset.number=String(paragraphNumbers.get(start));number.setAttribute('aria-label',`${paragraphNumbers.get(start)}번 문단`);
+        root.append(number);
+      }
       const underlines=evidence.filter(entry=>entry.start<=start&&entry.end>=end).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
       for(const entry of insertions.filter(entry=>entry.start===start))addition(entry);
       let content=document.createTextNode(text.slice(start,end));

@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {groupExpressionSources,expressionFormKey,sameFormAtSelection,sentenceAround,spokenTranscriptMatches} from './materials.js';
+import {groupExpressionSources,expressionFormKey,sameFormAtSelection,sentenceAround,spokenTranscriptMatches,passageParagraphStarts} from './materials.js';
+
+test('passage numbers start at each nonempty paragraph without changing text offsets',()=>{
+  const body='  First paragraph.\nStill first.\n\nSecond paragraph.\n \n  Third paragraph.';
+  assert.deepEqual(passageParagraphStarts(body),[2,body.indexOf('Second'),body.indexOf('Third')]);
+  assert.deepEqual(passageParagraphStarts('One line.\nAnother line.'),[0]);
+  assert.deepEqual(passageParagraphStarts('\n \n'),[]);
+});
 
 test('groups expression examples by study form while preserving each passage quote',()=>{
   const sources=[
