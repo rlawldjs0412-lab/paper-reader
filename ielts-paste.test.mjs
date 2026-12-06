@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseIeltsPaste} from './ielts-paste.js';
-import {gradeIeltsAnswer,parseIeltsAnswerPaste} from './ielts-questions.js';
+import {gradeIeltsAnswer,parseIeltsAnswerPaste,locateIeltsEvidence,applyIeltsAnswerRows} from './ielts-questions.js';
 
 const sample=`[GROUP: TFNG]
 INSTRUCTIONS: Write TRUE, FALSE or NOT GIVEN.
@@ -99,4 +99,23 @@ test('answer paste keeps optional evidence and explanation for reveal after grad
   ]);
   assert.equal(groups[0].items[0].explanation,'');
   assert.equal(parseIeltsAnswerPaste('1 | TRUE | evidence | explanation | extra',groups).errors.length,1);
+});
+
+test('pasting again replaces grading evidence and explanation while keeping draft evidence',()=>{
+  const groups=parseIeltsPaste(sample).groups,entry=groups[0].items[0];
+  const body='A unique evidence sentence. Another supporting sentence.';
+  const news={body,evidenceMarks:[
+    {questionId:entry.id,start:0,end:4,phase:'draft'},
+    {questionId:entry.id,start:10,end:18,phase:'corrected',source:'answer-paste'},
+  ]};
+  entry.evidence='Old evidence.';entry.explanation='Old explanation.';
+  const parsed=parseIeltsAnswerPaste('1 | TRUE | A unique evidence sentence. / Another supporting sentence. | New explanation.',groups);
+  assert.deepEqual(parsed.errors,[]);
+  assert.deepEqual(applyIeltsAnswerRows(news,parsed.rows),{located:2,unmatched:0});
+  assert.equal(entry.explanation,'New explanation.');
+  assert.equal(entry.evidence,'A unique evidence sentence.\nAnother supporting sentence.');
+  assert.equal(news.evidenceMarks.filter(mark=>mark.phase==='draft').length,1);
+  assert.equal(news.evidenceMarks.filter(mark=>mark.phase==='corrected').length,2);
+  assert.equal(news.evidenceMarks.some(mark=>mark.start===10&&mark.end===18),false);
+  assert.deepEqual(locateIeltsEvidence('Repeated. Repeated.','Repeated.').unmatched,[{sentence:'Repeated.',count:2}]);
 });

@@ -18,7 +18,7 @@
 .ielts-paste-preview:empty{display:none}
 .ielts-preview-row{margin:0;padding:8px 10px;border-radius:7px;background:#f7f5f1;font-size:13px}
 .ielts-errors{margin:0;padding-left:22px;color:#a63033;font-size:13px;line-height:1.6}
-.ielts-card,.ielts-solve-group{padding:17px;background:#fff;border:1px solid #dedbd3;border-radius:13px;box-shadow:0 3px 12px #2629340d}
+.ielts-card,.ielts-solve-sheet{padding:17px;background:#fff;border:1px solid #dedbd3;border-radius:13px;box-shadow:0 3px 12px #2629340d}
 .ielts-card p{white-space:pre-wrap;line-height:1.5}
 .ielts-card small{color:#777}
 .ielts-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:12px}
@@ -33,7 +33,9 @@
 .ielts-check input{width:auto!important}
 .ielts-item-top{display:flex;justify-content:space-between;align-items:center}
 .ielts-item-top strong{font-size:14px}
-.ielts-solve-group{display:grid;gap:13px}
+.ielts-solve-sheet{display:grid;gap:13px}
+.ielts-solve-group{display:contents}
+.ielts-solve-group h3{display:none}
 .ielts-instruction{margin:0;white-space:pre-wrap;font-weight:600;line-height:1.55}
 .ielts-option-bank,.ielts-regions{display:flex;flex-wrap:wrap;gap:6px;padding:11px;border:1px solid #e0dcd5;border-radius:10px;background:#faf8f5}
 .ielts-option-bank strong{flex-basis:100%;font-size:13px}
@@ -71,6 +73,23 @@
 .ielts-result p{margin:3px 0;white-space:pre-wrap}
 .ielts-result .ielts-saved-explanation{margin-top:8px;padding:9px;border-radius:7px;background:#fff;color:#242832}
 .ielts-result .ielts-saved-explanation[hidden]{display:none}
+.ielts-summary-sheet{display:grid;gap:0;padding:5px 15px;border:1px solid #dedbd3;border-radius:12px;background:#fff}
+.ielts-summary-item{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5px 9px;padding:12px 0;border-top:1px solid #eee8e0}
+.ielts-summary-item:first-child{border-top:0}
+.ielts-summary-badge{padding:3px 6px;border-radius:5px;font-size:11px;font-weight:700;white-space:nowrap}
+.ielts-summary-badge.correct{background:#e6f3e9;color:#215d37}
+.ielts-summary-badge.incorrect{background:#fff0e9;color:#8c3929}
+.ielts-summary-badge.ungraded{background:#f1f0ec;color:#57575c}
+.ielts-summary-prompt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.ielts-summary-answer,.ielts-summary-evidence{grid-column:1/-1;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.ielts-summary-evidence{color:#66656c}
+.ielts-summary-item .question-evidence-list,.ielts-summary-item>button,.ielts-summary-item>.ielts-saved-explanation,.ielts-summary-review{grid-column:1/-1}
+.ielts-summary-item>button{justify-self:start}
+.ielts-summary-item>.ielts-saved-explanation{margin:0;padding:9px;border-radius:7px;background:#f7f5f1;white-space:pre-wrap;font-size:12px}
+.ielts-summary-item>.ielts-saved-explanation[hidden]{display:none}
+.ielts-summary-review summary{cursor:pointer;color:#66656c;font-size:12px}
+.ielts-summary-review label{display:grid;gap:4px;margin:8px 0;font-size:12px}
+.ielts-summary-review textarea{min-height:72px}
 .ielts-result.correct{background:#e6f3e9;color:#215d37}
 .ielts-result.incorrect{background:#fff0e9;color:#8c3929}
 .ielts-result.ungraded{background:#f1f0ec;color:#57575c}
