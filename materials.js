@@ -1,5 +1,6 @@
 import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261206-question-flow';
-import {parseExpressionImport,locateExpressionImport,studyEntryType,isSingleWord} from './expression-import.js?v=20261205-word-lemma';
+import {parseExpressionImport,locateExpressionImport,studyEntryType,isSingleWord} from './expression-import.js?v=20261207-purpose-practice';
+import {entryPurposes,PURPOSES,PURPOSE_LABELS} from './purpose-tags.js';
 const $=selector=>document.querySelector(selector);
 const labels={news:'Passages · 읽기 지문',scripts:'Scripts · 유튜브',essays:'Essays · 모범 에세이'};
 const folders={
@@ -253,7 +254,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   $('#expression-import-save').onclick=()=>{
     const rows=previewMixedImport();if(!rows)return;
     current.expressions??=[];
-    for(const row of rows)current.expressions.push({id:crypto.randomUUID(),kind:row.kind,studyType:row.kind,quote:row.quote,start:row.start,end:row.end,view:row.view,context:row.context,form:row.form,meaning:row.meaning,memo:'',refined:'',createdAt:Date.now()});
+    for(const row of rows)current.expressions.push({id:crypto.randomUUID(),kind:row.kind,studyType:row.kind,quote:row.quote,start:row.start,end:row.end,view:row.view,context:row.context,form:row.form,meaning:row.meaning,...(row.kind==='word'?{}:{purposes:row.purposes??entryPurposes({},current.category,'expressions'),englishDefinition:row.englishDefinition||''}),memo:'',refined:'',createdAt:Date.now()});
     mixedImportDialog.close();$('#expression-import-paste').value='';
     save();renderExpressions();status(`${rows.length}개를 현재 자료에 저장했어요.`);
   };
@@ -779,6 +780,11 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
           entry.form=value;quote.textContent=value||entry.quote;save();
         },'input'));
         detail.append(input('한국어 뜻·해석',entry.meaning,value=>{entry.meaning=value;meaning.textContent=value||'한국어 뜻·해석 미입력';save()}));
+        if(studyEntryType(entry)!=='words'){
+          const tags=document.createElement('fieldset'),legend=document.createElement('legend');tags.className='purpose-editor';legend.textContent='학습 태그';tags.append(legend);
+          for(const purpose of PURPOSES){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=entryPurposes(entry,current.category,studyEntryType(entry)).includes(purpose);check.onchange=()=>{entry.purposes=PURPOSES.filter(value=>tags.querySelector(`input[data-purpose="${value}"]`)?.checked);save()};check.dataset.purpose=purpose;label.append(check,document.createTextNode(PURPOSE_LABELS[purpose]));tags.append(label)}
+          detail.append(tags,input('영어 뜻풀이',entry.englishDefinition||'',value=>{entry.englishDefinition=value;save()}));
+        }
         const context=document.createElement('p');context.className='material-context';
         appendExpressionExample(context,entry.context||sentenceAround(entry.view==='clean'?revisedEssayText(current.body,current.revisions):current.body,entry.start,entry.end),entry.quote);
         detail.append(context);
@@ -847,7 +853,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     }
     if(saved&&!details.form){updatePendingDuplicate();status('형태를 적어 저장해 주세요.');return false}
     const sourceText=pending.view==='clean'?revisedEssayText(current.body,current.revisions):current.body;
-    const entry={id:crypto.randomUUID(),kind,studyType:kind,...pending,createdAt:Date.now(),context:sentenceAround(sourceText,pending.start,pending.end),form:kind!=='memo'?details.form?.trim()||pending.quote:undefined,meaning:details.meaning||'',memo:'',refined:''};
+    const entry={id:crypto.randomUUID(),kind,studyType:kind,...pending,createdAt:Date.now(),context:sentenceAround(sourceText,pending.start,pending.end),form:kind!=='memo'?details.form?.trim()||pending.quote:undefined,meaning:details.meaning||'',...(kind==='word'||kind==='memo'?{}:{purposes:entryPurposes({},current.category,'expressions'),englishDefinition:''}),memo:'',refined:''};
     current.expressions.push(entry);
     pending=null;window.getSelection()?.removeAllRanges();
     $('#material-selection-actions').hidden=true;updatePendingDuplicate();

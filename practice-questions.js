@@ -85,7 +85,7 @@ export function validateCompositionTask({mode,cards,english,korean}){
 }
 
 export function restorePracticeQueue(draft,cards){
-  const byId=new Map(cards.map(card=>[card.id,card]));
+  const byId=new Map(cards.flatMap(card=>[card.id,...(card.legacyIds||[])].map(id=>[id,card])));
   const queue=(draft?.queue||[]).map(({cardId,questionId})=>{
     const card=byId.get(cardId);
     const question=card?.sources?.flatMap(source=>(source.note||source.entry).practiceQuestions||[]).find(item=>item.id===questionId);
