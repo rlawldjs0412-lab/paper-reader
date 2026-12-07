@@ -8,7 +8,7 @@ import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migra
 import {eligibleCards,parseMiniTask} from './mini-task.js';
 import {dailyWritingPrompt,dailyReadingPrompt,miniTaskPrompt} from './study-prompts.js?v=20261207-zero-questions';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
-import {applyStudyCleanup,mergeStudyCleanup} from './study-cleanup.js?v=20261207-study-cleanup';
+import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>category==='all'?'← Saved Expressions':'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -88,7 +88,10 @@ localStorage.setItem('reader:wordbook',JSON.stringify(wordbook));
 try{papers=JSON.parse(localStorage.getItem('reader:papers'))||[]}catch{papers=[]}
 try{materials=JSON.parse(localStorage.getItem('reader:materials'))||[]}catch{materials=[]}
 let studyCleanup={};try{studyCleanup=JSON.parse(localStorage.getItem('reader:study-cleanup'))||{}}catch{}
-if(applyStudyCleanup({materials,studyCleanup}))localStorage.setItem('reader:materials',JSON.stringify(materials));
+const initialStudyData={materials,studyCleanup};
+const initialCleaned=applyStudyCleanup(initialStudyData)+compactDeletedMaterials(initialStudyData);
+materials=initialStudyData.materials;
+if(initialCleaned)localStorage.setItem('reader:materials',JSON.stringify(materials));
 if(!papers.some(p=>p.id===first.id))papers.unshift(first);
 function savePapers(){localStorage.setItem('reader:papers',JSON.stringify(papers));queueCloudSave()}
 function renderCards(){
@@ -122,7 +125,7 @@ materialUI=createMaterialUI({
   getItems:()=>materials,
   addItem:item=>{materials.push(item);localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()},
   saveItems:()=>{localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave();renderContinuePanel()},
-  deleteItem:id=>{const item=materials.find(value=>value.id===id);if(item){item.deletedAt=Date.now();item.updatedAt=item.deletedAt}localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()},
+  deleteItem:id=>{const item=materials.find(value=>value.id===id);if(item){const deletedAt=Date.now();materials=materials.map(value=>value.id===id?{id,category:value.category,deletedAt,updatedAt:deletedAt}:value)}localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()},
   status,
   translate:translateText,
   speak:speakWord,
@@ -1443,6 +1446,7 @@ function snapshot(){
   migratePurposeTags(data);
   clearOldReadCompletions(data);
   applyStudyCleanup(data);
+  compactDeletedMaterials(data);
   return data;
 }
 function mergeState(remote,local){
@@ -1460,6 +1464,7 @@ function mergeState(remote,local){
     if(!previous||item.updatedAt>=previous.updatedAt)resources.set(item.id,item);
   }
   combined.materials=[...resources.values()];
+  compactDeletedMaterials(combined);
   const tasks=new Map();
   for(const task of [...(remote.compositionTasks||[]),...(local.compositionTasks||[])]){
     const previous=tasks.get(task.id);
@@ -1479,6 +1484,7 @@ function applyState(data){
   migratePurposeTags(data);
   clearOldReadCompletions(data);
   applyStudyCleanup(data);
+  compactDeletedMaterials(data);
   studyCleanup=data.studyCleanup||{};localStorage.setItem('reader:study-cleanup',JSON.stringify(studyCleanup));
   readCompletionResetAt=Number(data.readCompletionResetAt)||0;
   localStorage.setItem('reader:read-completion-reset-at',String(readCompletionResetAt));

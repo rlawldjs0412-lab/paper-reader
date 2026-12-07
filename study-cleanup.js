@@ -33,3 +33,14 @@ export function applyStudyCleanup(data){
   }
   return changed;
 }
+
+export function compactDeletedMaterials(data){
+  if(!Array.isArray(data.materials))return 0;
+  let changed=0;
+  data.materials=data.materials.map(item=>{
+    if(!item.deletedAt)return item;
+    if(Object.keys(item).length>4)changed++;
+    return {id:item.id,category:item.category,deletedAt:item.deletedAt,updatedAt:item.updatedAt};
+  });
+  return changed;
+}
