@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,pickRandomCards,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js';
+import {parsePracticeQuestions,parseReadingQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,pickRandomCards,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js';
+
+test('reading paste keeps separate paraphrase questions for each context',()=>{
+  const parsed=parseReadingQuestions('reduce waste | Cities can [[reduce waste]] by recycling. | Recycling helps cities produce less waste. | Recycling makes cities larger. | Cities need more waste. | Waste cannot be recycled.\nreduce waste | Schools [[reduce waste]] when they reuse paper. | Reusing paper helps schools create less waste. | Paper use grows at school. | Schools stop recycling. | Reusing paper causes more waste.');
+  assert.deepEqual(parsed.errors,[]);
+  assert.equal(parsed.rows.length,2);
+  assert.equal(parsed.rows[0].highlight,'reduce waste');
+  assert.equal(parsed.rows[1].sentence,'Schools reduce waste when they reuse paper.');
+  assert.notEqual(parsed.rows[0].answer,parsed.rows[1].answer);
+  assert.equal(parseReadingQuestions('reduce waste | A | B | C | D | E').errors.length,1);
+});
 
 test('bulk rows attach multiple questions to one saved form',()=>{
   const parsed=parsePracticeQuestions('A is used to calculate B | This formula is used to calculate speed. | 이 공식은 속도를 계산한다.\nA is used to calculate B | This method is used to calculate costs. | 이 방법은 비용을 계산한다.');

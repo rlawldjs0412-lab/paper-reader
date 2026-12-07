@@ -20,7 +20,9 @@ test('paste rejects malformed rows, missing text, repeated positions, and wrong 
   const row=parseExpressionImport('단어 | impact | It has an impact. | impact | 영향').rows;
   assert.equal(locateExpressionImport(row,'It has an effect.').errors.length,1);
   assert.equal(locateExpressionImport(row,'It has an impact. It has an impact.').errors.length,1);
-  assert.equal(locateExpressionImport(row,'It has an impact.','annotated',[{kind:'word',quote:'impact',form:'impact',start:10,end:16}]).errors.length,1);
+  const duplicate=locateExpressionImport(row,'It has an impact.','annotated',[{kind:'word',quote:'impact',form:'impact',start:10,end:16}]);
+  assert.deepEqual(duplicate.errors,[]);
+  assert.equal(duplicate.located[0].duplicate.form,'impact');
   assert.equal(locateExpressionImport(row,'It has an effect.','clean').errors[0].includes('수정본'),true);
 });
 

@@ -7,6 +7,10 @@ export function normalizePurposes(value){
   return PURPOSES.filter(purpose=>items.includes(purpose));
 }
 
+export function mergePurposeTags(existing,incoming){
+  return normalizePurposes([...(existing||[]),...(incoming||[])]);
+}
+
 export function parsePurposeTags(value){
   if(!String(value||'').trim())return [];
   const tokens=String(value).toLowerCase().split(/[,;/]+/).map(part=>part.trim());
@@ -38,6 +42,7 @@ export function migratePurposeTags(data){
   let count=0;
   for(const item of data.materials||[]){
     for(const entry of item.expressions||[]){
+      if('englishDefinition' in entry){delete entry.englishDefinition;count++}
       const type=entry.kind==='memo'||entry.kind==='revision'?null:entry.kind==='sentence'||entry.kind==='mimic'?'sentences':entry.kind==='word'||entry.kind==='expression'&&entry.studyType!=='expression'&&/^[\p{L}-]+$/u.test(entry.quote||'')?'words':'expressions';
       if(type==='words'){if('purposes' in entry){delete entry.purposes;count++}continue}
       if(!type)continue;
@@ -46,6 +51,7 @@ export function migratePurposeTags(data){
   }
   for(const [id,notes] of Object.entries(data.notes||{})){
     for(const note of notes){
+      if('englishDefinition' in note){delete note.englishDefinition;count++}
       if(note.type==='word'){if('purposes' in note){delete note.purposes;count++}continue}
       if(!['expression','sentence'].includes(note.type)||Array.isArray(note.purposes))continue;
       note.purposes=['read'];count++;

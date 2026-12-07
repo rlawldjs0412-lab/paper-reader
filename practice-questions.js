@@ -2,6 +2,23 @@ import {cardMetric,cardLastStudiedAt} from './study-sort.js';
 
 export const practiceKey=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('en');
 
+export function parseReadingQuestions(text){
+  const rows=[],errors=[];
+  String(text||'').split(/\r?\n/).forEach((line,index)=>{
+    if(!line.trim())return;
+    const parts=line.split(line.includes('\t')?'\t':'|').map(part=>part.trim());
+    if(parts.length!==6||parts.some(part=>!part)){
+      errors.push(`${index+1}행: 표현 형태 | [[밑줄 부분]]이 있는 영어 문장 | 같은 뜻의 문장 | 오답1 | 오답2 | 오답3 순서로 적어 주세요.`);return;
+    }
+    const marked=[...parts[1].matchAll(/\[\[([^\[\]]+)\]\]/g)];
+    if(marked.length!==1){errors.push(`${index+1}행: 영어 문장에서 밑줄 칠 부분을 [[ ]]로 한 번 표시해 주세요.`);return}
+    if(new Set(parts.slice(2).map(practiceKey)).size!==4){errors.push(`${index+1}행: 정답과 오답 문장 4개가 서로 달라야 해요.`);return}
+    rows.push({line:index+1,form:parts[0],sentence:parts[1].replace(/\[\[|\]\]/g,''),highlight:marked[0][1],answer:parts[2],options:parts.slice(2)});
+  });
+  if(!rows.length&&!errors.length)errors.push('붙여넣을 문제가 없어요.');
+  return {rows,errors};
+}
+
 // One question per line: saved form | English sentence | Korean translation.
 // Tabs work too, so rows copied from a spreadsheet can be pasted unchanged.
 export function parsePracticeQuestions(text){

@@ -1,6 +1,6 @@
 import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261206-question-flow';
 import {parseExpressionImport,locateExpressionImport,studyEntryType,isSingleWord} from './expression-import.js?v=20261207-purpose-practice';
-import {entryPurposes,PURPOSES,PURPOSE_LABELS} from './purpose-tags.js';
+import {entryPurposes,PURPOSES,PURPOSE_LABELS,mergePurposeTags} from './purpose-tags.js';
 const $=selector=>document.querySelector(selector);
 const labels={news:'Passages · 읽기 지문',scripts:'Scripts · 유튜브',essays:'Essays · 모범 에세이'};
 const folders={
@@ -201,7 +201,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   evidencePicker.innerHTML='<label for="evidence-number">문제 번호</label><input id="evidence-number" type="number" min="1" step="1" inputmode="numeric" placeholder="예: 3"><span id="evidence-number-hint"></span><button id="evidence-save" type="button">근거 밑줄 저장</button>';
   $('#material-selection-actions').append(evidencePicker);
   const expressionDialog=document.createElement('dialog');expressionDialog.id='expression-form-dialog';
-  expressionDialog.innerHTML='<form><h2>표현 저장</h2><p>본문에서 선택한 말은 예문에 남고, 표현 형태는 모음집의 제목이 돼요.</p><label>표현 형태<input name="form" required placeholder="예: A is used to calculate B"></label><label>한국어 뜻<input name="meaning" required placeholder="예: A는 B를 계산하는 데 쓰인다"></label><div class="expression-example"><strong>본문 예문</strong><p></p></div><p class="expression-form-match" hidden></p><div class="expression-form-actions"><button type="button" data-cancel>취소</button><button type="submit">저장</button></div></form>';
+  expressionDialog.innerHTML='<form><h2>표현 저장</h2><p>본문에서 선택한 말은 예문에 남고, 표현 형태는 모음집의 제목이 돼요.</p><label>표현 형태<input name="form" required placeholder="예: A is used to calculate B"></label><label>한국어 뜻<input name="meaning" required placeholder="예: A는 B를 계산하는 데 쓰인다"></label><fieldset class="purpose-editor"><legend>학습 태그</legend><label><input type="checkbox" name="purpose" value="read">to read</label><label><input type="checkbox" name="purpose" value="write">to write</label><label><input type="checkbox" name="purpose" value="speak">to speak</label></fieldset><div class="expression-example"><strong>본문 예문</strong><p></p></div><p class="expression-form-match" hidden></p><div class="expression-form-actions"><button type="button" data-cancel>취소</button><button type="submit">저장</button></div></form>';
   document.body.append(expressionDialog);
   const expressionFormInput=expressionDialog.querySelector('[name="form"]'),expressionMeaningInput=expressionDialog.querySelector('[name="meaning"]');
   let formKind='expression';
@@ -217,6 +217,8 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     expressionFormInput.placeholder=word?'예: car':sentence?'예: Once A is formed, it is difficult to B':'예: A is used to calculate B';
     const sourceText=pending.view==='clean'?revisedEssayText(current.body,current.revisions):current.body;
     expressionFormInput.value=newForm?'':pending.quote.trim();expressionMeaningInput.value='';
+    for(const checkbox of expressionDialog.querySelectorAll('[name="purpose"]'))checkbox.checked=!word&&entryPurposes({},current.category,'expressions').includes(checkbox.value);
+    expressionDialog.querySelector('.purpose-editor').hidden=word;
     const example=expressionDialog.querySelector('.expression-example p');example.replaceChildren();
     appendExpressionExample(example,sentenceAround(sourceText,pending.start,pending.end),pending.quote);
     updateExpressionMatch();expressionDialog.showModal();expressionFormInput.focus();expressionFormInput.select();
@@ -224,7 +226,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   function updateExpressionMatch(){
     const matched=matchingForm(expressionFormKey(expressionFormInput.value),formKind);
     const hint=expressionDialog.querySelector('.expression-form-match');hint.hidden=!matched;
-    hint.textContent=matched?'이미 저장된 형태예요. 이 본문 문장을 예문으로 추가해요.':'';
+    hint.textContent=matched?'이미 저장된 형태예요. 같은 위치라면 새 태그만 추가하고, 다른 문장이라면 예문을 추가해요.':'';
     if(matched&&!expressionMeaningInput.value.trim())expressionMeaningInput.value=matched.meaning||'';
   }
   expressionFormInput.addEventListener('input',updateExpressionMatch);
@@ -233,7 +235,8 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     event.preventDefault();const form=expressionFormInput.value.trim(),meaning=expressionMeaningInput.value.trim();
     if(!form||!meaning)return;
     if(formKind==='word'&&!isSingleWord(form)){status('원형에는 단어 하나를 적어 주세요.');expressionFormInput.focus();return}
-    if(saveSelection(formKind,{form,meaning}))expressionDialog.close();
+    const purposes=[...expressionDialog.querySelectorAll('[name="purpose"]:checked')].map(input=>input.value);
+    if(saveSelection(formKind,{form,meaning,purposes}))expressionDialog.close();
   };
   const mixedImportDialog=$('#expression-import');
   function previewMixedImport(){
@@ -254,9 +257,19 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   $('#expression-import-save').onclick=()=>{
     const rows=previewMixedImport();if(!rows)return;
     current.expressions??=[];
-    for(const row of rows)current.expressions.push({id:crypto.randomUUID(),kind:row.kind,studyType:row.kind,quote:row.quote,start:row.start,end:row.end,view:row.view,context:row.context,form:row.form,meaning:row.meaning,...(row.kind==='word'?{}:{purposes:row.purposes??entryPurposes({},current.category,'expressions'),englishDefinition:row.englishDefinition||''}),memo:'',refined:'',createdAt:Date.now()});
+    let added=0,tagged=0;
+    for(const row of rows){
+      if(row.duplicate){
+        if(row.kind!=='word'){
+          const merged=mergePurposeTags(entryPurposes(row.duplicate,current.category,'expressions'),row.purposes??entryPurposes({},current.category,'expressions'));
+          if(merged.length>entryPurposes(row.duplicate,current.category,'expressions').length){row.duplicate.purposes=merged;tagged++}
+        }
+        continue;
+      }
+      current.expressions.push({id:crypto.randomUUID(),kind:row.kind,studyType:row.kind,quote:row.quote,start:row.start,end:row.end,view:row.view,context:row.context,form:row.form,meaning:row.meaning,...(row.kind==='word'?{}:{purposes:row.purposes??entryPurposes({},current.category,'expressions')}),memo:'',refined:'',createdAt:Date.now()});added++;
+    }
     mixedImportDialog.close();$('#expression-import-paste').value='';
-    save();renderExpressions();status(`${rows.length}개를 현재 자료에 저장했어요.`);
+    if(added||tagged)save();renderExpressions();status(`${added}개 저장 · 기존 카드 ${tagged}개에 태그 추가`);
   };
   $('#expression-import-open').onclick=()=>{
     if(!current)return;
@@ -783,7 +796,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
         if(studyEntryType(entry)!=='words'){
           const tags=document.createElement('fieldset'),legend=document.createElement('legend');tags.className='purpose-editor';legend.textContent='학습 태그';tags.append(legend);
           for(const purpose of PURPOSES){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=entryPurposes(entry,current.category,studyEntryType(entry)).includes(purpose);check.onchange=()=>{entry.purposes=PURPOSES.filter(value=>tags.querySelector(`input[data-purpose="${value}"]`)?.checked);save()};check.dataset.purpose=purpose;label.append(check,document.createTextNode(PURPOSE_LABELS[purpose]));tags.append(label)}
-          detail.append(tags,input('영어 뜻풀이',entry.englishDefinition||'',value=>{entry.englishDefinition=value;save()}));
+          detail.append(tags);
         }
         const context=document.createElement('p');context.className='material-context';
         appendExpressionExample(context,entry.context||sentenceAround(entry.view==='clean'?revisedEssayText(current.body,current.revisions):current.body,entry.start,entry.end),entry.quote);
@@ -848,12 +861,18 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     const existingForm=details.form?matchingForm(expressionFormKey(details.form),kind):null;
     current.expressions??=[];
     const saved=kind==='memo'?null:findSaved(kind==='word'||kind==='expression'?'term':'sentence',pending.quote);
-    if(kind!=='memo'&&current.expressions.some(entry=>sameFormAtSelection(entry,kind,pending,details.form))){
-      status('이 위치에 같은 형태가 이미 저장되어 있어요. 다른 형태를 적어 주세요.');return false;
+    const duplicate=kind==='memo'?null:current.expressions.find(entry=>sameFormAtSelection(entry,kind,pending,details.form));
+    if(duplicate){
+      const before=entryPurposes(duplicate,current.category,studyEntryType(duplicate));
+      const merged=mergePurposeTags(before,details.purposes??entryPurposes({},current.category,'expressions'));
+      pending=null;window.getSelection()?.removeAllRanges();$('#material-selection-actions').hidden=true;
+      if(merged.length>before.length){duplicate.purposes=merged;save();renderExpressions(duplicate.id);status('기존 카드에 새 학습 태그를 추가했어요.');}
+      else status('이미 저장된 카드와 학습 태그예요.');
+      return true;
     }
     if(saved&&!details.form){updatePendingDuplicate();status('형태를 적어 저장해 주세요.');return false}
     const sourceText=pending.view==='clean'?revisedEssayText(current.body,current.revisions):current.body;
-    const entry={id:crypto.randomUUID(),kind,studyType:kind,...pending,createdAt:Date.now(),context:sentenceAround(sourceText,pending.start,pending.end),form:kind!=='memo'?details.form?.trim()||pending.quote:undefined,meaning:details.meaning||'',...(kind==='word'||kind==='memo'?{}:{purposes:entryPurposes({},current.category,'expressions'),englishDefinition:''}),memo:'',refined:''};
+    const entry={id:crypto.randomUUID(),kind,studyType:kind,...pending,createdAt:Date.now(),context:sentenceAround(sourceText,pending.start,pending.end),form:kind!=='memo'?details.form?.trim()||pending.quote:undefined,meaning:details.meaning||'',...(kind==='word'||kind==='memo'?{}:{purposes:details.purposes??entryPurposes({},current.category,'expressions')}),memo:'',refined:''};
     current.expressions.push(entry);
     pending=null;window.getSelection()?.removeAllRanges();
     $('#material-selection-actions').hidden=true;updatePendingDuplicate();

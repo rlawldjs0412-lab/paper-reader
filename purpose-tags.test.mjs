@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {entryPurposes,cardPurposes,setCardPurposes,migratePurposeTags,parsePurposeTags} from './purpose-tags.js';
+import {entryPurposes,cardPurposes,setCardPurposes,migratePurposeTags,parsePurposeTags,mergePurposeTags} from './purpose-tags.js';
+
+test('saving a second purpose merges tags without duplicates',()=>{
+  assert.deepEqual(mergePurposeTags(['read'],['read','write']),['read','write']);
+  assert.deepEqual(mergePurposeTags(['read','write'],['read']),['read','write']);
+});
 
 test('existing expressions inherit their source purpose while words stay untagged',()=>{
   const data={materials:[
@@ -23,4 +28,10 @@ test('a grouped card can have overlapping purposes and edit them together',()=>{
   assert.deepEqual(entryPurposes({purposes:[]},'news','expressions'),[]);
   assert.deepEqual(parsePurposeTags('to read, to write'),['read','write']);
   assert.equal(parsePurposeTags('to sing'),null);
+});
+
+test('old card-level English definitions are removed during migration',()=>{
+  const data={materials:[{category:'news',expressions:[{kind:'expression',studyType:'expression',quote:'reduce waste',purposes:['read'],englishDefinition:'to create less waste'}]}],notes:{}};
+  assert.equal(migratePurposeTags(data),1);
+  assert.equal('englishDefinition' in data.materials[0].expressions[0],false);
 });

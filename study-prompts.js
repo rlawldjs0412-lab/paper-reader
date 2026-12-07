@@ -2,9 +2,17 @@ import {cardMetric} from './study-sort.js';
 import {cardPurposes,PURPOSE_LABELS} from './purpose-tags.js';
 
 export function dailyWritingPrompt(cards){
-  const fresh=cards.filter(card=>card.type!=='words'&&cardMetric(card,'practiceCompletions')===0);
+  const fresh=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes('write')&&cardMetric(card,'practiceCompletions')===0);
   const lines=fresh.map(card=>`${card.form} (${cardPurposes(card).map(purpose=>PURPOSE_LABELS[purpose]).join(', ')})`);
-  return `다음 표현·문장마다 영작할 문장 2개씩 만들어줘. 복붙 형식: 표현 형태 | 영어 문장 | 한국어 번역\n\n${lines.join('\n')}`;
+  return `다음 to write 표현·문장마다 영작할 문장 2개씩 만들어줘. 복붙 형식: 표현 형태 | 영어 문장 | 한국어 번역\n\n${lines.join('\n')}`;
+}
+
+export function dailyReadingPrompt(cards){
+  const lines=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes('read')).map(card=>{
+    const example=card.sources.map(source=>(source.note||source.entry).context||(source.note||source.entry).quote).find(Boolean)||'';
+    return `${card.form} | ${example}`;
+  });
+  return `다음 to read 표현마다 독해 문제 2개씩 만들어줘. 복붙 형식: 표현 형태 | [[밑줄 부분]]이 있는 영어 문장 | 같은 뜻의 문장 | 오답1 | 오답2 | 오답3\n\n${lines.join('\n')}`;
 }
 
 export function miniTaskPrompt(purpose,cards){
