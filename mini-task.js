@@ -2,15 +2,13 @@ import {cardMetric,cardLastStudiedAt} from './study-sort.js';
 import {cardPurposes} from './purpose-tags.js';
 
 const KOREA_OFFSET=9*60*60*1000;
-// Weekly tracking starts with the week this feature was introduced; older cards have no prior mini-task obligation.
-export const MINI_COVERAGE_START=Date.UTC(2026,11,6,15);
 export function koreaWeekStart(now=Date.now()){
   const local=new Date(now+KOREA_OFFSET);
   const daysFromMonday=(local.getUTCDay()+6)%7;
   return Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate()-daysFromMonday)-KOREA_OFFSET;
 }
 
-export function weeklyMiniCoverage(cards,tasks,purpose,now=Date.now(),trackingStart=MINI_COVERAGE_START){
+export function weeklyMiniCoverage(cards,tasks,purpose,now=Date.now()){
   const weekStart=koreaWeekStart(now),completedAt=new Map();
   for(const task of tasks){
     if(task.purpose!==purpose)continue;
@@ -23,7 +21,6 @@ export function weeklyMiniCoverage(cards,tasks,purpose,now=Date.now(),trackingSt
   for(const card of relevant){
     const dates=card.sources.map(source=>Number((source.note||source.entry)?.createdAt||source.item?.createdAt)||0).filter(Boolean);
     const addedAt=dates.length?Math.min(...dates):0;
-    if(addedAt<trackingStart)continue;
     const done=[card.id,...(card.legacyIds||[])].some(id=>(completedAt.get(id)||0)>=addedAt&&(completedAt.get(id)||0)>0);
     if(addedAt>=weekStart){addedThisWeek++;if(done)coveredThisWeek++}
     if(!done){pendingIds.add(card.id);if(addedAt<weekStart)carryover++}

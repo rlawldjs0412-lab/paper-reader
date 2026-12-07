@@ -5,7 +5,7 @@ import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} fro
 import {studyEntryType,parseExpressionImport,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261207-reading-paraphrase';
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags} from './purpose-tags.js';
-import {eligibleCards,parseMiniTask,weeklyMiniCoverage} from './mini-task.js?v=20261207-weekly-mini-start';
+import {eligibleCards,parseMiniTask,weeklyMiniCoverage} from './mini-task.js?v=20261207-weekly-carryover';
 import {dailyWritingPrompt,dailyReadingPrompt,miniTaskPrompt} from './study-prompts.js?v=20261207-zero-questions';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
