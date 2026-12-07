@@ -32,7 +32,9 @@ test('weekly coverage counts completed tasks, carries unfinished cards, and allo
   assert.equal(coverage.coveredThisWeek,1);
   assert.equal(coverage.carryover,0);
   assert.deepEqual([...coverage.pendingIds],['fresh']);
-  assert.equal(weeklyMiniCoverage([older,fresh,done],[],'read',monday+5000).carryover,1);
+  const pending=weeklyMiniCoverage([older,fresh,done],[],'read',monday+5000);
+  assert.equal(pending.carryover,1);
+  assert.deepEqual([...pending.carryoverIds],['older']);
 });
 
 test('grouped card coverage recognizes a legacy card id',()=>{

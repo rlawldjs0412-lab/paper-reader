@@ -17,15 +17,15 @@ export function weeklyMiniCoverage(cards,tasks,purpose,now=Date.now()){
     for(const id of task.cardIds||task.cards?.map(card=>card.id)||[])completedAt.set(id,Math.max(completedAt.get(id)||0,latest));
   }
   const relevant=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes(purpose));
-  const pendingIds=new Set();let addedThisWeek=0,coveredThisWeek=0,carryover=0;
+  const pendingIds=new Set(),carryoverIds=new Set();let addedThisWeek=0,coveredThisWeek=0,carryover=0;
   for(const card of relevant){
     const dates=card.sources.map(source=>Number((source.note||source.entry)?.createdAt||source.item?.createdAt)||0).filter(Boolean);
     const addedAt=dates.length?Math.min(...dates):0;
     const done=[card.id,...(card.legacyIds||[])].some(id=>(completedAt.get(id)||0)>=addedAt&&(completedAt.get(id)||0)>0);
     if(addedAt>=weekStart){addedThisWeek++;if(done)coveredThisWeek++}
-    if(!done){pendingIds.add(card.id);if(addedAt<weekStart)carryover++}
+    if(!done){pendingIds.add(card.id);if(addedAt<weekStart){carryover++;carryoverIds.add(card.id)}}
   }
-  return {weekStart,addedThisWeek,coveredThisWeek,carryover,remaining:pendingIds.size,pendingIds};
+  return {weekStart,addedThisWeek,coveredThisWeek,carryover,remaining:pendingIds.size,pendingIds,carryoverIds};
 }
 
 export function eligibleCards(cards,{purpose,source='all',mode='all'}={}){

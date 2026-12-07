@@ -5,7 +5,7 @@ import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} fro
 import {studyEntryType,parseExpressionImport,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261207-reading-paraphrase';
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags} from './purpose-tags.js';
-import {eligibleCards,parseMiniTask,weeklyMiniCoverage} from './mini-task.js?v=20261207-weekly-carryover';
+import {eligibleCards,parseMiniTask,weeklyMiniCoverage} from './mini-task.js?v=20261207-carryover-first';
 import {dailyWritingPrompt,dailyReadingPrompt,miniTaskPrompt} from './study-prompts.js?v=20261207-zero-questions';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
@@ -795,7 +795,7 @@ learningHub.innerHTML=`<div class="learning-head"><div><small>YOUR LITTLE STUDY 
 let learningMode=null,learningStep='setup',learningQueue=[],learningSessionCards=[],learningActiveTask=null,learningRecognition=null,learningTimer=null,learningSeconds=120;
 const learningDraftKey='reader:learning-draft';
 const learningEl=id=>learningHub.querySelector('#'+id);
-learningEl('learning-pick-mode').prepend(new Option('이번 주 남은 표현 우선','weekly'));
+learningEl('learning-pick-mode').prepend(new Option('이월 표현부터 뽑기','weekly'));
 const weeklyProgress=document.createElement('p');weeklyProgress.id='learning-weekly-progress';weeklyProgress.hidden=true;learningEl('learning-available').before(weeklyProgress);
 function selectedLearningCards(){return allCollectionCards().filter(card=>[card.id,...(card.legacyIds||[])].some(id=>selectedCards.has(id))&&cardPurposes(card).includes(collectionPurpose))}
 function saveLearningDraft(){
@@ -895,8 +895,12 @@ learningEl('learning-random').onclick=()=>{
   const pool=eligibleCards(allCards,{purpose:collectionPurpose,source:$('#source-filter').value,mode});
   const count=Number(learningEl('learning-count').value);
   if(!Number.isInteger(count)||count<1||count>pool.length){status('카드 개수는 1부터 '+pool.length+' 사이로 적어 주세요.');return}
-  const pending=mode==='weekly'?weeklyMiniCoverage(allCards,miniTasks,collectionPurpose).pendingIds:null;
-  const picked=mode==='review'?pool.slice(0,count):pending?[...shufflePracticeQuestions(pool.filter(card=>pending.has(card.id))),...shufflePracticeQuestions(pool.filter(card=>!pending.has(card.id)))].slice(0,count):shufflePracticeQuestions(pool).slice(0,count);
+  const coverage=mode==='weekly'?weeklyMiniCoverage(allCards,miniTasks,collectionPurpose):null;
+  const picked=mode==='review'?pool.slice(0,count):coverage?[
+    ...shufflePracticeQuestions(pool.filter(card=>coverage.carryoverIds.has(card.id))),
+    ...shufflePracticeQuestions(pool.filter(card=>coverage.pendingIds.has(card.id)&&!coverage.carryoverIds.has(card.id))),
+    ...shufflePracticeQuestions(pool.filter(card=>!coverage.pendingIds.has(card.id)))
+  ].slice(0,count):shufflePracticeQuestions(pool).slice(0,count);
   selectedCards=new Set(picked.map(card=>card.id));renderWordbook();saveLearningDraft();
 };
 learningEl('learning-clear').onclick=()=>{selectedCards.clear();renderWordbook();saveLearningDraft()};
