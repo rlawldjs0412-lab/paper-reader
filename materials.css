@@ -473,7 +473,7 @@ header button:not(#brand-home):hover{background:#3b4050}
 .purpose-badges span[data-purpose=write]{background:#f5e6d5;color:#895c35}
 .purpose-badges span[data-purpose=speak]{background:#ddf0e9;color:#367366}
 .source-badges span{background:#f1f0ed;color:#6b6b72}
-.purpose-example{padding:10px 12px;border-left:3px solid #c8b58e;border-radius:7px;background:#f7f5ef;line-height:1.5}
+.purpose-example{min-width:0;overflow:hidden;padding:8px 10px;border-left:3px solid #c8b58e;border-radius:7px;background:#f7f5ef;line-height:1.4;text-overflow:ellipsis;white-space:nowrap}
 .purpose-edit-toggle{justify-self:start;padding:7px 11px;border:1px solid #d6c9b8;border-radius:9px;background:#fffaf0;color:#765c3b}
 .purpose-card-editor{display:grid;gap:9px;padding:12px;border:1px solid #dfd4c4;border-radius:12px;background:#fffaf1}
 .purpose-card-checks{display:flex;gap:10px;flex-wrap:wrap}
