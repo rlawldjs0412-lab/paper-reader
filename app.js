@@ -1,12 +1,12 @@
 import * as pdfjs from './pdf.min.mjs';
 import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261207-reading-paraphrase';
-import {practiceKey,parsePracticeQuestions,parseReadingQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js?v=20261207-reading-questions';
+import {practiceKey,groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js?v=20261207-unified-cards';
 import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
 import {studyEntryType,parseExpressionImport,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261207-reading-paraphrase';
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags} from './purpose-tags.js';
 import {eligibleCards,parseMiniTask} from './mini-task.js';
-import {dailyWritingPrompt,dailyReadingPrompt,miniTaskPrompt} from './study-prompts.js?v=20261207-form-only';
+import {dailyWritingPrompt,dailyReadingPrompt,miniTaskPrompt} from './study-prompts.js?v=20261207-unified-cards';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
@@ -377,14 +377,8 @@ function collectionCards(type=collectionType,category=collectionCategory){
   return groupExpressionSources(entries).map(group=>({id:materialCardId(category,type,group.form),category,type,form:group.form,forms:group.sources.map(({entry})=>entry.form||entry.quote),sources:group.sources,entry:group.sources[0]?.entry,paper:false}));
 }
 function allCollectionCards(){
-  const groups=new Map();
-  for(const card of ['academic','news','scripts','essays'].flatMap(category=>['words','expressions','sentences'].flatMap(type=>collectionCards(type,category)))){
-    const key=card.type+'|'+expressionFormKey(card.form);
-    const previous=groups.get(key);
-    if(previous){previous.sources.push(...card.sources);previous.forms.push(...(card.forms||[card.form]));previous.legacyIds.push(card.id)}
-    else groups.set(key,{...card,id:'global:'+key,sources:[...card.sources],forms:[...(card.forms||[card.form])],legacyIds:[card.id]});
-  }
-  return [...groups.values()];
+  const cards=['academic','news','scripts','essays'].flatMap(category=>['words','expressions','sentences'].flatMap(type=>collectionCards(type,category)));
+  return groupCollectionCards(cards,expressionFormKey);
 }
 function cardQuestions(card){return card.sources.flatMap(source=>(source.note||source.entry).practiceQuestions||[])}
 function cardReadingQuestions(card){return card.sources.flatMap(source=>(source.note||source.entry).readingQuestions||[])}
@@ -448,8 +442,7 @@ function saveCardDetails(card,fields){
 function renderPurposeCollection(){
   const root=$('#word-list'),query=$('#word-search').value.trim().toLocaleLowerCase('en');
   const source=$('#source-filter').value;
-  const type=collectionPurpose==='words'?'words':collectionType;
-  const all=allCollectionCards().filter(card=>card.type===type&&
+  const all=allCollectionCards().filter(card=>(collectionPurpose==='words'?card.type==='words':card.type!=='words')&&
     (collectionPurpose==='words'||cardPurposes(card).includes(collectionPurpose)));
   const shown=sortCards(all.filter(card=>(source==='all'||card.sources.some(item=>(item.item?.category||'academic')===source))&&
     (!favoriteOnly||favorites[card.id]?.value||card.sources.some(item=>favorites[item.entry?'material:'+item.entry.id:item.note?.type==='sentence'?'sentence:'+item.note.id:item.note?.type==='expression'?'pdf-expression:'+practiceKey(item.note.form||item.note.quote):practiceKey(item.note?.form||item.note?.quote)]?.value))&&
@@ -494,7 +487,7 @@ function renderPurposeCollection(){
 function renderWordbook(){
   $('#wordbook-view').dataset.purpose=collectionPurpose;
   for(const tab of document.querySelectorAll('#purpose-tabs button')){const active=tab.dataset.purpose===collectionPurpose;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active))}
-  for(const tab of document.querySelectorAll('#collection-type-tabs button')){const active=tab.dataset.collectionType===collectionType;tab.classList.toggle('active',active);tab.hidden=collectionPurpose==='words'?tab.dataset.collectionType!=='words':tab.dataset.collectionType==='words';tab.setAttribute('aria-selected',String(active))}
+  $('#collection-type-tabs').hidden=true;
   $('#source-filter').value=collectionCategory;
   $('#home').textContent=folderBackLabel('all');
   $('#favorite-filter').textContent=favoriteOnly?'★ 즐겨찾기만':'☆ 즐겨찾기만';
@@ -728,7 +721,7 @@ $('#practice-next').onclick=()=>{
 };
 $('#practice-close').onclick=closePractice;
 function previewPracticeImport(){
-  const parsed=parsePracticeQuestions($('#practice-paste').value),matched=matchPracticeQuestions(parsed.rows,allCollectionCards(),collectionCategory);
+  const parsed=parsePracticeQuestions($('#practice-paste').value),matched=matchPracticeQuestions(parsed.rows,allCollectionCards(),collectionCategory,{purpose:'write'});
   const errors=[...parsed.errors,...matched.errors,...matched.matches.filter(row=>!cardPurposes(row.card).includes('write')).map(row=>`${row.line}행: to write 태그가 없는 카드예요.`)],preview=$('#practice-preview');
   preview.replaceChildren();
   if(errors.length){preview.textContent=errors.join('\n');$('#practice-import-save').disabled=true;return null}
@@ -765,7 +758,7 @@ readingDialog.querySelector('#reading-copy').onclick=async()=>{
 readingDialog.querySelector('#reading-close').onclick=()=>readingDialog.close();
 readingDialog.querySelector('#reading-save').onclick=()=>{
   const parsed=parseReadingQuestions(readingDialog.querySelector('#reading-paste').value);
-  const matched=matchPracticeQuestions(parsed.rows,allCollectionCards(),collectionCategory);
+  const matched=matchPracticeQuestions(parsed.rows,allCollectionCards(),collectionCategory,{purpose:'read'});
   const errors=[...parsed.errors,...matched.errors,...matched.matches.filter(row=>!cardPurposes(row.card).includes('read')).map(row=>`${row.line}행: to read 태그가 없는 카드예요.`)];
   if(errors.length){readingDialog.querySelector('#reading-preview').textContent=errors.join('\n');return}
   for(const row of matched.matches){
@@ -797,7 +790,7 @@ learningHub.innerHTML=`<div class="learning-head"><div><small>YOUR LITTLE STUDY 
 let learningMode=null,learningStep='setup',learningQueue=[],learningSessionCards=[],learningActiveTask=null,learningRecognition=null,learningTimer=null,learningSeconds=120;
 const learningDraftKey='reader:learning-draft';
 const learningEl=id=>learningHub.querySelector('#'+id);
-function selectedLearningCards(){return allCollectionCards().filter(card=>selectedCards.has(card.id)&&cardPurposes(card).includes(collectionPurpose))}
+function selectedLearningCards(){return allCollectionCards().filter(card=>[card.id,...(card.legacyIds||[])].some(id=>selectedCards.has(id))&&cardPurposes(card).includes(collectionPurpose))}
 function saveLearningDraft(){
   if(!learningMode)return;
   if(learningStep==='setup'&&!selectedCards.size&&!learningActiveTask){clearDraft(learningDraftKey);return}
@@ -820,13 +813,14 @@ function openLearningHub(mode,draft=null){
   learningMode=mode;learningStep='setup';learningActiveTask=null;
   collectionPurpose=draft?.purpose&&PURPOSES.includes(draft.purpose)?draft.purpose:collectionPurpose==='words'?'read':collectionPurpose;
   collectionType=collectionType==='words'?'expressions':collectionType;
-  selectedCards=new Set(draft?.cardIds||[]);selectingCards=true;learningHub.hidden=false;
+  const savedIds=new Set(draft?.cardIds||[]);
+  selectedCards=new Set(allCollectionCards().filter(card=>[card.id,...(card.legacyIds||[])].some(id=>savedIds.has(id))).map(card=>card.id));selectingCards=true;learningHub.hidden=false;
   renderWordbook();saveLearningDraft();
 }
 function resumeLearningHub(draft){
   $('#open-wordbook').click();openLearningHub(draft.mode,draft);
   if(draft.step!=='test')return;
-  const cards=allCollectionCards(),byId=new Map(cards.map(card=>[card.id,card]));
+  const cards=allCollectionCards(),byId=new Map(cards.flatMap(card=>[card.id,...(card.legacyIds||[])].map(id=>[id,card])));
   learningSessionCards=(draft.sessionIds||[]).map(id=>byId.get(id)).filter(Boolean);
   if(draft.taskId){const task=miniTasks.find(item=>item.id===draft.taskId&&!item.deletedAt);if(task)openMiniTask(task,{answers:draft.answers,answer:draft.answers?.[0]||''});else clearDraft(learningDraftKey);return}
   learningQueue=(draft.queueIds||[]).map((id,index)=>{
@@ -1000,7 +994,7 @@ learningEl('learning-start').onclick=()=>{
   if(collectionPurpose==='read')renderDailyRead();else renderDailySpeak();
 };
 function openMiniTask(task,draft=null){
-  learningMode='mini';collectionPurpose=task.purpose;collectionType='expressions';learningActiveTask=task;learningSessionCards=allCollectionCards().filter(card=>task.cardIds.includes(card.id));selectingCards=false;
+  learningMode='mini';collectionPurpose=task.purpose;collectionType='expressions';learningActiveTask=task;learningSessionCards=allCollectionCards().filter(card=>[card.id,...(card.legacyIds||[])].some(id=>task.cardIds.includes(id)));selectingCards=false;
   const body=learningTestShell(PURPOSE_LABELS[task.purpose]+' · '+task.title);
   const forms=document.createElement('p');forms.className='learning-task-forms';forms.textContent='활용할 표현: '+task.cards.map(card=>card.form).join(' · ');body.append(forms);
   const content=document.createElement('p');content.className='learning-task-text';content.textContent=task.purpose==='read'?task.paragraph:task.purpose==='write'?task.korean:task.prompt;body.append(content);

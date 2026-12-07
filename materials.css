@@ -316,6 +316,7 @@ header button:not(#brand-home):hover{background:#3b4050}
 #wordbook-view #practice-start:disabled{opacity:.5;cursor:not-allowed}
 #wordbook-view:not([data-category=academic]) #study-toggle,#wordbook-view:not([data-collection-type=words]) #study-toggle{display:none}
 #collection-type-tabs{display:flex;gap:8px;margin:10px 0 20px;padding-bottom:10px;border-bottom:1px solid #d8d5cd}
+#collection-type-tabs[hidden]{display:none!important}
 #collection-type-tabs button{padding:10px 18px;border:1px solid #d8d5cd;border-radius:9px;background:#fff;color:#55555b;font-weight:700}
 #collection-type-tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}
 #wordbook-view #practice-answer{display:block;width:100%;min-height:90px;margin:14px 0 8px;padding:10px;border:1px solid #d7d4cc;border-radius:8px;font:inherit;resize:vertical;box-sizing:border-box}

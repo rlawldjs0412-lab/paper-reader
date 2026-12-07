@@ -1,6 +1,23 @@
 import {cardMetric,cardLastStudiedAt} from './study-sort.js';
+import {cardPurposes,PURPOSE_LABELS} from './purpose-tags.js';
 
 export const practiceKey=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('en');
+
+export function groupCollectionCards(cards,normalize=practiceKey){
+  const groups=new Map();
+  const priority={words:0,expressions:1,sentences:2};
+  for(const card of [...cards].sort((a,b)=>(priority[a.type]??3)-(priority[b.type]??3))){
+    const formKey=normalize(card.form),key=(card.type==='words'?'words':'study')+'|'+formKey;
+    const oldId='global:'+card.type+'|'+formKey;
+    const previous=groups.get(key);
+    if(previous){
+      previous.sources.push(...card.sources);
+      previous.forms.push(...(card.forms||[card.form]));
+      previous.legacyIds.push(card.id,oldId);
+    }else groups.set(key,{...card,id:oldId,sources:[...card.sources],forms:[...(card.forms||[card.form])],legacyIds:[card.id]});
+  }
+  return [...groups.values()];
+}
 
 export function parseReadingQuestions(text){
   const rows=[],errors=[];
@@ -44,7 +61,7 @@ export function parsePracticeQuestions(text){
   return {rows,errors};
 }
 
-export function matchPracticeQuestions(rows,cards,preferredCategory){
+export function matchPracticeQuestions(rows,cards,preferredCategory,{purpose}={}){
   const byKey=new Map();
   for(const card of cards){
     for(const form of new Set([card.form,...(card.forms||[])])){
@@ -55,7 +72,9 @@ export function matchPracticeQuestions(rows,cards,preferredCategory){
   }
   const matches=[],errors=[];
   for(const row of rows){
-    const candidates=byKey.get(practiceKey(row.form))||[];
+    const sameForm=byKey.get(practiceKey(row.form))||[];
+    const candidates=purpose?sameForm.filter(card=>cardPurposes(card).includes(purpose)):sameForm;
+    if(purpose&&sameForm.length&&!candidates.length){errors.push(`${row.line}행: “${row.form}” ${PURPOSE_LABELS[purpose]} 태그가 없는 카드예요.`);continue}
     const preferred=candidates.filter(card=>card.category===preferredCategory);
     const found=preferred.length===1?preferred:candidates;
     if(found.length!==1){errors.push(`${row.line}행: “${row.form}” ${found.length?'여러 파트에 같은 형태의 카드가 있어요. 해당 파트에서 다시 시도해 주세요.':'모든 파트의 저장된 카드에서 찾지 못했어요. 먼저 카드를 저장했는지 확인해 주세요.'}`);continue}

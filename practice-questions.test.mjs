@@ -1,6 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parsePracticeQuestions,parseReadingQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,pickRandomCards,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js';
+import {groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,pickRandomCards,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js';
+
+test('the same expression saved as a phrase and a sentence becomes one tagged card',()=>{
+  const source=(kind,category)=>({item:{category},entry:{kind,purposes:['read']}});
+  const cards=groupCollectionCards([
+    {id:'news:sentence',type:'sentences',category:'news',form:'have no idea that + clause',sources:[source('sentence','news')]},
+    {id:'news:expression',type:'expressions',category:'news',form:'have no idea that + clause',sources:[source('expression','news')]}
+  ]);
+  assert.equal(cards.length,1);
+  assert.equal(cards[0].sources.length,2);
+  assert.equal(cards[0].type,'expressions');
+  const result=matchPracticeQuestions([{line:21,form:'have no idea that + clause'}],cards,'news',{purpose:'read'});
+  assert.deepEqual(result.errors,[]);
+  assert.equal(result.matches[0].card,cards[0]);
+});
+
+test('purpose filtering chooses the tagged phrase when a word has the same form',()=>{
+  const form='record';
+  const cards=groupCollectionCards([
+    {id:'word',type:'words',category:'news',form,sources:[{item:{category:'news'},entry:{kind:'word'}}]},
+    {id:'phrase',type:'expressions',category:'news',form,sources:[{item:{category:'news'},entry:{kind:'expression',purposes:['write']}}]}
+  ]);
+  const result=matchPracticeQuestions([{line:1,form}],cards,'news',{purpose:'write'});
+  assert.deepEqual(result.errors,[]);
+  assert.equal(result.matches[0].card.type,'expressions');
+});
 
 test('reading paste keeps separate paraphrase questions for each context',()=>{
   const parsed=parseReadingQuestions('reduce waste | Cities can [[reduce waste]] by recycling. | Recycling helps cities produce less waste. | Recycling makes cities larger. | Cities need more waste. | Waste cannot be recycled.\nreduce waste | Schools [[reduce waste]] when they reuse paper. | Reusing paper helps schools create less waste. | Paper use grows at school. | Schools stop recycling. | Reusing paper causes more waste.');
