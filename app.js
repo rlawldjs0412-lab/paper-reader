@@ -7,6 +7,7 @@ import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags} from './purpose-tags.js';
 import {eligibleCards,parseMiniTask} from './mini-task.js';
 import {dailyWritingPrompt,dailyReadingPrompt,miniTaskPrompt} from './study-prompts.js?v=20261207-reading-questions';
+import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>category==='all'?'← Saved Expressions':'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -64,6 +65,7 @@ let favorites={};
 let reviewContexts=[];
 let compositionTasks=[];
 let miniTasks=[];
+let readCompletionResetAt=Number(localStorage.getItem('reader:read-completion-reset-at'))||0;
 try{wordbook=JSON.parse(localStorage.getItem('reader:wordbook'))||{}}catch{wordbook={}}
 try{favorites=JSON.parse(localStorage.getItem('reader:favorites'))||{}}catch{favorites={}}
 try{reviewContexts=JSON.parse(localStorage.getItem('reader:review-contexts'))||[]}catch{reviewContexts=[]}
@@ -771,7 +773,7 @@ readingDialog.querySelector('#reading-save').onclick=()=>{
     row.card.entry.readingQuestions.push({id:crypto.randomUUID(),sentence:row.sentence,highlight:row.highlight,answer:row.answer,options:row.options,createdAt:Date.now()});
     savePracticeCard(row.card);
   }
-  readingDialog.close();renderWordbook();status(matched.matches.length+'개 읽기 문제를 저장했어요.');
+  readingDialog.close();renderWordbook();if(learningMode==='practice'&&learningStep==='setup')clearDraft(learningDraftKey);status(matched.matches.length+'개 읽기 문제를 저장했어요.');
 };
 $('#practice-paste').oninput=previewPracticeImport;
 $('#practice-import-close').onclick=()=>$('#practice-import').close();
@@ -783,6 +785,7 @@ $('#practice-import-save').onclick=()=>{
     savePracticeCard(row.card);
   }
   $('#practice-import').close();renderWordbook();
+  if(learningMode==='practice'&&learningStep==='setup')clearDraft(learningDraftKey);
   status(rows.length+'개 문제를 저장된 카드에 추가했어요.');
 };
 const learningHub=$('#learning-hub');
@@ -797,6 +800,7 @@ const learningEl=id=>learningHub.querySelector('#'+id);
 function selectedLearningCards(){return allCollectionCards().filter(card=>selectedCards.has(card.id)&&cardPurposes(card).includes(collectionPurpose))}
 function saveLearningDraft(){
   if(!learningMode)return;
+  if(learningStep==='setup'&&!selectedCards.size&&!learningActiveTask){clearDraft(learningDraftKey);return}
   writeDraft(learningDraftKey,{mode:learningMode,purpose:collectionPurpose,step:learningStep,cardIds:[...selectedCards],sessionIds:learningSessionCards.map(card=>card.id),queueIds:learningQueue.map(item=>item.card?.id||item.id),queueQuestionIds:learningQueue.map(item=>item.question?.id||null),taskId:learningActiveTask?.id||null,answers:[...learningEl('learning-test').querySelectorAll('textarea')].map(input=>input.value),seconds:learningSeconds,updatedAt:Date.now()});
 }
 function stopLearningRecognition(){
@@ -824,14 +828,14 @@ function resumeLearningHub(draft){
   if(draft.step!=='test')return;
   const cards=allCollectionCards(),byId=new Map(cards.map(card=>[card.id,card]));
   learningSessionCards=(draft.sessionIds||[]).map(id=>byId.get(id)).filter(Boolean);
-  if(draft.taskId){const task=miniTasks.find(item=>item.id===draft.taskId&&!item.deletedAt);if(task)openMiniTask(task,{answers:draft.answers,answer:draft.answers?.[0]||''});return}
+  if(draft.taskId){const task=miniTasks.find(item=>item.id===draft.taskId&&!item.deletedAt);if(task)openMiniTask(task,{answers:draft.answers,answer:draft.answers?.[0]||''});else clearDraft(learningDraftKey);return}
   learningQueue=(draft.queueIds||[]).map((id,index)=>{
     const card=byId.get(id);if(!card)return null;
     if(draft.purpose!=='read')return card;
     const question=cardReadingQuestions(card).find(item=>item.id===draft.queueQuestionIds?.[index]);
     return question?{card,question}:null;
   }).filter(Boolean);
-  if(!learningQueue.length)return;
+  if(!learningQueue.length){clearDraft(learningDraftKey);return}
   selectedCards.clear();selectingCards=false;
   if(draft.purpose==='read')renderDailyRead();else if(draft.purpose==='speak'){renderDailySpeak();learningEl('learning-test').querySelector('textarea').value=draft.answers?.[0]||''}
 }
@@ -895,7 +899,7 @@ learningEl('learning-save-mini').onclick=()=>{
   if(!cards.length){status('먼저 카드를 골라 주세요.');return}
   if(!parsed){status('붙여넣기 양식이 맞지 않아요. 위의 출력 순서를 확인해 주세요.');return}
   const now=Date.now();miniTasks.push({id:crypto.randomUUID(),purpose:collectionPurpose,cardIds:cards.map(card=>card.id),cards:cards.map(card=>({id:card.id,form:card.form})),...parsed,createdAt:now,updatedAt:now,attempts:[]});
-  saveMiniTasks();learningEl('learning-paste').value='';selectedCards.clear();renderWordbook();status('미니 테스트를 저장했어요.');
+  saveMiniTasks();learningEl('learning-paste').value='';selectedCards.clear();renderWordbook();clearDraft(learningDraftKey);status('미니 테스트를 저장했어요.');
 };
 function markLearningComplete(cards){
   const now=Date.now();
@@ -1164,12 +1168,22 @@ function renderContinuePanel(){
   const task=compositionTasks.find(item=>item.id===compose?.taskId&&!item.deletedAt);
   const options=[];
   const passages=unfinishedPassages(materials);
-  if(task)options.push(['작문 이어하기 · '+compositionLabel(task.mode),'composition',()=>{$('#open-wordbook').click();compositionMode=task.mode;$('#composition-open').textContent='작문 닫기';openCompositionTask(task,compose)}]);
-  if(setup)options.push(['작문 문제 만들기 이어하기','composition',()=>{$('#open-wordbook').click();openCompositionSetup(setup)}]);
-  if(practice?.queue?.length)options.push(['카드 문제 이어 풀기 · 남은 '+practice.queue.length+'개','practice',()=>{$('#open-wordbook').click();resumePractice(practice)}]);
-  if(learning?.mode)options.push([(learning.mode==='mini'?'Mini tasks':'Practice')+' 이어하기 · '+(PURPOSE_LABELS[learning.purpose]||''),'practice',()=>resumeLearningHub(learning)]);
-  for(const passage of passages)options.push(['지문 문제 이어 풀기 · '+passage.title,'passage',()=>materialUI.openQuestions(passage)]);
-  for(const [label,kind,action] of options){const button=document.createElement('button');button.type='button';button.dataset.kind=kind;button.textContent=label;button.onclick=action;root.append(button)}
+  if(task)options.push(['작문 이어하기 · '+compositionLabel(task.mode),'composition',()=>{$('#open-wordbook').click();compositionMode=task.mode;$('#composition-open').textContent='작문 닫기';openCompositionTask(task,compose)},()=>clearDraft(compositionDraftKey)]);
+  if(setup&&(setup.cardIds?.length||setup.english?.trim()||setup.korean?.trim()||setup.editingId))options.push(['작문 문제 만들기 이어하기','composition',()=>{$('#open-wordbook').click();openCompositionSetup(setup)},()=>clearDraft(compositionSetupKey)]);
+  if(practice?.queue?.length)options.push(['카드 문제 이어 풀기 · 남은 '+practice.queue.length+'개','practice',()=>{$('#open-wordbook').click();resumePractice(practice)},()=>clearDraft(practiceDraftKey)]);
+  if(learning?.mode&&(learning.step==='test'||learning.cardIds?.length))options.push([(learning.mode==='mini'?'Mini tasks':'Practice')+' 이어하기 · '+(PURPOSE_LABELS[learning.purpose]||''),'practice',()=>resumeLearningHub(learning),()=>clearDraft(learningDraftKey)]);
+  for(const passage of passages)options.push(['지문 문제 이어 풀기 · '+passage.title,'passage',()=>materialUI.openQuestions(passage),()=>{
+    for(const group of passage.questionGroups||[])if(!group.submitted)group.responses={};
+    passage.updatedAt=Date.now();localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave();renderContinuePanel();
+  }]);
+  for(const [label,kind,action,removeAction] of options){
+    const row=document.createElement('div'),button=document.createElement('button'),remove=document.createElement('button');
+    row.className='continue-item';
+    button.type='button';button.dataset.kind=kind;button.textContent=label;button.onclick=action;
+    remove.type='button';remove.className='continue-remove';remove.textContent='×';remove.setAttribute('aria-label',label+' 삭제');
+    remove.onclick=()=>{if(confirm('이 이어하기 기록을 지울까요?'))removeAction()};
+    row.append(button,remove);root.append(row);
+  }
   panel.hidden=!options.length;
 }
 renderContinuePanel();
@@ -1418,7 +1432,7 @@ $('#add-form').onsubmit=e=>{e.preventDefault();const raw=$('#pdf-url').value.tri
 $('#upload').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.type!=='application/pdf'&&!f.name.toLowerCase().endsWith('.pdf')){status('PDF를 선택해 주세요.');return}try{const id=crypto.randomUUID();await storeFile(id,f);papers.push({id,title:f.name,kind:'file'});savePapers();if(signedIn)await uploadPDF(id,f);renderCards();status('PDF 카드가 저장됐어요.')}catch(error){console.error(error);status('PDF 저장에 실패했어요.')}e.target.value=''};
 savePapers();renderCards();
 function snapshot(){
-  const data={papers,materials,wordbook,favorites,reviewContexts,compositionTasks,miniTasks,notes:{},summaries:{}};
+  const data={papers,materials,wordbook,favorites,reviewContexts,compositionTasks,miniTasks,readCompletionResetAt,notes:{},summaries:{}};
   for(let i=0;i<localStorage.length;i++){
     const entry=localStorage.key(i);
     if(entry.startsWith('reader:summary:')){try{data.summaries[entry.slice(15)]=JSON.parse(localStorage.getItem(entry))}catch{}}
@@ -1427,11 +1441,12 @@ function snapshot(){
     }
   }
   migratePurposeTags(data);
+  clearOldReadCompletions(data);
   return data;
 }
 function mergeState(remote,local){
   // shortcut: local values win on conflicts; use per-record revisions when editing from multiple devices.
-  const combined={papers:[],materials:[],wordbook:{...remote.wordbook,...local.wordbook},favorites:{...remote.favorites},reviewContexts:[],compositionTasks:[],miniTasks:[],notes:{...remote.notes},summaries:{...remote.summaries}};
+  const combined={papers:[],materials:[],wordbook:{...remote.wordbook,...local.wordbook},favorites:{...remote.favorites},reviewContexts:[],compositionTasks:[],miniTasks:[],readCompletionResetAt:Math.max(Number(remote.readCompletionResetAt)||0,Number(local.readCompletionResetAt)||0),notes:{...remote.notes},summaries:{...remote.summaries}};
   combined.reviewContexts=[...new Map([...(remote.reviewContexts||[]),...(local.reviewContexts||[])].map(item=>[
     item.term+'|'+item.sourceKind+'|'+item.sourceId+'|'+normalizeSavedQuote(item.context),item
   ])).values()];
@@ -1455,10 +1470,14 @@ function mergeState(remote,local){
   combined.miniTasks=[...minis.values()];
   for(const [id,items] of Object.entries(local.notes||{}))combined.notes[id]=[...new Map([...(remote.notes?.[id]||[]),...items].map(n=>[n.id,n])).values()];
   for(const [id,fields] of Object.entries(local.summaries||{}))combined.summaries[id]={...combined.summaries[id],...fields};
+  clearOldReadCompletions(combined);
   return combined;
 }
 function applyState(data){
   migratePurposeTags(data);
+  clearOldReadCompletions(data);
+  readCompletionResetAt=Number(data.readCompletionResetAt)||0;
+  localStorage.setItem('reader:read-completion-reset-at',String(readCompletionResetAt));
   papers=data.papers||[first];materials=data.materials||[];wordbook=data.wordbook||{};favorites=data.favorites||{};reviewContexts=data.reviewContexts||[];compositionTasks=data.compositionTasks||[];miniTasks=data.miniTasks||[];
   localStorage.setItem('reader:papers',JSON.stringify(papers));
   localStorage.setItem('reader:materials',JSON.stringify(materials));

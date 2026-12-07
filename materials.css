@@ -396,6 +396,11 @@ header button:not(#brand-home):hover{background:#3b4050}
 #continue-items button[data-kind=composition]::after{color:#e9c855}
 #continue-items button[data-kind=passage]{border-left-color:#d64141}
 #continue-items button[data-kind=passage]::after{color:#ff9b9b}
+#continue-items .continue-item{position:relative;min-width:0}
+#continue-items .continue-item>button:first-child{width:100%;padding-right:48px}
+#continue-items .continue-remove{position:absolute;top:50%;right:9px;display:grid;place-items:center;width:34px;min-height:34px;padding:0;transform:translateY(-50%);border:1px solid #747986;border-radius:9px;background:#3b404c;color:#fff;font-size:21px;line-height:1}
+#continue-items .continue-remove::after{content:none}
+#continue-items .continue-remove:hover,#continue-items .continue-remove:focus-visible{transform:translateY(-50%);border-color:#f3cb66;background:#5a4046;outline:2px solid #f3cb66;outline-offset:2px}
 #wordbook-view[data-composition-testing=true] #collection-tabs,#wordbook-view[data-composition-testing=true] #collection-type-tabs{display:none}
 #wordbook-view .composition-panel{margin:22px 0 26px;padding:clamp(18px,3vw,30px);border:1px solid #454a55;border-radius:23px;background:#171a23;color:#f8f7f2;box-shadow:0 19px 38px #24232b24}
 #wordbook-view .composition-panel h2{color:#fff9e6;font:700 clamp(24px,3vw,32px)/1.2 Georgia,serif}
