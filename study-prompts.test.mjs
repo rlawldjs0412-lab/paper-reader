@@ -2,14 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dailyWritingPrompt,dailyReadingPrompt,miniTaskPrompt} from './study-prompts.js';
 
-const card=(form,purpose)=>({type:'expressions',form,sources:[{item:{category:purpose==='read'?'news':'essays'},entry:{kind:'expression',form,context:`A sentence with ${form}.`,purposes:[purpose],practiceCompletions:0}}]});
+const card=(form,purpose,{completions=0,writing=[],reading=[]}={})=>({type:'expressions',form,sources:[{item:{category:purpose==='read'?'news':'essays'},entry:{kind:'expression',form,context:`A sentence with ${form}.`,purposes:[purpose],practiceCompletions:completions,practiceQuestions:writing,readingQuestions:reading}}]});
 
 test('bulk writing requests include only to write cards',()=>{
-  const prompt=dailyWritingPrompt([card('read only','read'),card('write only','write')]);
+  const prompt=dailyWritingPrompt([card('read only','read'),card('write only','write',{completions:3})]);
   assert.match(prompt,/write only/);
   assert.doesNotMatch(prompt,/read only/);
   assert.match(prompt,/2개씩/);
   assert.match(prompt,/\n\nwrite only$/);
+});
+
+test('writing requests use question count rather than completion count across sources',()=>{
+  const done=card('already has a question','write',{writing:[{id:'one'}]});
+  const grouped=card('another source has a question','write');
+  grouped.sources.push({item:{category:'news'},entry:{kind:'expression',purposes:['write'],practiceQuestions:[{id:'two'}]}});
+  const prompt=dailyWritingPrompt([done,grouped,card('studied without questions','write',{completions:4})]);
+  assert.match(prompt,/studied without questions/);
+  assert.doesNotMatch(prompt,/already has a question|another source has a question/);
 });
 
 test('mini task requests list forms without source sentences or tag suffixes',()=>{
@@ -26,4 +35,10 @@ test('bulk reading requests ask for two whole-sentence paraphrase questions',()=
   assert.match(prompt,/같은 뜻의 문장/);
   assert.doesNotMatch(prompt,/A sentence with read only/);
   assert.match(prompt,/\n\nread only$/);
+});
+
+test('reading requests omit cards with any saved reading question',()=>{
+  const prompt=dailyReadingPrompt([card('studied without questions','read',{completions:2}),card('has a question','read',{reading:[{id:'q'}]})]);
+  assert.match(prompt,/studied without questions/);
+  assert.doesNotMatch(prompt,/has a question/);
 });

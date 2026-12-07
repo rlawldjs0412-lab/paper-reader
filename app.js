@@ -6,7 +6,7 @@ import {studyEntryType,parseExpressionImport,locateExpressionImport,isSingleWord
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags} from './purpose-tags.js';
 import {eligibleCards,parseMiniTask} from './mini-task.js';
-import {dailyWritingPrompt,dailyReadingPrompt,miniTaskPrompt} from './study-prompts.js?v=20261207-unified-cards';
+import {dailyWritingPrompt,dailyReadingPrompt,miniTaskPrompt} from './study-prompts.js?v=20261207-zero-questions';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
@@ -738,7 +738,7 @@ $('#practice-add').onclick=()=>{
 };
 const practiceRequest=document.createElement('textarea'),practiceCopy=document.createElement('button');
 practiceRequest.id='practice-request';practiceRequest.readOnly=true;practiceRequest.rows=5;practiceRequest.setAttribute('aria-label','문제 생성 요청문');
-practiceCopy.type='button';practiceCopy.textContent='완료 0회 카드 요청문 복사';practiceCopy.onclick=async()=>{try{await navigator.clipboard.writeText(practiceRequest.value);status('요청문을 복사했어요.')}catch{practiceRequest.focus();practiceRequest.select();status('요청문을 선택했어요. 복사해 주세요.')}};
+practiceCopy.type='button';practiceCopy.textContent='문제 0개 카드 요청문 복사';practiceCopy.onclick=async()=>{try{await navigator.clipboard.writeText(practiceRequest.value);status('요청문을 복사했어요.')}catch{practiceRequest.focus();practiceRequest.select();status('요청문을 선택했어요. 복사해 주세요.')}};
 $('#practice-paste').before(practiceCopy,practiceRequest);
 const readingDialog=document.createElement('dialog');
 readingDialog.id='reading-import';
@@ -746,7 +746,7 @@ readingDialog.innerHTML='<h2>to read 문제 일괄 추가</h2><p>한 줄에 하�
 document.body.append(readingDialog);
 function openReadingImport(){
   const selected=selectedLearningCards();
-  const cards=selected.length?selected:eligibleCards(allCollectionCards(),{purpose:'read'}).filter(card=>!cardReadingQuestions(card).length);
+  const cards=(selected.length?selected:eligibleCards(allCollectionCards(),{purpose:'read'})).filter(card=>!cardReadingQuestions(card).length);
   readingDialog.querySelector('#reading-request').value=dailyReadingPrompt(cards);
   readingDialog.querySelector('#reading-paste').value='';
   readingDialog.querySelector('#reading-preview').textContent=cards.length+'개 카드에 문제를 추가할 수 있어요.';
