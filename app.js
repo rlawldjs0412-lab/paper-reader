@@ -729,7 +729,8 @@ $('#practice-speak').onclick=()=>{
   if(practiceRecognition){stopPracticeRecognition();$('#practice-speech-status').textContent='듣기를 멈췄어요.';return}
   const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SpeechRecognition){$('#practice-speech-status').textContent='이 브라우저는 음성 인식을 지원하지 않아요. 영어로 직접 적어 확인할 수 있어요.';return}
-  const session={baseText:$('#practice-answer').value.trim(),lastText:'',recognition:null,restartTimer:null};
+  $('#practice-answer').value='';savePracticeDraft();
+  const session={baseText:'',lastText:'',recognition:null,restartTimer:null};
   practiceRecognition=session;
   const listen=()=>{
     if(practiceRecognition!==session)return;
