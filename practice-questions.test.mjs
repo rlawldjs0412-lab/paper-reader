@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,pickRandomCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js';
+import {parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,pickRandomCards,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js';
 
 test('bulk rows attach multiple questions to one saved form',()=>{
   const parsed=parsePracticeQuestions('A is used to calculate B | This formula is used to calculate speed. | 이 공식은 속도를 계산한다.\nA is used to calculate B | This method is used to calculate costs. | 이 방법은 비용을 계산한다.');
@@ -73,6 +73,27 @@ test('composition can select unique cards across categories and validate both la
   assert.deepEqual(pickRandomCards([...cards,cards[0]],4),[]);
   assert.equal(validateCompositionTask({mode:'paragraph',cards,english:'I write a paragraph.',korean:'나는 문단을 쓴다.'}),'');
   assert.match(validateCompositionTask({mode:'sentence',cards:[],english:'English',korean:'한국어'}),/카드/);
+});
+
+test('composition picker uses all areas when none are checked and supports multiple areas',()=>{
+  const cards=[
+    {id:'a',category:'academic',form:'A',sources:[{entry:{practiceCompletions:0}}]},
+    {id:'n',category:'news',form:'N',sources:[{entry:{practiceCompletions:0}}]},
+    {id:'s',category:'scripts',form:'S',sources:[{entry:{practiceCompletions:0}}]},
+    {id:'e',category:'essays',form:'E',sources:[{entry:{practiceCompletions:0}}]}
+  ];
+  assert.equal(compositionCardPool(cards,{categories:[]}).length,4);
+  assert.deepEqual(compositionCardPool(cards,{categories:['academic','scripts']}).map(card=>card.id),['a','s']);
+  assert.deepEqual(pickCompositionCards(cards,2,{categories:['academic','scripts']},()=>0).map(card=>card.id),['s','a']);
+});
+
+test('new cards have zero completions and review cards come from oldest study date',()=>{
+  const make=(id,category,completions,studiedAt)=>({id,category,form:id,sources:[{entry:{practiceCompletions:completions,practiceLastStudiedAt:studiedAt}}]});
+  const cards=[make('new','news',0,0),make('recent','essays',2,300),make('old','academic',1,100),make('middle','scripts',1,200)];
+  assert.deepEqual(compositionCardPool(cards,{mode:'new'}).map(card=>card.id),['new']);
+  assert.deepEqual(pickCompositionCards(cards,2,{mode:'review'}).map(card=>card.id),['old','middle']);
+  assert.deepEqual(pickCompositionCards(cards,1,{categories:['essays'],mode:'review'}).map(card=>card.id),['recent']);
+  assert.deepEqual(pickCompositionCards(cards,2,{mode:'new'}),[]);
 });
 
 test('a paused card quiz restores its question order and skips removed questions',()=>{

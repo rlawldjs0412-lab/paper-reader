@@ -363,7 +363,7 @@ header button:not(#brand-home):hover{background:#3b4050}
 .composition-mode,.composition-random{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .composition-mode button[aria-pressed=true]{background:var(--accent)!important;color:#fff!important}
 .composition-panel button{padding:8px 11px;border:1px solid #d7d4cc;border-radius:8px;background:#fff;color:var(--accent);cursor:pointer}
-.composition-random input{width:78px;padding:8px;border:1px solid #d7d4cc;border-radius:7px}
+#composition-random-count{width:78px;padding:8px;border:1px solid #d7d4cc;border-radius:7px}
 #composition-selected{display:flex;gap:7px;flex-wrap:wrap}
 #composition-selected button{font-size:12px}
 .composition-editor{display:grid;gap:9px;padding:14px;border-radius:9px;background:var(--accent-soft)}
@@ -406,9 +406,19 @@ header button:not(#brand-home):hover{background:#3b4050}
 #wordbook-view .composition-panel button:hover,#wordbook-view .composition-panel button:focus-visible{border-color:#e9c855;background:#3b414d;outline:2px solid #e9c855;outline-offset:2px}
 #wordbook-view .composition-mode button{min-width:130px;padding:12px 18px;font-size:15px}
 #wordbook-view .composition-mode button[aria-pressed=true]{border-color:#f0ce63;background:#e9c855!important;color:#22252d!important;box-shadow:0 4px 0 #b3842f}
-#wordbook-view .composition-random{margin:5px 0;padding:12px 14px;border:1px dashed #656b75;border-radius:15px;background:#20242f}
+#wordbook-view .composition-random{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:13px;margin:5px 0;padding:16px;border:1px dashed #656b75;border-radius:15px;background:#20242f}
 #wordbook-view .composition-random label{color:#f7df98;font-weight:700}
-#wordbook-view .composition-random input{border-color:#777d89;border-radius:10px;background:#fff;color:#252933}
+.composition-area-filter{grid-column:1/-1;display:flex;gap:8px 17px;flex-wrap:wrap;margin:0;padding:10px 0 0;border:0;border-top:1px solid #515866}
+.composition-area-filter legend{padding-right:12px;color:#f7df98;font-weight:800}
+.composition-area-filter legend small{color:#aeb8b5;font-weight:500}
+.composition-area-filter label{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
+.composition-area-filter input{accent-color:#e9c855}
+.composition-pick-mode,.composition-pick-count{display:flex;align-items:center;gap:9px}
+#composition-random-mode{min-width:210px;padding:8px;border:1px solid #777d89;border-radius:10px;background:#fff;color:#252933}
+#wordbook-view #composition-random-count{border-color:#777d89;border-radius:10px;background:#fff;color:#252933}
+#composition-random-available{align-self:center;color:#c2c6c9;font-size:13px}
+.composition-pick-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+@media(max-width:660px){#wordbook-view .composition-random{grid-template-columns:1fr}.composition-area-filter,.composition-pick-mode,.composition-pick-count,#composition-random-available,.composition-pick-actions{grid-column:1}.composition-pick-actions{justify-content:flex-start}}
 #wordbook-view #composition-count{color:#f0ce63;font-weight:800}
 #wordbook-view #composition-selected{min-height:20px}
 #wordbook-view #composition-selected button{display:inline-flex;align-items:center;gap:7px;padding:6px 9px 6px 6px;border-color:#5d626d;background:#2d323d;font-size:12px}

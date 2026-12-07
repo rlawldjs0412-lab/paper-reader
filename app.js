@@ -1,6 +1,6 @@
 import * as pdfjs from './pdf.min.mjs';
 import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261206-saved-expressions-folder';
-import {practiceKey,parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,pickRandomCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js?v=20261206-composition';
+import {practiceKey,parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js?v=20261207-composition-filters';
 import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
 import {studyEntryType,parseExpressionImport,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261205-word-lemma';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
@@ -806,12 +806,20 @@ function compositionTag(card){
   tag.textContent=(compositionSourceLabel[card.category]||'자료')+' · '+(compositionTypeLabel[card.type]||'표현');return tag;
 }
 function saveCompositionTasks(){localStorage.setItem('reader:composition-tasks',JSON.stringify(compositionTasks));queueCloudSave();renderContinuePanel()}
+function compositionPickFilters(){return {categories:[...document.querySelectorAll('.composition-area-filter input:checked')].map(input=>input.value),mode:$('#composition-random-mode').value}}
 function saveCompositionSetup(){
   if(!compositionMode)return;
-  if(!selectedCards.size&&!editingCompositionId&&!$('#composition-english').value.trim()&&!$('#composition-korean').value.trim()){
+  const filters=compositionPickFilters(),randomCount=$('#composition-random-count').value;
+  if(!selectedCards.size&&!editingCompositionId&&!$('#composition-english').value.trim()&&!$('#composition-korean').value.trim()&&!filters.categories.length&&filters.mode==='all'&&randomCount==='3'){
     clearDraft(compositionSetupKey);return;
   }
-  writeDraft(compositionSetupKey,{mode:compositionMode,cardIds:[...selectedCards],english:$('#composition-english').value,korean:$('#composition-korean').value,editingId:editingCompositionId});
+  writeDraft(compositionSetupKey,{mode:compositionMode,cardIds:[...selectedCards],english:$('#composition-english').value,korean:$('#composition-korean').value,editingId:editingCompositionId,randomCategories:filters.categories,randomMode:filters.mode,randomCount});
+}
+function renderCompositionPicker(){
+  const filters=compositionPickFilters(),available=compositionCardPool(allCollectionCards(),filters).length;
+  $('#composition-random-available').textContent='조건에 맞는 카드 '+available+'개'+(filters.mode==='review'?' · 오래 공부 안 한 순으로 선택':'');
+  $('#composition-random-pick').textContent=filters.mode==='review'?'오래된 카드 고르기':'🎲 랜덤으로 뽑기';
+  $('#composition-random-pick').disabled=!available;
 }
 function renderCompositionSelection(){
   const cards=allCollectionCards().filter(card=>selectedCards.has(card.id));
@@ -827,6 +835,7 @@ function renderCompositionSelection(){
     button.onclick=()=>{selectedCards.delete(card.id);saveCompositionSetup();renderWordbook()};root.append(button);
   }
   document.querySelectorAll('[data-composition-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.compositionMode===compositionMode)));
+  renderCompositionPicker();
   if(compositionMode==='paragraph')renderCompositionTasks();
 }
 function renderCompositionTasks(){
@@ -859,6 +868,8 @@ function openCompositionSetup(draft=readDraft(compositionSetupKey)){
   if(!$('#practice-panel').hidden)closePractice();
   compositionMode=(draft?.mode||compositionMode)==='paragraph'?'paragraph':'sentence';selectingCards=true;selectedCards=new Set(draft?.cardIds||[]);
   editingCompositionId=draft?.editingId||null;
+  document.querySelectorAll('.composition-area-filter input').forEach(input=>input.checked=(draft?.randomCategories||[]).includes(input.value));
+  $('#composition-random-mode').value=draft?.randomMode||'all';$('#composition-random-count').value=draft?.randomCount||'3';
   $('#composition-english').value=draft?.english||'';$('#composition-korean').value=draft?.korean||'';
   $('#composition-save').textContent=editingCompositionId?'수정 저장':'문제 저장';
   $('#composition-open').textContent='작문 닫기';$('#composition-test').hidden=true;$('#composition-setup').hidden=false;
@@ -881,9 +892,13 @@ function openCompositionTask(task,draft=null){
 $('#composition-open').onclick=()=>compositionMode?closeComposition():openCompositionSetup();
 $('#composition-close').onclick=()=>closeComposition();
 document.querySelectorAll('[data-composition-mode]').forEach(button=>button.onclick=()=>{compositionMode=button.dataset.compositionMode;saveCompositionSetup();renderCompositionSelection()});
+document.querySelectorAll('.composition-area-filter input').forEach(input=>input.onchange=()=>{saveCompositionSetup();renderCompositionPicker()});
+$('#composition-random-mode').onchange=()=>{saveCompositionSetup();renderCompositionPicker()};
+$('#composition-random-count').oninput=saveCompositionSetup;
 $('#composition-random-pick').onclick=()=>{
-  const cards=allCollectionCards(),count=Number($('#composition-random-count').value),picked=pickRandomCards(cards,count);
-  if(!picked.length){status('1부터 '+cards.length+' 사이의 카드 개수를 적어 주세요.');return}
+  const cards=allCollectionCards(),filters=compositionPickFilters(),count=Number($('#composition-random-count').value),available=compositionCardPool(cards,filters).length;
+  const picked=pickCompositionCards(cards,count,filters);
+  if(!picked.length){status('현재 조건에 맞는 카드 '+available+'개 중 1개 이상을 골라 주세요.');return}
   selectedCards=new Set(picked.map(card=>card.id));saveCompositionSetup();renderWordbook();
 };
 $('#composition-clear').onclick=()=>{selectedCards.clear();saveCompositionSetup();renderWordbook()};

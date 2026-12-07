@@ -1,3 +1,5 @@
+import {cardMetric,cardLastStudiedAt} from './study-sort.js';
+
 export const practiceKey=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('en');
 
 // One question per line: saved form | English sentence | Korean translation.
@@ -59,6 +61,20 @@ export function pickRandomCards(cards,count,random=Math.random){
   const amount=Number(count);
   if(!Number.isInteger(amount)||amount<1||amount>unique.length)return [];
   return shufflePracticeQuestions(unique,random).slice(0,amount);
+}
+
+export function compositionCardPool(cards,{categories=[],mode='all'}={}){
+  const selectedCategories=new Set(categories);
+  const unique=[...new Map(cards.map(card=>[card.id,card])).values()];
+  const pool=unique.filter(card=>(!selectedCategories.size||selectedCategories.has(card.category))&&
+    (mode==='new'?cardMetric(card,'practiceCompletions')===0:mode==='review'?cardMetric(card,'practiceCompletions')>0:true));
+  return mode==='review'?pool.sort((a,b)=>cardLastStudiedAt(a)-cardLastStudiedAt(b)||String(a.form||a.id).localeCompare(String(b.form||b.id),'en')):pool;
+}
+
+export function pickCompositionCards(cards,count,filters={},random=Math.random){
+  const pool=compositionCardPool(cards,filters),amount=Number(count);
+  if(!Number.isInteger(amount)||amount<1||amount>pool.length)return [];
+  return filters.mode==='review'?pool.slice(0,amount):shufflePracticeQuestions(pool,random).slice(0,amount);
 }
 
 export function validateCompositionTask({mode,cards,english,korean}){
