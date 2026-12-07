@@ -6,7 +6,7 @@ import {studyEntryType,parseExpressionImport,locateExpressionImport,isSingleWord
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags} from './purpose-tags.js';
 import {eligibleCards,parseMiniTask} from './mini-task.js';
-import {dailyWritingPrompt,dailyReadingPrompt,miniTaskPrompt} from './study-prompts.js?v=20261207-reading-questions';
+import {dailyWritingPrompt,dailyReadingPrompt,miniTaskPrompt} from './study-prompts.js?v=20261207-form-only';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');

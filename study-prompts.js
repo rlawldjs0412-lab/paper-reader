@@ -8,10 +8,7 @@ export function dailyWritingPrompt(cards){
 }
 
 export function dailyReadingPrompt(cards){
-  const lines=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes('read')).map(card=>{
-    const example=card.sources.map(source=>(source.note||source.entry).context||(source.note||source.entry).quote).find(Boolean)||'';
-    return `${card.form} | ${example}`;
-  });
+  const lines=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes('read')).map(card=>card.form);
   return `다음 to read 표현마다 독해 문제 2개씩 만들어줘. 복붙 형식: 표현 형태 | [[밑줄 부분]]이 있는 영어 문장 | 같은 뜻의 문장 | 오답1 | 오답2 | 오답3\n\n${lines.join('\n')}`;
 }
 

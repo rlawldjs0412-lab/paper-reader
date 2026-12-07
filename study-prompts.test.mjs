@@ -17,4 +17,6 @@ test('bulk reading requests ask for two whole-sentence paraphrase questions',()=
   assert.doesNotMatch(prompt,/write only/);
   assert.match(prompt,/2개씩/);
   assert.match(prompt,/같은 뜻의 문장/);
+  assert.doesNotMatch(prompt,/A sentence with read only/);
+  assert.match(prompt,/\n\nread only$/);
 });
