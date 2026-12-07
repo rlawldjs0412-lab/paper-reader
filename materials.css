@@ -306,19 +306,11 @@ header button:not(#brand-home):hover{background:#3b4050}
 #material-view .material-note-actions{flex-wrap:wrap}
 
 #wordbook-view{--accent:#324ddd;--accent-soft:#e8ecff;max-width:1100px;color:#22252d}
-#wordbook-view[data-category=news]{--accent:#d64141;--accent-soft:#fce9e5}
-#wordbook-view[data-category=scripts]{--accent:#168c7b;--accent-soft:#e4f4ef}
-#wordbook-view[data-category=essays]{--accent:#b77a15;--accent-soft:#fff0cf}
 #wordbook-view h1{font:700 clamp(28px,3vw,40px)/1.15 Georgia,serif}
 #wordbook-view .wordbook-head p{color:#66656c}
 #wordbook-view .wordbook-head button,#wordbook-view .word-actions button,#wordbook-view #practice-panel button{color:var(--accent);border-color:#d7d4cc;background:#fff}
 #wordbook-view #practice-start,#wordbook-view #practice-next{background:var(--accent)!important;color:white!important;border-color:var(--accent)!important}
 #wordbook-view #practice-start:disabled{opacity:.5;cursor:not-allowed}
-#wordbook-view:not([data-category=academic]) #study-toggle,#wordbook-view:not([data-collection-type=words]) #study-toggle{display:none}
-#collection-type-tabs{display:flex;gap:8px;margin:10px 0 20px;padding-bottom:10px;border-bottom:1px solid #d8d5cd}
-#collection-type-tabs[hidden]{display:none!important}
-#collection-type-tabs button{padding:10px 18px;border:1px solid #d8d5cd;border-radius:9px;background:#fff;color:#55555b;font-weight:700}
-#collection-type-tabs button.active{background:var(--accent);border-color:var(--accent);color:#fff}
 #wordbook-view #practice-answer{display:block;width:100%;min-height:90px;margin:14px 0 8px;padding:10px;border:1px solid #d7d4cc;border-radius:8px;font:inherit;resize:vertical;box-sizing:border-box}
 #wordbook-view #practice-answer[hidden]{display:none}
 #wordbook-view #practice-feedback{font-weight:700;color:var(--accent)}
@@ -328,14 +320,6 @@ header button:not(#brand-home):hover{background:#3b4050}
 #wordbook-view #practice-hint{padding:7px 11px;border:1px solid #d7d4cc;border-radius:8px}
 #wordbook-view #practice-form-hint{display:inline-block;margin:9px 0;padding:8px 11px;border-left:3px solid var(--accent);background:var(--accent-soft);font-weight:700}
 #wordbook-view #practice-form-hint[hidden]{display:none}
-#collection-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:25px 0 16px}
-#collection-tabs button{min-height:56px;padding:9px 12px;text-align:left;border:0;border-radius:11px;color:white;font-weight:700;box-shadow:0 4px 0 #15171e2a;transition:transform .2s ease,box-shadow .2s ease}
-#collection-tabs button:nth-child(1){background:#324ddd}
-#collection-tabs button:nth-child(2){background:#d64141}
-#collection-tabs button:nth-child(3){background:#168c7b}
-#collection-tabs button:nth-child(4){background:#d99929;color:#272017}
-#collection-tabs button:hover,#collection-tabs button:focus-visible{transform:translateY(-3px)}
-#collection-tabs button.active{transform:translateY(-5px);box-shadow:0 8px 0 #15171e38;outline:2px solid #15171e;outline-offset:2px}
 #wordbook-view #word-filters :is(select,input){border-color:#d7d4cc;background:#fff;color:#22252d}
 #wordbook-view #word-list{align-items:start}
 #wordbook-view .word-card{border-color:#d8d5cd;box-shadow:0 5px 17px #15171e0a}
@@ -402,7 +386,6 @@ header button:not(#brand-home):hover{background:#3b4050}
 #continue-items .continue-remove{position:absolute;top:50%;right:9px;display:grid;place-items:center;width:34px;min-height:34px;padding:0;transform:translateY(-50%);border:1px solid #747986;border-radius:9px;background:#3b404c;color:#fff;font-size:21px;line-height:1}
 #continue-items .continue-remove::after{content:none}
 #continue-items .continue-remove:hover,#continue-items .continue-remove:focus-visible{transform:translateY(-50%);border-color:#f3cb66;background:#5a4046;outline:2px solid #f3cb66;outline-offset:2px}
-#wordbook-view[data-composition-testing=true] #collection-tabs,#wordbook-view[data-composition-testing=true] #collection-type-tabs{display:none}
 #wordbook-view .composition-panel{margin:22px 0 26px;padding:clamp(18px,3vw,30px);border:1px solid #454a55;border-radius:23px;background:#171a23;color:#f8f7f2;box-shadow:0 19px 38px #24232b24}
 #wordbook-view .composition-panel h2{color:#fff9e6;font:700 clamp(24px,3vw,32px)/1.2 Georgia,serif}
 #wordbook-view .composition-panel h3{color:#f0ce63;font-size:16px}
@@ -461,16 +444,16 @@ header button:not(#brand-home):hover{background:#3b4050}
 .collection-refined{font-weight:650}
 #paper-filter[hidden],#material-filter[hidden]{display:none!important}
 #material-filter{max-width:230px;padding:11px;border:1px solid #d7d4cc;border-radius:9px}
-@media(max-width:600px){#collection-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#material-filter{max-width:none;width:100%}}
+@media(max-width:600px){#material-filter{max-width:none;width:100%}}
 #purpose-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 12px}
 #wordbook-practice{margin-left:auto;background:#252b3a!important;border-color:#252b3a!important;color:#fff5d6!important;font-weight:800}
-#wordbook-view[data-learning-testing=true] #purpose-tabs,#wordbook-view[data-learning-testing=true] #collection-type-tabs,#wordbook-view[data-learning-testing=true] .wordbook-controls{display:none!important}
+#wordbook-view[data-learning-testing=true] #purpose-tabs,#wordbook-view[data-learning-testing=true] .wordbook-controls{display:none!important}
 #purpose-tabs button{padding:11px 18px;border:1px solid #d5d0c6;border-radius:999px;background:#fffdf7;color:#343540;font-weight:800}
 #purpose-tabs button.active{background:#252b3a;border-color:#252b3a;color:#fff5d6;box-shadow:0 4px 0 #bdb6a4}
 #purpose-tabs button[data-purpose=read].active{background:#637dab;border-color:#637dab}
 #purpose-tabs button[data-purpose=write].active{background:#b18657;border-color:#b18657}
 #purpose-tabs button[data-purpose=speak].active{background:#5c968a;border-color:#5c968a}
-#collection-tabs[hidden],#learning-hub[hidden],.purpose-card-editor[hidden],#learning-setup[hidden],#learning-test[hidden],#learning-mini-editor[hidden],#learning-prompt[hidden],#learning-copy[hidden]{display:none!important}
+#learning-hub[hidden],.purpose-card-editor[hidden],#learning-setup[hidden],#learning-test[hidden],#learning-mini-editor[hidden],#learning-prompt[hidden],#learning-copy[hidden]{display:none!important}
 #source-filter{max-width:220px;padding:11px;border:1px solid #ccd8cf;border-radius:9px;background:#fff}
 .purpose-card{display:grid;align-content:start;gap:10px}
 .purpose-card .word-card-head{margin-bottom:2px}

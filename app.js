@@ -88,6 +88,7 @@ localStorage.setItem('reader:wordbook',JSON.stringify(wordbook));
 try{papers=JSON.parse(localStorage.getItem('reader:papers'))||[]}catch{papers=[]}
 try{materials=JSON.parse(localStorage.getItem('reader:materials'))||[]}catch{materials=[]}
 let studyCleanup={};try{studyCleanup=JSON.parse(localStorage.getItem('reader:study-cleanup'))||{}}catch{}
+if(applyStudyCleanup({materials,studyCleanup}))localStorage.setItem('reader:materials',JSON.stringify(materials));
 if(!papers.some(p=>p.id===first.id))papers.unshift(first);
 function savePapers(){localStorage.setItem('reader:papers',JSON.stringify(papers));queueCloudSave()}
 function renderCards(){
@@ -290,7 +291,7 @@ function list(){
     root.append(row);
   }
 }
-let favoriteOnly=false,collectionCategory='all',collectionType='words',collectionPurpose='words';
+let favoriteOnly=false,collectionCategory='all',collectionPurpose='words';
 let selectedCards=new Set(),selectingCards=false,practiceQueue=[],practiceSessionCards=[],practiceTotal=0,practiceResult=null;
 let compositionMode=null,activeCompositionTask=null,editingCompositionId=null;
 const practiceDraftKey='reader:practice-draft',compositionDraftKey='reader:composition-draft',compositionSetupKey='reader:composition-setup';
@@ -369,7 +370,7 @@ function saveFavorite(word,value){
   queueCloudSave();renderWordbook();
 }
 const materialCardId=(category,type,form)=>'material:'+category+':'+type+':'+practiceKey(form);
-function collectionCards(type=collectionType,category=collectionCategory){
+function collectionCards(type,category){
   if(category==='academic')return type==='words'
     ?collectedWords().map(group=>({id:'word:'+group.word,category,type,form:group.word,sources:group.sources,entry:group.sources[0]?.note,paper:true}))
     :type==='expressions'?collectedPdfExpressions().map(group=>({id:'pdf-expression:'+group.word.toLocaleLowerCase('en'),category,type,form:group.word,sources:group.sources,entry:group.sources[0]?.note,paper:true}))
@@ -489,7 +490,6 @@ function renderPurposeCollection(){
 function renderWordbook(){
   $('#wordbook-view').dataset.purpose=collectionPurpose;
   for(const tab of document.querySelectorAll('#purpose-tabs button')){const active=tab.dataset.purpose===collectionPurpose;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active))}
-  $('#collection-type-tabs').hidden=true;
   $('#source-filter').value=collectionCategory;
   $('#home').textContent=folderBackLabel('all');
   $('#favorite-filter').textContent=favoriteOnly?'★ 즐겨찾기만':'☆ 즐겨찾기만';
@@ -814,7 +814,6 @@ function openLearningHub(mode,draft=null){
   if(compositionMode)closeComposition();
   learningMode=mode;learningStep='setup';learningActiveTask=null;
   collectionPurpose=draft?.purpose&&PURPOSES.includes(draft.purpose)?draft.purpose:collectionPurpose==='words'?'read':collectionPurpose;
-  collectionType=collectionType==='words'?'expressions':collectionType;
   const savedIds=new Set(draft?.cardIds||[]);
   selectedCards=new Set(allCollectionCards().filter(card=>[card.id,...(card.legacyIds||[])].some(id=>savedIds.has(id))).map(card=>card.id));selectingCards=true;learningHub.hidden=false;
   renderWordbook();saveLearningDraft();
@@ -878,7 +877,7 @@ function saveMiniTasks(){localStorage.setItem('reader:mini-tasks',JSON.stringify
 learningEl('learning-close').onclick=closeLearningHub;
 learningEl('learning-add-questions').onclick=()=>{if(collectionPurpose==='read')openReadingImport();else $('#practice-add').click()};
 learningHub.querySelectorAll('[data-learning-mode]').forEach(button=>button.onclick=()=>{learningMode=button.dataset.learningMode;selectedCards.clear();renderWordbook();saveLearningDraft()});
-learningHub.querySelectorAll('[data-learning-purpose]').forEach(button=>button.onclick=()=>{collectionPurpose=button.dataset.learningPurpose;collectionType='expressions';selectedCards.clear();renderWordbook();saveLearningDraft()});
+learningHub.querySelectorAll('[data-learning-purpose]').forEach(button=>button.onclick=()=>{collectionPurpose=button.dataset.learningPurpose;selectedCards.clear();renderWordbook();saveLearningDraft()});
 learningEl('learning-pick-mode').onchange=renderLearningHub;
 learningEl('learning-count').oninput=renderLearningHub;
 learningEl('learning-random').onclick=()=>{
@@ -996,7 +995,7 @@ learningEl('learning-start').onclick=()=>{
   if(collectionPurpose==='read')renderDailyRead();else renderDailySpeak();
 };
 function openMiniTask(task,draft=null){
-  learningMode='mini';collectionPurpose=task.purpose;collectionType='expressions';learningActiveTask=task;learningSessionCards=allCollectionCards().filter(card=>[card.id,...(card.legacyIds||[])].some(id=>task.cardIds.includes(id)));selectingCards=false;
+  learningMode='mini';collectionPurpose=task.purpose;learningActiveTask=task;learningSessionCards=allCollectionCards().filter(card=>[card.id,...(card.legacyIds||[])].some(id=>task.cardIds.includes(id)));selectingCards=false;
   const body=learningTestShell(PURPOSE_LABELS[task.purpose]+' · '+task.title);
   const forms=document.createElement('p');forms.className='learning-task-forms';forms.textContent='활용할 표현: '+task.cards.map(card=>card.form).join(' · ');body.append(forms);
   const content=document.createElement('p');content.className='learning-task-text';content.textContent=task.purpose==='read'?task.paragraph:task.purpose==='write'?task.korean:task.prompt;body.append(content);
@@ -1186,18 +1185,14 @@ renderContinuePanel();
 $('#word-search').oninput=renderWordbook;
 $('#source-filter').onchange=()=>{collectionCategory=$('#source-filter').value;renderWordbook()};
 document.querySelectorAll('#purpose-tabs button').forEach(tab=>tab.onclick=()=>{
-  collectionPurpose=tab.dataset.purpose;collectionType=collectionPurpose==='words'?'words':'expressions';
+  collectionPurpose=tab.dataset.purpose;
   selectedCards.clear();favoriteOnly=false;$('#word-search').value='';renderWordbook();
 });
 $('#practice-sort').onchange=renderWordbook;
-document.querySelectorAll('#collection-type-tabs button').forEach(tab=>tab.onclick=()=>{
-  collectionType=tab.dataset.collectionType;favoriteOnly=false;if(!selectingCards)selectedCards.clear();$('#word-search').value='';
-  if(!$('#practice-panel').hidden)closePractice();else renderWordbook();
-});
 $('#favorite-filter').onclick=()=>{favoriteOnly=!favoriteOnly;renderWordbook()};
 $('#open-wordbook').onclick=()=>{
   if(compositionMode)closeComposition();
-  collectionCategory='all';collectionPurpose='words';collectionType='words';favoriteOnly=false;selectedCards.clear();$('#word-search').value='';
+  collectionCategory='all';collectionPurpose='words';favoriteOnly=false;selectedCards.clear();$('#word-search').value='';
   closeEditor();materialUI.close();$('#library').hidden=true;$('#reader-shell').hidden=true;$('#wordbook-view').hidden=false;
   $('#home').hidden=false;$('#toc').hidden=true;$('#prev').hidden=true;$('#next').hidden=true;
   $('#counter').textContent='';$('#title').textContent='';
@@ -1424,7 +1419,8 @@ function returnToLibrary(category){
   renderContinuePanel();
 }
 $('#home').onclick=()=>{
-  if(!$('#wordbook-view').hidden){
+  if(!$('#wordbook-view').hidden&&(learningMode||compositionMode||!$('#practice-panel').hidden)){
+    if(compositionMode)closeComposition();
     if(!$('#practice-panel').hidden)closePractice();
     if(learningMode){saveLearningDraft();stopLearningRecognition();clearInterval(learningTimer);learningTimer=null;learningMode=null;learningStep='setup';learningQueue=[];learningSessionCards=[];learningActiveTask=null;selectedCards.clear();selectingCards=false}
     $('#word-list').hidden=false;$('#word-filters').hidden=false;renderWordbook();return;
