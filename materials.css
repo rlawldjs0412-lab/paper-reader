@@ -490,6 +490,8 @@ header button:not(#brand-home):hover{background:#3b4050}
 .learning-pick select,.learning-pick input{padding:8px;border:1px solid #c9c8c2;border-radius:8px;background:#fff;color:#30323d}
 .learning-pick input{width:68px}
 #learning-available{color:#707375;font-size:13px}
+#learning-weekly-progress{margin:13px 0 7px;padding:12px 15px;border:1px solid #dccda9;border-radius:13px;background:#fff3d6;color:#5a4930;font-weight:800}
+#learning-weekly-progress[hidden]{display:none!important}
 #learning-selected{min-height:20px;margin:12px 0}
 #learning-selected button{font-size:12px}
 .learning-actions{margin:12px 0}

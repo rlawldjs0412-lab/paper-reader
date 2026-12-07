@@ -5,7 +5,7 @@ import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} fro
 import {studyEntryType,parseExpressionImport,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261207-reading-paraphrase';
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags} from './purpose-tags.js';
-import {eligibleCards,parseMiniTask} from './mini-task.js';
+import {eligibleCards,parseMiniTask,weeklyMiniCoverage} from './mini-task.js?v=20261207-weekly-mini';
 import {dailyWritingPrompt,dailyReadingPrompt,miniTaskPrompt} from './study-prompts.js?v=20261207-zero-questions';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
@@ -795,6 +795,8 @@ learningHub.innerHTML=`<div class="learning-head"><div><small>YOUR LITTLE STUDY 
 let learningMode=null,learningStep='setup',learningQueue=[],learningSessionCards=[],learningActiveTask=null,learningRecognition=null,learningTimer=null,learningSeconds=120;
 const learningDraftKey='reader:learning-draft';
 const learningEl=id=>learningHub.querySelector('#'+id);
+learningEl('learning-pick-mode').prepend(new Option('이번 주 남은 표현 우선','weekly'));
+const weeklyProgress=document.createElement('p');weeklyProgress.id='learning-weekly-progress';weeklyProgress.hidden=true;learningEl('learning-available').before(weeklyProgress);
 function selectedLearningCards(){return allCollectionCards().filter(card=>[card.id,...(card.legacyIds||[])].some(id=>selectedCards.has(id))&&cardPurposes(card).includes(collectionPurpose))}
 function saveLearningDraft(){
   if(!learningMode)return;
@@ -816,6 +818,7 @@ function openLearningHub(mode,draft=null){
   if(!['practice','mini'].includes(mode))return;
   if(compositionMode)closeComposition();
   learningMode=mode;learningStep='setup';learningActiveTask=null;
+  learningEl('learning-pick-mode').value=mode==='mini'?'weekly':'all';
   collectionPurpose=draft?.purpose&&PURPOSES.includes(draft.purpose)?draft.purpose:collectionPurpose==='words'?'read':collectionPurpose;
   const savedIds=new Set(draft?.cardIds||[]);
   selectedCards=new Set(allCollectionCards().filter(card=>[card.id,...(card.legacyIds||[])].some(id=>savedIds.has(id))).map(card=>card.id));selectingCards=true;learningHub.hidden=false;
@@ -847,9 +850,13 @@ function renderLearningHub(){
   learningEl('learning-guide').textContent=descriptions[collectionPurpose];
   learningHub.querySelectorAll('[data-learning-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.learningMode===learningMode)));
   learningHub.querySelectorAll('[data-learning-purpose]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.learningPurpose===collectionPurpose)));
+  learningEl('learning-pick-mode').querySelector('[value="weekly"]').hidden=learningMode!=='mini';
   learningEl('learning-setup').hidden=learningStep!=='setup';learningEl('learning-test').hidden=learningStep!=='test';
   if(learningStep!=='setup')return;
-  const mode=learningEl('learning-pick-mode').value,source=$('#source-filter').value,cards=eligibleCards(allCollectionCards(),{purpose:collectionPurpose,source,mode});
+  const mode=learningEl('learning-pick-mode').value,source=$('#source-filter').value,allCards=allCollectionCards(),cards=eligibleCards(allCards,{purpose:collectionPurpose,source,mode});
+  const coverage=learningMode==='mini'?weeklyMiniCoverage(allCards,miniTasks,collectionPurpose):null;
+  weeklyProgress.hidden=!coverage;
+  if(coverage)weeklyProgress.textContent=`이번 주 새 표현 ${coverage.coveredThisWeek}/${coverage.addedThisWeek}개 연습 · 지난주에서 넘어온 ${coverage.carryover}개 · 남은 표현 ${coverage.remaining}개`;
   learningEl('learning-available').textContent='조건에 맞는 카드 '+cards.length+'개 · 아래 카드도 직접 눌러 고를 수 있어요.';
   const selected=selectedLearningCards(),root=learningEl('learning-selected');root.replaceChildren();
   for(const card of selected){const chip=document.createElement('button');chip.type='button';chip.textContent=card.form+' ×';chip.onclick=()=>{selectedCards.delete(card.id);renderWordbook();saveLearningDraft()};root.append(chip)}
@@ -879,15 +886,17 @@ function renderMiniTaskList(){
 function saveMiniTasks(){localStorage.setItem('reader:mini-tasks',JSON.stringify(miniTasks));queueCloudSave()}
 learningEl('learning-close').onclick=closeLearningHub;
 learningEl('learning-add-questions').onclick=()=>{if(collectionPurpose==='read')openReadingImport();else $('#practice-add').click()};
-learningHub.querySelectorAll('[data-learning-mode]').forEach(button=>button.onclick=()=>{learningMode=button.dataset.learningMode;selectedCards.clear();renderWordbook();saveLearningDraft()});
+learningHub.querySelectorAll('[data-learning-mode]').forEach(button=>button.onclick=()=>{learningMode=button.dataset.learningMode;learningEl('learning-pick-mode').value=learningMode==='mini'?'weekly':'all';selectedCards.clear();renderWordbook();saveLearningDraft()});
 learningHub.querySelectorAll('[data-learning-purpose]').forEach(button=>button.onclick=()=>{collectionPurpose=button.dataset.learningPurpose;selectedCards.clear();renderWordbook();saveLearningDraft()});
 learningEl('learning-pick-mode').onchange=renderLearningHub;
 learningEl('learning-count').oninput=renderLearningHub;
 learningEl('learning-random').onclick=()=>{
-  const pool=eligibleCards(allCollectionCards(),{purpose:collectionPurpose,source:$('#source-filter').value,mode:learningEl('learning-pick-mode').value});
+  const allCards=allCollectionCards(),mode=learningEl('learning-pick-mode').value;
+  const pool=eligibleCards(allCards,{purpose:collectionPurpose,source:$('#source-filter').value,mode});
   const count=Number(learningEl('learning-count').value);
   if(!Number.isInteger(count)||count<1||count>pool.length){status('카드 개수는 1부터 '+pool.length+' 사이로 적어 주세요.');return}
-  const picked=learningEl('learning-pick-mode').value==='review'?pool.slice(0,count):shufflePracticeQuestions(pool).slice(0,count);
+  const pending=mode==='weekly'?weeklyMiniCoverage(allCards,miniTasks,collectionPurpose).pendingIds:null;
+  const picked=mode==='review'?pool.slice(0,count):pending?[...shufflePracticeQuestions(pool.filter(card=>pending.has(card.id))),...shufflePracticeQuestions(pool.filter(card=>!pending.has(card.id)))].slice(0,count):shufflePracticeQuestions(pool).slice(0,count);
   selectedCards=new Set(picked.map(card=>card.id));renderWordbook();saveLearningDraft();
 };
 learningEl('learning-clear').onclick=()=>{selectedCards.clear();renderWordbook();saveLearningDraft()};

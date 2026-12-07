@@ -1,6 +1,33 @@
 import {cardMetric,cardLastStudiedAt} from './study-sort.js';
 import {cardPurposes} from './purpose-tags.js';
 
+const KOREA_OFFSET=9*60*60*1000;
+export function koreaWeekStart(now=Date.now()){
+  const local=new Date(now+KOREA_OFFSET);
+  const daysFromMonday=(local.getUTCDay()+6)%7;
+  return Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate()-daysFromMonday)-KOREA_OFFSET;
+}
+
+export function weeklyMiniCoverage(cards,tasks,purpose,now=Date.now()){
+  const weekStart=koreaWeekStart(now),completedAt=new Map();
+  for(const task of tasks){
+    if(task.purpose!==purpose)continue;
+    const latest=Math.max(0,...(task.attempts||[]).map(attempt=>Number(attempt.at)||0));
+    if(!latest)continue;
+    for(const id of task.cardIds||task.cards?.map(card=>card.id)||[])completedAt.set(id,Math.max(completedAt.get(id)||0,latest));
+  }
+  const relevant=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes(purpose));
+  const pendingIds=new Set();let addedThisWeek=0,coveredThisWeek=0,carryover=0;
+  for(const card of relevant){
+    const dates=card.sources.map(source=>Number((source.note||source.entry)?.createdAt||source.item?.createdAt)||0).filter(Boolean);
+    const addedAt=dates.length?Math.min(...dates):0;
+    const done=[card.id,...(card.legacyIds||[])].some(id=>(completedAt.get(id)||0)>=addedAt&&(completedAt.get(id)||0)>0);
+    if(addedAt>=weekStart){addedThisWeek++;if(done)coveredThisWeek++}
+    if(!done){pendingIds.add(card.id);if(addedAt<weekStart)carryover++}
+  }
+  return {weekStart,addedThisWeek,coveredThisWeek,carryover,remaining:pendingIds.size,pendingIds};
+}
+
 export function eligibleCards(cards,{purpose,source='all',mode='all'}={}){
   const pool=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes(purpose)&&
     (source==='all'||card.sources.some(item=>(item.item?.category||'academic')===source))&&
