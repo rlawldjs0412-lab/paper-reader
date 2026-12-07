@@ -3,6 +3,7 @@ import {createMaterialUI,sentenceAround,groupExpressionSources,appendExpressionE
 import {practiceKey,parsePracticeQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js?v=20261207-composition-filters';
 import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
 import {studyEntryType,parseExpressionImport,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261205-word-lemma';
+import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -653,8 +654,8 @@ function savePracticeDraft(){
 }
 let practiceRecognition=null;
 function stopPracticeRecognition(){
-  const recognition=practiceRecognition;practiceRecognition=null;
-  if(recognition)recognition.abort();
+  const session=practiceRecognition;practiceRecognition=null;
+  if(session){clearTimeout(session.restartTimer);session.recognition?.abort()}
   $('#practice-speak').textContent='🎙️ 영어로 말하기';
 }
 function renderPracticeQuestion(){
@@ -723,25 +724,40 @@ function finishPractice(){
   $('#practice-check').hidden=true;$('#practice-next').textContent='목록으로';$('#practice-next').disabled=false;
 }
 $('#practice-start').onclick=startSelectedPractice;
-$('#practice-answer').oninput=savePracticeDraft;
+$('#practice-answer').oninput=()=>{if(practiceRecognition)stopPracticeRecognition();savePracticeDraft()};
 $('#practice-speak').onclick=()=>{
   if(practiceRecognition){stopPracticeRecognition();$('#practice-speech-status').textContent='듣기를 멈췄어요.';return}
   const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SpeechRecognition){$('#practice-speech-status').textContent='이 브라우저는 음성 인식을 지원하지 않아요. 영어로 직접 적어 확인할 수 있어요.';return}
-  const recognition=new SpeechRecognition();practiceRecognition=recognition;
-  recognition.lang='en-US';recognition.continuous=false;recognition.interimResults=false;recognition.maxAlternatives=1;
-  recognition.onstart=()=>{if(practiceRecognition===recognition){$('#practice-speak').textContent='듣는 중… 멈추기';$('#practice-speech-status').textContent='영어로 말해 보세요.'}};
-  recognition.onresult=event=>{
-    if(practiceRecognition!==recognition)return;
-    $('#practice-answer').value=event.results?.[0]?.[0]?.transcript||'';
-    $('#practice-speech-status').textContent='영어로 인식했어요. 내용을 확인하고 답 확인을 눌러 주세요.';
+  const session={baseText:$('#practice-answer').value.trim(),lastText:'',recognition:null,restartTimer:null};
+  practiceRecognition=session;
+  const listen=()=>{
+    if(practiceRecognition!==session)return;
+    const recognition=new SpeechRecognition();session.recognition=recognition;session.lastText='';
+    recognition.lang='en-US';recognition.continuous=true;recognition.interimResults=true;recognition.maxAlternatives=1;
+    recognition.onstart=()=>{if(practiceRecognition===session){$('#practice-speak').textContent='듣는 중… 멈추기';$('#practice-speech-status').textContent='계속 듣고 있어요. 잠깐 쉬어도 괜찮아요.'}};
+    recognition.onresult=event=>{
+      if(practiceRecognition!==session)return;
+      const transcript=recognitionTranscript(session.baseText,event.results);
+      session.lastText=transcript.displayText;$('#practice-answer').value=transcript.displayText;
+      $('#practice-speech-status').textContent='계속 듣고 있어요. 다 말했으면 멈추기를 눌러 주세요.';
+      savePracticeDraft();
+    };
+    recognition.onerror=event=>{
+      if(practiceRecognition!==session)return;
+      if(event.error==='no-speech'){$('#practice-speech-status').textContent='잠깐 쉬어도 괜찮아요. 계속 듣고 있어요.';return}
+      const message=({'not-allowed':'마이크 권한을 허용해 주세요.','audio-capture':'마이크를 찾지 못했어요.','network':'음성 인식 연결에 실패했어요. 다시 시도해 주세요.'})[event.error]||'음성 인식에 실패했어요. 다시 시도해 주세요.';
+      stopPracticeRecognition();$('#practice-speech-status').textContent=message;
+    };
+    recognition.onend=()=>{
+      if(practiceRecognition!==session)return;
+      session.baseText=session.lastText||session.baseText;session.recognition=null;
+      $('#practice-speech-status').textContent='잠깐 쉬어도 괜찮아요. 계속 듣고 있어요.';
+      session.restartTimer=setTimeout(listen,250);
+    };
+    try{recognition.start()}catch{stopPracticeRecognition();$('#practice-speech-status').textContent='마이크를 다시 시작하지 못했어요. 한 번 더 눌러 주세요.'}
   };
-  recognition.onerror=event=>{
-    if(practiceRecognition!==recognition)return;
-    $('#practice-speech-status').textContent=({'not-allowed':'마이크 권한을 허용해 주세요.','audio-capture':'마이크를 찾지 못했어요.','no-speech':'목소리가 들리지 않았어요. 다시 시도해 주세요.','network':'음성 인식 연결에 실패했어요. 다시 시도해 주세요.'})[event.error]||'음성 인식에 실패했어요. 다시 시도해 주세요.';
-  };
-  recognition.onend=()=>{if(practiceRecognition===recognition){practiceRecognition=null;$('#practice-speak').textContent='🎙️ 영어로 말하기'}};
-  try{recognition.start()}catch{practiceRecognition=null;$('#practice-speak').textContent='🎙️ 영어로 말하기';$('#practice-speech-status').textContent='마이크를 시작하지 못했어요. 다시 시도해 주세요.'}
+  listen();
 };
 $('#practice-select-mode').onclick=()=>{selectingCards=!selectingCards;if(!selectingCards)selectedCards.clear();renderWordbook()};
 $('#practice-hint').onclick=()=>{
