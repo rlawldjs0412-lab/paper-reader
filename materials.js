@@ -1,4 +1,4 @@
-import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261208-answer-words';
+import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261208-drag-words';
 import {parseExpressionImport,locateExpressionImport,studyEntryType,isSingleWord} from './expression-import.js?v=20261207-purpose-practice';
 import {entryPurposes,PURPOSES,PURPOSE_LABELS,mergePurposeTags} from './purpose-tags.js';
 const $=selector=>document.querySelector(selector);
@@ -145,7 +145,7 @@ async function fetchArticle(url){
     return {title:(data.data?.title||data.title||'').trim(),body};
 }
 
-export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak,findSaved,openSaved,renderAcademicCards,onSaveQuestionWord}){
+export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak,findSaved,openSaved,renderAcademicCards}){
   let category='academic',current=null,pending=null,loadingId=0,materialPanel='study',selectedDuplicate=null,selectedTerm=null,essayView='annotated',lastCleanText='';
   let activeRecognition=null,activeSpeechEntry=null;
   const speechDialog=document.createElement('dialog');speechDialog.id='script-speech-dialog';
@@ -193,7 +193,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   speechDialog.querySelector('[data-close]').onclick=()=>speechDialog.close();
   speechDialog.addEventListener('close',()=>{stopSpeechRecognition();activeSpeechEntry=null});
   const save=()=>{if(!current)return;current.updatedAt=Date.now();renderDisplayBody();ieltsUI.markSections();renderEvidence();saveItems()};
-  const ieltsUI=createIeltsQuestionsUI({getItem:()=>current,save,status,evidenceForItem:renderQuestionEvidence,saveWord:context=>onSaveQuestionWord?.(context)});
+  const ieltsUI=createIeltsQuestionsUI({getItem:()=>current,save,status,evidenceForItem:renderQuestionEvidence});
   const evidenceRecord=document.createElement('details');evidenceRecord.id='passage-evidence-record';evidenceRecord.hidden=true;
   evidenceRecord.innerHTML='<summary>문제 번호가 없는 이전 근거 <span id="evidence-count">0</span>개</summary><div id="evidence-list"></div>';
   $('#ielts-record').after(evidenceRecord);

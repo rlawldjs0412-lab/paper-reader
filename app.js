@@ -1,5 +1,5 @@
 import * as pdfjs from './pdf.min.mjs';
-import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261208-answer-words';
+import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261208-drag-words';
 import {practiceKey,groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js?v=20261207-unified-cards';
 import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
 import {studyEntryType,parseExpressionImport,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261207-reading-paraphrase';
@@ -134,7 +134,6 @@ materialUI=createMaterialUI({
   speak:speakWord,
   findSaved:findSavedQuote,
   openSaved:openSavedQuote,
-  onSaveQuestionWord:context=>openQuestionWordDialog(context,null,window.getSelection()?.toString().trim()||''),
   renderAcademicCards:renderCards,
   activate:item=>{
     $('#library').hidden=!!item;$('#reader-shell').hidden=true;$('#wordbook-view').hidden=true;
@@ -614,12 +613,30 @@ questionWordForm.onsubmit=async event=>{
     questionWordDialog.close();if(!$('#wordbook-view').hidden)renderWordbook();status(entry.meaning?'단어를 원형으로 저장했어요.':'단어를 저장했어요. 뜻은 나중에 수정할 수 있어요.');
   }catch(error){status(error.message)}finally{saveButton.disabled=false}
 };
-function answerWordButton(context){
-  const button=document.createElement('button');button.type='button';button.className='question-word-save';button.textContent='＋ 모르는 단어 저장';
-  let selected='';button.onpointerdown=()=>{const value=window.getSelection()?.toString().trim()||'';selected=isEnglishWord(value)?value:''};
-  button.onclick=()=>{const value=window.getSelection()?.toString().trim()||'';openQuestionWordDialog(context,null,selected||(isEnglishWord(value)?value:''))};
-  return button;
+const questionWordPopover=document.createElement('button');questionWordPopover.type='button';questionWordPopover.className='question-word-popover';questionWordPopover.textContent='＋ 단어 저장';questionWordPopover.hidden=true;document.body.append(questionWordPopover);
+let selectedQuestionWord=null,selectionTimer=null;
+function hideQuestionWordPopover(){questionWordPopover.hidden=true;selectedQuestionWord=null}
+function showQuestionWordPopover(){
+  const selection=window.getSelection();
+  if(!selection||selection.isCollapsed||questionWordDialog.open){hideQuestionWordPopover();return}
+  const word=selection.toString().trim().replace(/^[^A-Za-z]+|[^A-Za-z]+$/g,'');
+  const anchor=selection.anchorNode?.nodeType===Node.ELEMENT_NODE?selection.anchorNode:selection.anchorNode?.parentElement;
+  const focus=selection.focusNode?.nodeType===Node.ELEMENT_NODE?selection.focusNode:selection.focusNode?.parentElement;
+  const scope=anchor?.closest('[data-word-save-ready="true"]');
+  if(!isEnglishWord(word)||!scope||!scope.contains(focus)){hideQuestionWordPopover();return}
+  const range=selection.getRangeAt(0),rect=range.getBoundingClientRect();
+  if(!rect.width&&!rect.height){hideQuestionWordPopover();return}
+  const line=anchor.closest('.learning-reading-context,.ielts-summary-prompt,.ielts-summary-answer,.ielts-summary-evidence,p,strong,button');
+  selectedQuestionWord={word,context:line?.textContent?.trim()||scope.textContent.trim()};
+  questionWordPopover.style.left=Math.max(8,Math.min(innerWidth-150,rect.left))+'px';
+  questionWordPopover.style.top=(rect.top>55?rect.top-43:rect.bottom+8)+'px';
+  questionWordPopover.hidden=false;
 }
+document.addEventListener('pointerup',()=>setTimeout(showQuestionWordPopover,0));
+document.addEventListener('keyup',showQuestionWordPopover);
+document.addEventListener('selectionchange',()=>{clearTimeout(selectionTimer);selectionTimer=setTimeout(showQuestionWordPopover,180)});
+questionWordPopover.onpointerdown=event=>event.preventDefault();
+questionWordPopover.onclick=()=>{const selected=selectedQuestionWord;if(!selected)return;hideQuestionWordPopover();openQuestionWordDialog(selected.context,null,selected.word);window.getSelection()?.removeAllRanges()};
 async function fillMissingWordMeanings(){
   if(fillingWords)return;
   fillingWords=true;
@@ -657,6 +674,7 @@ function stopPracticeRecognition(){
 }
 function renderPracticeQuestion(){
   stopPracticeRecognition();
+  $('#practice-panel').dataset.wordSaveReady='false';
   const {card,question}=practiceQueue[0];
   $('#practice-progress').textContent=(practiceTotal-practiceQueue.length)+' / '+practiceTotal+'개 완료 · 남은 문제 '+practiceQueue.length+'개';
   $('#practice-heading').textContent='문제 풀기';
@@ -693,7 +711,7 @@ function startSelectedPractice(){
 function showPracticeResult(){
   const expected=practiceQueue[0].question.english;
   $('#practice-feedback').textContent=(practiceResult?'맞았어요! 정답: ':'틀렸어요. 정답: ')+expected+(practiceResult?'':' · 이 문제는 뒤에서 다시 나와요.');
-  $('#practice-feedback').append(document.createTextNode(' '),answerWordButton(expected));
+  $('#practice-panel').dataset.wordSaveReady='true';
   $('#practice-listen-answer').hidden=false;$('#practice-check').disabled=true;$('#practice-next').disabled=false;
   $('#practice-next').textContent=practiceResult&&practiceQueue.length===1?'완료하기':practiceQueue.length===1?'다시 풀기':'다음 문제';
 }
@@ -1026,7 +1044,7 @@ function renderDailyRead(){
     card.entry.practiceLastStudiedAt=Date.now();if(!right){card.entry.practiceMistakes=(card.entry.practiceMistakes||0)+1;learningQueue.push(item)}savePracticeCard(card);
     for(const option of options.querySelectorAll('button'))option.disabled=true;
     next.disabled=false;next.textContent=learningQueue.length===1?'완료하기':'다음 문제';
-    if(!body.querySelector('.question-word-save'))body.append(answerWordButton(question.sentence+' '+choices.join(' ')));
+    body.dataset.wordSaveReady='true';
   };options.append(button)}
   next.onclick=()=>{learningQueue.shift();renderDailyRead()};
   body.append(prompt,context,options,feedback,next);
@@ -1074,7 +1092,7 @@ function renderDailySpeak(){
   done.textContent='내 문장 확인';done.onclick=()=>{
     if(!answer.value.trim()){message.textContent='먼저 한 문장을 말하거나 적어 주세요.';return}
     stopLearningRecognition();message.textContent='내 문장: '+answer.value.trim()+' · 표현: '+card.form;
-    if(!body.querySelector('.question-word-save'))body.append(answerWordButton(answer.value.trim()));
+    body.dataset.wordSaveReady='true';
     done.textContent=learningQueue.length===1?'완료하기':'다음 표현';done.onclick=()=>{learningQueue.shift();renderDailySpeak()};
   };
   answer.oninput=saveLearningDraft;body.append(prompt,meaning,answer,mic,message,done);
@@ -1118,7 +1136,7 @@ function openMiniTask(task,draft=null){
     if(task.purpose==='read')task.questions.forEach((question,index)=>{const line=document.createElement('p');line.textContent=(index+1)+'. '+question.answer;result.append(line)});
     else{const line=document.createElement('p');line.textContent=task.purpose==='write'?task.english:task.guide||'선택한 표현을 자연스럽게 사용했는지 확인해 보세요.';result.append(line)}
     const done=document.createElement('button');done.textContent='확인 완료';done.onclick=()=>{task.attempts??=[];task.attempts.push({at:Date.now(),answers:inputs.map(input=>input.value)});task.updatedAt=Date.now();saveMiniTasks();finishLearningSession()};result.append(done);
-    result.append(answerWordButton(task.purpose==='read'?task.paragraph:task.purpose==='write'?task.english:task.prompt));
+    body.dataset.wordSaveReady='true';
     check.disabled=true;saveLearningDraft();
   };
   body.append(check,result);saveLearningDraft();
