@@ -8,7 +8,7 @@ const cardLegacyActivityAt=card=>Math.max(cardCreatedAt(card),...card.sources.ma
 
 export function compareStudyCards(a,b,mode){
   const completedA=cardMetric(a,'practiceCompletions'),completedB=cardMetric(b,'practiceCompletions');
-  if(mode==='new-first'){
+  if(mode==='new-first'||mode==='new-oldest'){
     const countDiff=completedA-completedB;
     if(countDiff)return countDiff;
   }
@@ -23,6 +23,6 @@ export function compareStudyCards(a,b,mode){
       if(countDiff)return countDiff;
     }
   }
-  const factor=mode==='oldest'?1:-1;
+  const factor=mode==='oldest'||mode==='new-oldest'?1:-1;
   return factor*(cardCreatedAt(a)-cardCreatedAt(b))||a.form.localeCompare(b.form,'en');
 }

@@ -12,6 +12,11 @@ test('new expressions sort by completion count, then newest saved card',()=>{
   assert.deepEqual(sorted(cards,'new-first'),['new recent','new old','once','twice']);
 });
 
+test('zero-completion cards can sort oldest first',()=>{
+  const cards=[card('recent',0,300),card('practiced',1,50),card('old',0,100)];
+  assert.deepEqual(sorted(cards,'new-oldest'),['old','recent','practiced']);
+});
+
 test('review sorts completed cards by oldest completion, with untouched cards afterward',()=>{
   const cards=[card('new',0,300),card('recent',1,50,3000),card('oldest',3,200,1000),card('middle',1,400,2000)];
   assert.deepEqual(sorted(cards,'review-first'),['oldest','middle','recent','new']);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {eligibleCards,koreaWeekStart,parseMiniTask,weeklyMiniCoverage} from './mini-task.js';
+import {eligibleCards,koreaWeekStart,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js';
 
 const card=(id,category,purposes,completions=0,date=0)=>({id,type:'expressions',form:id,sources:[{item:{category},entry:{purposes,practiceCompletions:completions,practiceLastStudiedAt:date}}]});
 test('purpose filtering keeps overlapping tags and new/review card order',()=>{
@@ -17,7 +17,7 @@ test('paste formats validate three reading questions and writing/speaking tasks'
   assert.equal(parseMiniTask('Title | Topic | Ideas','speak').guide,'Ideas');
 });
 
-test('weekly coverage counts completed tasks, carries unfinished cards, and allows repeated cards',()=>{
+test('mini tasks use prior week cards only after every one has been practiced',()=>{
   const monday=Date.parse('2026-12-06T15:00:00Z');
   assert.equal(koreaWeekStart(Date.parse('2026-12-06T14:59:59Z')),monday-7*86400000);
   assert.equal(koreaWeekStart(monday),monday);
@@ -28,17 +28,30 @@ test('weekly coverage counts completed tasks, carries unfinished cards, and allo
   other.sources[0].entry.createdAt=monday+3000;
   const task={purpose:'read',cardIds:['done','older'],attempts:[{at:monday+4000}]};
   const coverage=weeklyMiniCoverage([older,fresh,done,other],[task,{...task,attempts:[]}],'read',monday+5000);
-  assert.equal(coverage.addedThisWeek,2);
-  assert.equal(coverage.coveredThisWeek,1);
-  assert.equal(coverage.carryover,0);
-  assert.deepEqual([...coverage.pendingIds],['fresh']);
+  assert.equal(coverage.total,1);
+  assert.equal(coverage.covered,1);
+  assert.equal(coverage.practiced,0);
+  assert.deepEqual([...coverage.unpracticedIds],['older']);
+  assert.equal(coverage.readyForMini,false);
+  assert.deepEqual([...coverage.pendingIds],[]);
+  older.sources[0].entry.practiceCompletions=1;
   const pending=weeklyMiniCoverage([older,fresh,done],[],'read',monday+5000);
-  assert.equal(pending.carryover,1);
+  assert.equal(pending.total,1);
+  assert.equal(pending.readyForMini,true);
   assert.deepEqual([...pending.carryoverIds],['older']);
 });
 
 test('grouped card coverage recognizes a legacy card id',()=>{
   const now=Date.parse('2026-12-07T12:00:00Z');
-  const grouped=card('new-id','news',['read']);grouped.legacyIds=['old-id'];grouped.sources[0].entry.createdAt=now-1000;
+  const grouped=card('new-id','news',['read']);grouped.legacyIds=['old-id'];grouped.sources[0].entry.createdAt=koreaWeekStart(now)-1000;
   assert.equal(weeklyMiniCoverage([grouped],[{purpose:'read',cardIds:['old-id'],attempts:[{at:now}]}],'read',now).remaining,0);
+});
+
+test('weekly practice progress updates from current cards and question availability',()=>{
+  const monday=Date.parse('2026-12-06T15:00:00Z');
+  const old=card('old','news',['read'],1),done=card('done','news',['read'],1),missing=card('missing','news',['read']);
+  old.sources[0].entry.readingQuestions=[{id:'q1'}];old.sources[0].entry.practiceLastCompletedAt=monday-1000;
+  done.sources[0].entry.readingQuestions=[{id:'q2'}];done.sources[0].entry.practiceLastCompletedAt=monday+1000;
+  assert.deepEqual(weeklyPracticeProgress([old,done,missing],'read',monday+2000),{total:3,ready:2,completed:1});
+  assert.deepEqual(weeklyPracticeProgress([done,missing],'read',monday+2000),{total:2,ready:1,completed:1});
 });

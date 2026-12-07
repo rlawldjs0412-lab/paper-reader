@@ -491,6 +491,11 @@ header button:not(#brand-home):hover{background:#3b4050}
 .learning-pick input{width:68px}
 #learning-available{color:#707375;font-size:13px}
 #learning-weekly-progress{margin:13px 0 7px;padding:12px 15px;border:1px solid #dccda9;border-radius:13px;background:#fff3d6;color:#5a4930;font-weight:800}
+#learning-weekly-progress strong,#learning-weekly-progress span{display:block}
+#learning-weekly-progress span{margin-top:3px;font-size:12px;font-weight:500}
+#learning-weekly-progress progress{display:block;width:100%;height:12px;margin:10px 0 0;accent-color:#bd9660}
+#learning-weekly-progress p{margin:10px 0 7px;font-size:13px}
+#learning-weekly-progress button{border:1px solid #a67b48;border-radius:18px;background:#fffdf7;color:#654827;padding:8px 13px;font-weight:700}
 #learning-weekly-progress[hidden]{display:none!important}
 #learning-selected{min-height:20px;margin:12px 0}
 #learning-selected button{font-size:12px}
