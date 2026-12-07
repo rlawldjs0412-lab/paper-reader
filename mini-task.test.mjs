@@ -27,12 +27,13 @@ test('weekly coverage counts completed tasks, carries unfinished cards, and allo
   done.sources[0].entry.createdAt=monday+2000;
   other.sources[0].entry.createdAt=monday+3000;
   const task={purpose:'read',cardIds:['done','older'],attempts:[{at:monday+4000}]};
-  const coverage=weeklyMiniCoverage([older,fresh,done,other],[task,{...task,attempts:[]}],'read',monday+5000);
+  const coverage=weeklyMiniCoverage([older,fresh,done,other],[task,{...task,attempts:[]}],'read',monday+5000,0);
   assert.equal(coverage.addedThisWeek,2);
   assert.equal(coverage.coveredThisWeek,1);
   assert.equal(coverage.carryover,0);
   assert.deepEqual([...coverage.pendingIds],['fresh']);
-  assert.equal(weeklyMiniCoverage([older,fresh,done],[],'read',monday+5000).carryover,1);
+  assert.equal(weeklyMiniCoverage([older,fresh,done],[],'read',monday+5000,0).carryover,1);
+  assert.equal(weeklyMiniCoverage([older,fresh,done],[],'read',monday+5000).carryover,0);
 });
 
 test('grouped card coverage recognizes a legacy card id',()=>{
