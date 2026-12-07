@@ -166,7 +166,7 @@ function renderInline(container,g,createInput){
     });
   }else append(container,g.template||'');
 }
-export function createIeltsQuestionsUI({getItem,save,status,evidenceForItem=()=>null}){
+export function createIeltsQuestionsUI({getItem,save,status,evidenceForItem=()=>null,saveWord=()=>null}){
   const root=$('#ielts-record'),revealedExplanations=new Set();let mode='list',draft=null,editingId=null,pasteText='',pasteResult=null,pasteArticleId=null;
   const current=()=>getItem();
   const defaultMode=()=>{const groups=ensure();return !groups.length?'list':groups.every(g=>g.submitted)?'summary':'solve'};
@@ -564,6 +564,7 @@ export function createIeltsQuestionsUI({getItem,save,status,evidenceForItem=()=>
       const missing=entry.evidence?locateIeltsEvidence(current().body,entry.evidence).unmatched:[];
       if(missing.length)row.append(el('p',`근거 ${missing.length}문장 위치 확인 필요`,'ielts-summary-evidence'));
       appendSavedExplanation(row,entry);
+      if(g.submitted)row.append(button('＋ 모르는 단어 저장',()=>saveWord([entry.prompt,entry.evidence,entry.answer].filter(Boolean).join(' ')),'question-word-save'));
       const review=el('details','','ielts-summary-review'),reviewLabel=el('summary','내 풀이·판정 수정');
       review.append(reviewLabel);
       review.append(select('채점 결과 수정',[['','자동 판정'],['correct','정답'],['incorrect','오답'],['ungraded','미채점']],g.gradeOverrides?.[entry.id]||'',value=>{

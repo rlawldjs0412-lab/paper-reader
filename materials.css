@@ -496,6 +496,17 @@ header button:not(#brand-home):hover{background:#3b4050}
 #learning-weekly-progress progress{display:block;width:100%;height:12px;margin:10px 0 0;accent-color:#bd9660}
 #learning-weekly-progress p{margin:10px 0 7px;font-size:13px}
 #learning-weekly-progress button{border:1px solid #a67b48;border-radius:18px;background:#fffdf7;color:#654827;padding:8px 13px;font-weight:700}
+.question-word-save,.question-word-edit{margin:8px 0;padding:8px 12px;border:1px solid #cbbfa8;border-radius:18px;background:#fff9e9;color:#5b4930;font:inherit;cursor:pointer}
+#question-word-dialog{width:min(440px,calc(100vw - 30px));border:1px solid #d6cab3;border-radius:20px;background:#fffdf7;color:#292a32;padding:22px;box-shadow:0 20px 55px #1c1b1b55}
+#question-word-dialog::backdrop{background:#1d233b70}
+#question-word-dialog form{display:grid;gap:12px}
+#question-word-dialog h2,#question-word-dialog p{margin:0}
+#question-word-dialog label{display:grid;gap:5px;font-weight:700}
+#question-word-dialog input{padding:10px;border:1px solid #cbbfa8;border-radius:9px;font:inherit}
+#question-word-dialog .question-word-context{max-height:100px;overflow:auto;color:#5c6270;font-size:13px;line-height:1.5}
+#question-word-dialog form>div{display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+#question-word-dialog button{padding:8px 11px;border:1px solid #cbbfa8;border-radius:10px;background:#fff;font:inherit;cursor:pointer}
+#question-word-dialog button[type=submit]{background:#e9c855;border-color:#d4b54b}
 #learning-weekly-progress[hidden]{display:none!important}
 #learning-selected{min-height:20px;margin:12px 0}
 #learning-selected button{font-size:12px}
