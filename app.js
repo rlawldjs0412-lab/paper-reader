@@ -8,6 +8,7 @@ import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migra
 import {eligibleCards,parseMiniTask} from './mini-task.js';
 import {dailyWritingPrompt,dailyReadingPrompt,miniTaskPrompt} from './study-prompts.js?v=20261207-zero-questions';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
+import {applyStudyCleanup,mergeStudyCleanup} from './study-cleanup.js?v=20261207-study-cleanup';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>category==='all'?'← Saved Expressions':'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -86,6 +87,7 @@ for(let i=0;i<localStorage.length;i++){
 localStorage.setItem('reader:wordbook',JSON.stringify(wordbook));
 try{papers=JSON.parse(localStorage.getItem('reader:papers'))||[]}catch{papers=[]}
 try{materials=JSON.parse(localStorage.getItem('reader:materials'))||[]}catch{materials=[]}
+let studyCleanup={};try{studyCleanup=JSON.parse(localStorage.getItem('reader:study-cleanup'))||{}}catch{}
 if(!papers.some(p=>p.id===first.id))papers.unshift(first);
 function savePapers(){localStorage.setItem('reader:papers',JSON.stringify(papers));queueCloudSave()}
 function renderCards(){
@@ -1204,6 +1206,7 @@ $('#open-wordbook').onclick=()=>{
 };
 $('#open-composition-from-home').onclick=()=>{$('#open-wordbook').click();openLearningHub('practice')};
 $('#open-mini-tasks-from-home').onclick=()=>{$('#open-wordbook').click();openLearningHub('mini')};
+const wordbookPractice=document.createElement('button');wordbookPractice.id='wordbook-practice';wordbookPractice.type='button';wordbookPractice.textContent='✦ 연습하기';wordbookPractice.onclick=()=>openLearningHub('practice');$('#wordbook-view .wordbook-controls').append(wordbookPractice);
 function showDraftMark(){
   marks.querySelectorAll('.draft').forEach(mark=>mark.remove());
   if(editor.hidden||!draft||draft.id)return;
@@ -1420,27 +1423,35 @@ function returnToLibrary(category){
   $('#counter').textContent='';$('#title').textContent='';closeEditor();
   renderContinuePanel();
 }
-$('#home').onclick=()=>returnToLibrary(!$('#reader-shell').hidden?'academic':!$('#material-view').hidden?$('#material-view').dataset.category:!$('#wordbook-view').hidden?collectionCategory:null);
+$('#home').onclick=()=>{
+  if(!$('#wordbook-view').hidden){
+    if(!$('#practice-panel').hidden)closePractice();
+    if(learningMode){saveLearningDraft();stopLearningRecognition();clearInterval(learningTimer);learningTimer=null;learningMode=null;learningStep='setup';learningQueue=[];learningSessionCards=[];learningActiveTask=null;selectedCards.clear();selectingCards=false}
+    $('#word-list').hidden=false;$('#word-filters').hidden=false;renderWordbook();return;
+  }
+  returnToLibrary(!$('#reader-shell').hidden?'academic':!$('#material-view').hidden?$('#material-view').dataset.category:null);
+};
 $('#brand-home').onclick=()=>returnToLibrary(null);
 $('#add-form').onsubmit=e=>{e.preventDefault();const raw=$('#pdf-url').value.trim();let url;try{url=new URL(raw);if(!['https:','http:'].includes(url.protocol))throw Error()}catch{status('올바른 PDF 링크를 넣어 주세요.');return}const source=url.href;if(source.includes('10.1073/pnas.2422633122')){$('#pdf-url').value='';openPaper(first).then(()=>status('학술지 PDF 링크가 차단되어 저자가 공개한 PDF로 열었어요.'));return}if(papers.some(p=>p.source===source)){status('이미 추가된 링크예요.');return}const title=decodeURIComponent(url.pathname.split('/').pop()||'새 논문');papers.push({id:crypto.randomUUID(),title,kind:'url',source});savePapers();renderCards();$('#pdf-url').value='';status('논문 카드가 추가됐어요.')};
 $('#upload').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.type!=='application/pdf'&&!f.name.toLowerCase().endsWith('.pdf')){status('PDF를 선택해 주세요.');return}try{const id=crypto.randomUUID();await storeFile(id,f);papers.push({id,title:f.name,kind:'file'});savePapers();if(signedIn)await uploadPDF(id,f);renderCards();status('PDF 카드가 저장됐어요.')}catch(error){console.error(error);status('PDF 저장에 실패했어요.')}e.target.value=''};
 savePapers();renderCards();
 function snapshot(){
-  const data={papers,materials,wordbook,favorites,reviewContexts,compositionTasks,miniTasks,readCompletionResetAt,notes:{},summaries:{}};
+  const data={papers,materials,wordbook,favorites,reviewContexts,compositionTasks,miniTasks,readCompletionResetAt,studyCleanup,notes:{},summaries:{}};
   for(let i=0;i<localStorage.length;i++){
     const entry=localStorage.key(i);
     if(entry.startsWith('reader:summary:')){try{data.summaries[entry.slice(15)]=JSON.parse(localStorage.getItem(entry))}catch{}}
-    else if(entry.startsWith('reader:')&&!['reader:papers','reader:materials','reader:wordbook','reader:favorites','reader:review-contexts','reader:composition-tasks','reader:mini-tasks','reader:learning-draft','reader:practice-draft','reader:composition-draft','reader:composition-setup','reader:cloud-owner'].includes(entry)){
+    else if(entry.startsWith('reader:')&&!['reader:papers','reader:materials','reader:wordbook','reader:favorites','reader:review-contexts','reader:composition-tasks','reader:mini-tasks','reader:study-cleanup','reader:learning-draft','reader:practice-draft','reader:composition-draft','reader:composition-setup','reader:cloud-owner'].includes(entry)){
       try{const value=JSON.parse(localStorage.getItem(entry));if(Array.isArray(value))data.notes[entry.slice(7)]=value}catch{}
     }
   }
   migratePurposeTags(data);
   clearOldReadCompletions(data);
+  applyStudyCleanup(data);
   return data;
 }
 function mergeState(remote,local){
   // shortcut: local values win on conflicts; use per-record revisions when editing from multiple devices.
-  const combined={papers:[],materials:[],wordbook:{...remote.wordbook,...local.wordbook},favorites:{...remote.favorites},reviewContexts:[],compositionTasks:[],miniTasks:[],readCompletionResetAt:Math.max(Number(remote.readCompletionResetAt)||0,Number(local.readCompletionResetAt)||0),notes:{...remote.notes},summaries:{...remote.summaries}};
+  const combined={papers:[],materials:[],wordbook:{...remote.wordbook,...local.wordbook},favorites:{...remote.favorites},reviewContexts:[],compositionTasks:[],miniTasks:[],readCompletionResetAt:Math.max(Number(remote.readCompletionResetAt)||0,Number(local.readCompletionResetAt)||0),studyCleanup:mergeStudyCleanup(remote.studyCleanup,local.studyCleanup),notes:{...remote.notes},summaries:{...remote.summaries}};
   combined.reviewContexts=[...new Map([...(remote.reviewContexts||[]),...(local.reviewContexts||[])].map(item=>[
     item.term+'|'+item.sourceKind+'|'+item.sourceId+'|'+normalizeSavedQuote(item.context),item
   ])).values()];
@@ -1465,11 +1476,14 @@ function mergeState(remote,local){
   for(const [id,items] of Object.entries(local.notes||{}))combined.notes[id]=[...new Map([...(remote.notes?.[id]||[]),...items].map(n=>[n.id,n])).values()];
   for(const [id,fields] of Object.entries(local.summaries||{}))combined.summaries[id]={...combined.summaries[id],...fields};
   clearOldReadCompletions(combined);
+  applyStudyCleanup(combined);
   return combined;
 }
 function applyState(data){
   migratePurposeTags(data);
   clearOldReadCompletions(data);
+  applyStudyCleanup(data);
+  studyCleanup=data.studyCleanup||{};localStorage.setItem('reader:study-cleanup',JSON.stringify(studyCleanup));
   readCompletionResetAt=Number(data.readCompletionResetAt)||0;
   localStorage.setItem('reader:read-completion-reset-at',String(readCompletionResetAt));
   papers=data.papers||[first];materials=data.materials||[];wordbook=data.wordbook||{};favorites=data.favorites||{};reviewContexts=data.reviewContexts||[];compositionTasks=data.compositionTasks||[];miniTasks=data.miniTasks||[];

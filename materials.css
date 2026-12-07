@@ -463,6 +463,7 @@ header button:not(#brand-home):hover{background:#3b4050}
 #material-filter{max-width:230px;padding:11px;border:1px solid #d7d4cc;border-radius:9px}
 @media(max-width:600px){#collection-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#material-filter{max-width:none;width:100%}}
 #purpose-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 12px}
+#wordbook-practice{margin-left:auto;background:#252b3a!important;border-color:#252b3a!important;color:#fff5d6!important;font-weight:800}
 #wordbook-view[data-learning-testing=true] #purpose-tabs,#wordbook-view[data-learning-testing=true] #collection-type-tabs,#wordbook-view[data-learning-testing=true] .wordbook-controls{display:none!important}
 #purpose-tabs button{padding:11px 18px;border:1px solid #d5d0c6;border-radius:999px;background:#fffdf7;color:#343540;font-weight:800}
 #purpose-tabs button.active{background:#252b3a;border-color:#252b3a;color:#fff5d6;box-shadow:0 4px 0 #bdb6a4}
