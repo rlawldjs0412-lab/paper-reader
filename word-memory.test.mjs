@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,wordAnswerMatches,updateWordMemory,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,updateWordMastery,mergeWordMastery} from './word-memory.js';
+
+const words=(...ids)=>ids.map(id=>({id,type:'words'}));
+
+test('session freezes current words and resumes results without adding later words',()=>{
+  const session=createWordMemorySession(words('a','b'),'new',100,'session');
+  const graded=updateWordMemory(session,'a','done',200);
+  assert.deepEqual(graded.cardIds,['a','b']);
+  assert.equal(wordMemoryStatus(graded,'a'),'done');
+  assert.equal(wordMemoryStatus(graded,'b'),'pending');
+  assert.equal(wordMemoryActive(graded),true);
+  assert.equal(updateWordMemory(graded,'new','done',300),graded);
+  assert.deepEqual(createWordMemorySession(words('a','b','new'),'new',400,'new-session').cardIds,['a','b','new']);
+});
+
+test('completed session closes without reviving after sync',()=>{
+  const session=createWordMemorySession(words('a'),'new',100,'session');
+  const completed=completeWordMemorySession(updateWordMemory(session,'a','done',200),300);
+  assert.equal(wordMemoryActive(completed),false);
+  assert.equal(wordMemoryActive(mergeWordMemory(session,completed)),false);
+});
+
+test('wrong answer stays visible until retry and exact word matches ignore case and spaces',()=>{
+  const session=updateWordMemory(createWordMemorySession(words('a'),'new',100,'session'),'a','wrong',200);
+  assert.equal(wordMemoryStatus(session,'a'),'wrong');
+  assert.equal(wordMemoryStatus(updateWordMemory(session,'a','pending',300),'a'),'pending');
+  assert.equal(wordAnswerMatches('  DISPARITY  ','disparity'),true);
+  assert.equal(wordAnswerMatches('different','disparity'),false);
+});
+
+test('sync merges grades from the same session by update time',()=>{
+  const base=createWordMemorySession(words('a','b'),'new',100,'session');
+  const remote=updateWordMemory(base,'a','done',200);
+  const local=updateWordMemory(base,'b','wrong',250);
+  const merged=mergeWordMemory(remote,local);
+  assert.equal(wordMemoryStatus(merged,'a'),'done');
+  assert.equal(wordMemoryStatus(merged,'b'),'wrong');
+});
+
+test('first try is green, mistakes stay yellow, and green review can demote',()=>{
+  const base=createWordMemorySession(words('a','b'),'new',100,'session');
+  const first=updateWordMemory(base,'a','done',200);
+  const retry=updateWordMemory(updateWordMemory(base,'b','wrong',210),'b','done',220);
+  let mastery=updateWordMastery({},first,'a',230);
+  mastery=updateWordMastery(mastery,retry,'b',240);
+  assert.equal(wordMasteryColor(mastery,'a'),'green');
+  assert.equal(wordMasteryColor(mastery,'b'),'yellow');
+  assert.deepEqual(wordMemoryCandidates(words('a','b'),'green',mastery).map(card=>card.id),['a']);
+  assert.deepEqual(wordMemoryCandidates(words('a','b'),'yellow',mastery).map(card=>card.id),['b']);
+  assert.deepEqual(wordMemoryCandidates(words('a','b','new'),'yellow',mastery).map(card=>card.id),['b','new']);
+  const greenReview=updateWordMemory(updateWordMemory(createWordMemorySession(words('a'),'green',300,'review'),'a','wrong',310),'a','done',320);
+  mastery=updateWordMastery(mastery,greenReview,'a',330);
+  assert.equal(wordMasteryColor(mastery,'a'),'yellow');
+  assert.equal(mergeWordMastery({a:{color:'green',updatedAt:200}},mastery).a.color,'yellow');
+});
