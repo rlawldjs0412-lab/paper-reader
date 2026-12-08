@@ -78,6 +78,12 @@ export function eligibleCards(cards,{purpose,source='all',mode='all'}={}){
   return mode==='review'?pool.sort((a,b)=>cardLastStudiedAt(a)-cardLastStudiedAt(b)):pool;
 }
 
+export function pickWeeklyPracticeCards(cards,pendingIds,count,shuffle){
+  const pending=shuffle(cards.filter(card=>pendingIds.has(card.id)));
+  const completed=shuffle(cards.filter(card=>!pendingIds.has(card.id)));
+  return [...pending,...completed].slice(0,Math.min(count,cards.length));
+}
+
 export function parseMiniPassage(text){
   const source=String(text||''),evidenceRanges=[];
   let paragraph='',cursor=0;

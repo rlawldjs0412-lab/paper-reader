@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {eligibleCards,koreaWeekStart,legacyMiniAttemptCount,miniTasksForCategory,parseMiniPassage,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js';
+import {eligibleCards,koreaWeekStart,legacyMiniAttemptCount,miniTasksForCategory,parseMiniPassage,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress,pickWeeklyPracticeCards} from './mini-task.js';
 
 const card=(id,category,purposes,completions=0,date=0)=>({id,type:'expressions',form:id,sources:[{item:{category},entry:{purposes,practiceCompletions:completions,practiceLastStudiedAt:date}}]});
 test('purpose filtering keeps overlapping tags and new/review card order',()=>{
@@ -124,4 +124,12 @@ test('an undated legacy completion on a card added this week counts this week',(
   cardAddedNow.sources[0].entry.createdAt=monday+1000;
   cardAddedNow.sources[0].entry.practiceQuestions=[{id:'q'}];
   assert.deepEqual(weeklyPracticeProgress([cardAddedNow],'write',monday+2000),{total:1,ready:1,completed:1});
+});
+
+test('weekly practice prioritizes unfinished cards but keeps completed cards selectable',()=>{
+  const cards=[card('done','essays',['write']),card('pending','essays',['write']),card('done-two','essays',['write'])];
+  const pending=new Set(['pending']);
+  const shuffle=items=>items;
+  assert.deepEqual(pickWeeklyPracticeCards(cards,pending,2,shuffle).map(item=>item.id),['pending','done']);
+  assert.deepEqual(pickWeeklyPracticeCards(cards,new Set(),3,shuffle).map(item=>item.id),['done','pending','done-two']);
 });
