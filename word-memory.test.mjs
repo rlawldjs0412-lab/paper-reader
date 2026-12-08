@@ -18,6 +18,17 @@ test('batch grading removes correct words and retries wrong words together',()=>
   assert.equal(second.mastery.b.color,'yellow');
 });
 
+test('retry shuffles wrong cards and preserves their order when syncing',()=>{
+  const cards=words('a','b','c','d');
+  let session=createWordMemorySession(cards,'new',100,'shuffled');
+  for(const id of ['a','b','c'])session=updateWordMemory(session,id,'wrong',200);
+  const retried=retryWrongWordRound(session,300,()=>0.999,['c','a','b']);
+  assert.deepEqual(retried.roundOrder,['a','b','c']);
+  assert.notDeepEqual(retried.roundOrder,['c','a','b']);
+  assert.equal(wordMemoryStatus(retried,'d'),'pending');
+  assert.deepEqual(mergeWordMemory(session,retried).roundOrder,retried.roundOrder);
+});
+
 test('session freezes current words and resumes results without adding later words',()=>{
   const session=createWordMemorySession(words('a','b'),'new',100,'session');
   const graded=updateWordMemory(session,'a','done',200);

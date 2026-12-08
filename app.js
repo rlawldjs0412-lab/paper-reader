@@ -12,7 +12,7 @@ import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-res
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
 import {isEnglishWord,saveQuestionWord} from './question-words.js?v=20261208-answer-words';
 import {koreaDateKey,cardAddedInRange} from './added-date-filter.js?v=20261208-added-dates';
-import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,gradeWordMemoryRound,retryWrongWordRound,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,mergeWordMastery,restoreWrongWordColors} from './word-memory.js?v=20261208-batch-memory';
+import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,gradeWordMemoryRound,retryWrongWordRound,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,mergeWordMastery,restoreWrongWordColors} from './word-memory.js?v=20261208-shuffled-retry';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>category==='all'?'← Saved Expressions':'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -521,6 +521,10 @@ function collectionListCards(){
     (source==='all'||card.sources.some(item=>(item.item?.category||'academic')===source))&&
     (!favoriteOnly||favorites[card.id]?.value||card.sources.some(item=>favorites[item.entry?'material:'+item.entry.id:item.note?.type==='sentence'?'sentence:'+item.note.id:item.note?.type==='expression'?'pdf-expression:'+practiceKey(item.note.form||item.note.quote):practiceKey(item.note?.form||item.note?.quote)]?.value))&&
     (!query||[card.form,...card.sources.flatMap(item=>[item.entry?.meaning,item.entry?.context,item.note?.meaning,item.note?.context,item.item?.title,item.paper?.title])].some(value=>String(value||'').toLocaleLowerCase('en').includes(query)))));
+  if(wordMemoryMode&&wordMemorySession?.roundOrder){
+    const positions=new Map(wordMemorySession.roundOrder.map((id,index)=>[id,index]));
+    shown.sort((a,b)=>(positions.get(a.id)??Number.MAX_SAFE_INTEGER)-(positions.get(b.id)??Number.MAX_SAFE_INTEGER));
+  }
   return {all,shown};
 }
 function renderPurposeCollection(){
@@ -1443,7 +1447,7 @@ $('#added-date-from').onchange=()=>{if($('#added-date-from').value>$('#added-dat
 $('#added-date-to').onchange=()=>{if($('#added-date-to').value<$('#added-date-from').value)$('#added-date-from').value=$('#added-date-to').value;renderWordbook()};
 $('#word-memory-pool').onchange=renderWordMemoryToolbar;
 $('#word-memory-grade').onclick=gradeWordMemory;
-$('#word-memory-retry').onclick=()=>{wordMemorySession=retryWrongWordRound(wordMemorySession);saveWordMemoryState();$('#word-list .word-memory-card input')?.focus()};
+$('#word-memory-retry').onclick=()=>{const visibleOrder=collectionListCards().shown.map(card=>card.id);wordMemorySession=retryWrongWordRound(wordMemorySession,Date.now(),Math.random,visibleOrder);saveWordMemoryState();$('#word-list .word-memory-card input')?.focus()};
 $('#word-memory-toggle').onclick=()=>{
   if(wordMemoryMode){wordMemoryMode=false;$('#word-filters').hidden=false;renderWordbook();return}
   if(!wordMemoryActive(wordMemorySession)){

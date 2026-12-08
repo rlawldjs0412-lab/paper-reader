@@ -34,10 +34,18 @@ export function gradeWordMemoryRound(session,mastery,cards,answers,at=Date.now()
   return {session:nextSession,mastery:nextMastery};
 }
 
-export function retryWrongWordRound(session,at=Date.now()){
+export function retryWrongWordRound(session,at=Date.now(),random=Math.random,visibleOrder=session?.cardIds||[]){
   let next=session;
   for(const id of session?.cardIds||[])if(wordMemoryStatus(next,id)==='wrong')next=updateWordMemory(next,id,'pending',at);
-  return next;
+  const wrong=new Set((session?.cardIds||[]).filter(id=>wordMemoryStatus(session,id)==='wrong'));
+  const previous=[...visibleOrder.filter(id=>wrong.has(id)),...session.cardIds.filter(id=>wrong.has(id)&&!visibleOrder.includes(id))];
+  const shuffled=[...previous];
+  for(let i=shuffled.length-1;i>0;i--){
+    const j=Math.min(i,Math.max(0,Math.floor(random()*(i+1))));
+    [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+  }
+  if(shuffled.length>1&&shuffled.every((id,index)=>id===previous[index]))shuffled.push(shuffled.shift());
+  return {...next,roundOrder:shuffled,updatedAt:at};
 }
 
 export const wordMasteryColor=(mastery,cardId)=>mastery?.[cardId]?.color||'unseen';
@@ -75,5 +83,6 @@ export function mergeWordMemory(remote,local){
   for(const [id,entry] of Object.entries(local.results||{})){
     if(!results[id]||(entry.updatedAt||0)>=(results[id].updatedAt||0))results[id]=entry;
   }
-  return {...remote,results,updatedAt:Math.max(remote.updatedAt||0,local.updatedAt||0)};
+  const latest=(local.updatedAt||0)>=(remote.updatedAt||0)?local:remote;
+  return {...latest,results,updatedAt:Math.max(remote.updatedAt||0,local.updatedAt||0)};
 }
