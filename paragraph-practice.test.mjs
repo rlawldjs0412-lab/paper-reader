@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {splitParagraphSentences,paragraphSentencePairs,normalizedWritingAnswer,gradeParagraphSentences} from './paragraph-practice.js';
+import {splitParagraphSentences,paragraphSentencePairs,normalizedWritingAnswer,gradeParagraphSentences,paragraphRetryText} from './paragraph-practice.js';
 
 test('a paragraph keeps context while answers align by sentence',()=>{
   assert.deepEqual(splitParagraphSentences('첫 문장입니다. 두 번째 문장입니다.'),['첫 문장입니다.','두 번째 문장입니다.']);
@@ -27,4 +27,14 @@ test('grading retains right sentences and retries only wrong ones',()=>{
   const second=gradeParagraphSentences(pairs,['First.','Second.','Third.'],first.correctIndices);
   assert.deepEqual(second.correctIndices,[0,1,2]);
   assert.deepEqual(second.wrongIndices,[]);
+});
+
+test('one paragraph keeps correct sentences and blanks only wrong positions',()=>{
+  const pairs=paragraphSentencePairs('첫째. 둘째. 셋째.','First. Second. Third.');
+  const first=splitParagraphSentences('First. Other. Third.');
+  const grade=gradeParagraphSentences(pairs,first);
+  const retry=paragraphRetryText(pairs,first,grade.correctIndices);
+  assert.equal(retry,'First. ________. Third.');
+  const second=splitParagraphSentences(retry.replace('________.', 'Second.'));
+  assert.deepEqual(gradeParagraphSentences(pairs,second,grade.correctIndices).correctIndices,[0,1,2]);
 });

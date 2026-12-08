@@ -25,3 +25,8 @@ export function gradeParagraphSentences(pairs,answers,alreadyCorrect=[]){
   });
   return {correctIndices:[...correct].sort((a,b)=>a-b),wrongIndices:wrong,missingIndices:missing};
 }
+
+export function paragraphRetryText(pairs,correctAnswers,correctIndices){
+  const correct=new Set(correctIndices);
+  return pairs.map((pair,index)=>correct.has(index)?correctAnswers[index]||pair.english:'________.').join(' ');
+}

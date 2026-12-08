@@ -15,7 +15,7 @@ import {isEnglishWord,saveQuestionWord} from './question-words.js?v=20261208-ans
 import {koreaDateKey,cardAddedInRange} from './added-date-filter.js?v=20261208-added-dates';
 import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,gradeWordMemoryRound,retryWrongWordRound,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,mergeWordMastery,restoreWrongWordColors} from './word-memory.js?v=20261208-shuffled-retry';
 import {ESSAY_DOMAINS,essayTopicsWithChanges,weeklyEssayCandidates,pickWeeklyEssayCards,expressionUsedInEssay} from './weekly-essay.js?v=20261209-weekly-essay';
-import {paragraphSentencePairs,gradeParagraphSentences} from './paragraph-practice.js?v=20261209-inline-paragraph';
+import {paragraphSentencePairs,splitParagraphSentences,gradeParagraphSentences,paragraphRetryText} from './paragraph-practice.js?v=20261209-one-paragraph';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>category==='all'?'← Saved Expressions':'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -1038,7 +1038,7 @@ learningHub.innerHTML=`<div class="learning-head"><div><small>YOUR LITTLE STUDY 
   <nav class="learning-purposes" aria-label="연습 태그"><button type="button" data-learning-purpose="read">to read</button><button type="button" data-learning-purpose="write">to write</button><button type="button" data-learning-purpose="speak">to speak</button></nav>
   <div id="learning-setup"><button id="learning-quick-start" type="button">추천 카드로 바로 시작</button><div class="learning-pick"><label>뽑는 방식<select id="learning-pick-mode"><option value="all">전체 랜덤</option><option value="new">신규 · 완료 0회</option><option value="review">복습 · 오래된 순</option></select></label><label>카드 개수<input id="learning-count" type="number" min="1" value="3"></label><button id="learning-random" type="button">🎲 랜덤으로 뽑기</button><button id="learning-clear" type="button">선택 비우기</button></div><p id="learning-available"></p><div id="learning-selected"></div><div id="learning-missing" class="learning-missing" hidden><p id="learning-missing-message"></p></div><div class="learning-actions"><button id="learning-start" type="button">시작하기</button><button id="learning-add-questions" type="button">선택한 카드에 문제 추가</button><button id="learning-copy" type="button">채팅 요청문 복사</button><button id="learning-edit-template" type="button">요청문 틀 수정</button></div><textarea id="learning-prompt" readonly aria-label="채팅 요청문"></textarea><div id="learning-template-editor" hidden><p>선택한 표현은 {표현} 자리에 들어가요.</p><textarea id="learning-template" rows="4" aria-label="요청문 틀"></textarea><div class="learning-actions"><button id="learning-template-save" type="button">틀 저장</button><button id="learning-template-reset" type="button">기본 틀로 되돌리기</button></div></div><div id="learning-mini-editor" hidden><h3>채팅에서 만든 문단 연습 문제 붙여넣기</h3><p id="learning-paste-guide"></p><textarea id="learning-paste" rows="5"></textarea><p id="learning-paste-count" role="status"></p><button id="learning-save-mini" type="button">문단 문제 저장</button><h3>저장한 연습 문제</h3><div id="learning-mini-list"></div></div></div>
   <div id="learning-test" hidden></div>`;
-let learningMode=null,learningStep='setup',learningQueue=[],learningSessionCards=[],learningActiveTask=null,learningRecognition=null,learningTimer=null,learningSeconds=120,writingCorrectIndices=new Set();
+let learningMode=null,learningStep='setup',learningQueue=[],learningSessionCards=[],learningActiveTask=null,learningRecognition=null,learningTimer=null,learningSeconds=120,writingCorrectIndices=new Set(),writingCorrectAnswers=[];
 const learningDraftKey='reader:learning-draft';
 const learningEl=id=>learningHub.querySelector('#'+id);
 learningEl('learning-pick-mode').prepend(new Option('이번 주·이월 미완료 우선','weekly'));
@@ -1049,7 +1049,7 @@ function selectedLearningCards(){
 function saveLearningDraft(){
   if(!learningMode)return;
   if(learningStep==='setup'&&!selectedCards.size&&!learningActiveTask){clearDraft(learningDraftKey);return}
-  writeDraft(learningDraftKey,{mode:learningMode,purpose:collectionPurpose,step:learningStep,cardIds:[...selectedCards],sessionIds:learningSessionCards.map(card=>card.id),queueIds:learningQueue.map(item=>item.card?.id||item.id),queueQuestionIds:learningQueue.map(item=>item.question?.id||null),taskId:learningActiveTask?.id||null,answers:[...learningEl('learning-test').querySelectorAll('textarea, .learning-writing-input')].map(input=>input.value),correctIndices:[...writingCorrectIndices],seconds:learningSeconds,updatedAt:Date.now()});
+  writeDraft(learningDraftKey,{mode:learningMode,purpose:collectionPurpose,step:learningStep,cardIds:[...selectedCards],sessionIds:learningSessionCards.map(card=>card.id),queueIds:learningQueue.map(item=>item.card?.id||item.id),queueQuestionIds:learningQueue.map(item=>item.question?.id||null),taskId:learningActiveTask?.id||null,answers:[...learningEl('learning-test').querySelectorAll('textarea')].map(input=>input.value),correctIndices:[...writingCorrectIndices],correctAnswers:writingCorrectAnswers,seconds:learningSeconds,updatedAt:Date.now()});
 }
 function stopLearningRecognition(){
   if(!learningRecognition)return;
@@ -1404,6 +1404,7 @@ learningEl('learning-start').onclick=()=>{
 function openMiniTask(task,draft=null){
   learningMode='mini';collectionPurpose=task.purpose;learningActiveTask=task;learningSessionCards=allCollectionCards().filter(card=>[card.id,...(card.legacyIds||[])].some(id=>task.cardIds.includes(id)));selectingCards=false;
   writingCorrectIndices=new Set(task.purpose==='write'?(draft?.correctIndices||[]):[]);
+  writingCorrectAnswers=task.purpose==='write'?(draft?.correctAnswers||[]):[];
   const body=learningTestShell(PURPOSE_LABELS[task.purpose]+' · '+task.title);
   const answersPanel=task.purpose==='read'?document.createElement('div'):body;
   if(task.purpose==='read'){body.classList.add('learning-mini-read');answersPanel.className='learning-mini-questions'}
@@ -1501,43 +1502,40 @@ function openMiniTask(task,draft=null){
   answersPanel.append(check,result);saveLearningDraft();
 }
 function renderParagraphWritingPractice(task,body,draft){
-  const pairs=paragraphSentencePairs(task.korean,task.english),rows=[],paragraph=document.createElement('div'),feedback=document.createElement('div'),progress=document.createElement('p'),check=document.createElement('button'),retry=document.createElement('button');
-  paragraph.className='learning-writing-paragraph';paragraph.setAttribute('role','group');paragraph.setAttribute('aria-label','영어 문단 답안');
+  const pairs=paragraphSentencePairs(task.korean,task.english),input=document.createElement('textarea'),feedback=document.createElement('div'),progress=document.createElement('p'),check=document.createElement('button'),retry=document.createElement('button');
+  input.className='learning-writing-paragraph';input.setAttribute('aria-label','영어 문단 답안');
+  input.placeholder='영어 문단을 한 번에 쓰세요. 문장은 마침표로 구분해 주세요.';
+  input.value=draft?.answers?.length===1?draft.answers[0]:draft?.answers?.join(' ')||'';
+  input.oninput=saveLearningDraft;
   feedback.className='learning-writing-feedback';feedback.hidden=true;progress.className='learning-writing-progress';
-  if(pairs.some(pair=>pair.combined)){const note=document.createElement('p');note.textContent='저장된 한국어와 영어 문장 수가 달라 문단 전체를 한 칸에서 연습해요.';body.append(note)}
-  for(const [index,pair] of pairs.entries()){
-    const segment=document.createElement('span'),input=document.createElement('input'),correct=document.createElement('span');
-    segment.className='learning-writing-segment';input.type='text';input.className='learning-writing-input';input.placeholder=`${index+1}번 ________.`;input.setAttribute('aria-label',`${index+1}번 문장: ${pair.korean}`);input.autocomplete='off';input.spellcheck=false;
-    input.style.width=`min(100%, ${Math.max(24,Math.min(85,pair.english.length*0.85))}ch)`;input.value=draft?.answers?.[index]||'';
-    correct.className='learning-writing-correct';correct.hidden=!writingCorrectIndices.has(index);correct.textContent=input.value.trim();input.hidden=!correct.hidden;
-    input.oninput=saveLearningDraft;segment.append(input,correct);paragraph.append(segment,document.createTextNode(' '));rows.push({segment,input,correct,pair,index});
-  }
-  const updateProgress=()=>{progress.textContent=`맞힌 문장 ${writingCorrectIndices.size}/${pairs.length}개 · 맞힌 문장은 그대로 두고 틀린 문장만 다시 풀어요.`;retry.textContent=writingCorrectIndices.size===pairs.length?'연습 완료':'틀린 문장 다시 풀기'};
-  const showCorrect=({segment,input,correct})=>{segment.classList.remove('wrong');segment.classList.add('correct');correct.textContent=input.value.trim();input.hidden=true;correct.hidden=false};
+  if(pairs.some(pair=>pair.combined)){const note=document.createElement('p');note.textContent='저장된 한국어와 영어 문장 수가 달라 문단 전체를 한 문장으로 채점해요.';body.append(note)}
+  const updateProgress=()=>{progress.textContent=`맞힌 문장 ${writingCorrectIndices.size}/${pairs.length}개 · 맞힌 문장은 다음 답안에 그대로 남아요.`;retry.textContent=writingCorrectIndices.size===pairs.length?'연습 완료':'틀린 문장 다시 풀기'};
   check.type='button';check.textContent='문장별 채점';retry.type='button';retry.hidden=true;
   check.onclick=()=>{
-    const graded=gradeParagraphSentences(pairs,rows.map(row=>row.input.value),writingCorrectIndices);
-    if(graded.missingIndices.length){status('남은 문장을 모두 적어 주세요.');rows[graded.missingIndices[0]].input.focus();return}
+    const answers=splitParagraphSentences(input.value);
+    if(answers.length!==pairs.length){status(`문장을 마침표로 구분해 ${pairs.length}개 적어 주세요. 현재 ${answers.length}개로 읽혔어요.`);input.focus();return}
+    const graded=gradeParagraphSentences(pairs,answers,writingCorrectIndices);
+    if(graded.missingIndices.length){status('빈 문장을 채워 주세요.');input.focus();return}
     writingCorrectIndices=new Set(graded.correctIndices);
-    for(const row of rows){if(writingCorrectIndices.has(row.index))showCorrect(row);else{row.segment.classList.add('wrong');row.input.readOnly=true}}
+    for(const index of graded.correctIndices)writingCorrectAnswers[index]??=answers[index];
     feedback.replaceChildren();feedback.hidden=!graded.wrongIndices.length;
     if(graded.wrongIndices.length){const heading=document.createElement('strong');heading.textContent='틀린 문장 정답 확인';feedback.append(heading)}
     for(const index of graded.wrongIndices){
-      const row=rows[index],item=document.createElement('div'),reference=document.createElement('p'),accept=document.createElement('button');
-      item.className='learning-writing-feedback-item';reference.textContent=`${index+1}번 정답: ${row.pair.english}`;accept.type='button';accept.textContent='내 문장도 맞음';
-      accept.onclick=()=>{writingCorrectIndices.add(index);showCorrect(row);item.remove();if(!feedback.querySelector('.learning-writing-feedback-item'))feedback.hidden=true;updateProgress();saveLearningDraft()};
+      const item=document.createElement('div'),reference=document.createElement('p'),accept=document.createElement('button');
+      item.className='learning-writing-feedback-item';reference.textContent=`${index+1}번 정답: ${pairs[index].english}`;accept.type='button';accept.textContent='내 문장도 맞음';
+      accept.onclick=()=>{writingCorrectIndices.add(index);writingCorrectAnswers[index]=answers[index];item.remove();if(!feedback.querySelector('.learning-writing-feedback-item'))feedback.hidden=true;updateProgress();saveLearningDraft()};
       item.append(reference,accept);feedback.append(item);
     }
-    check.hidden=true;retry.hidden=false;body.dataset.wordSaveReady='true';updateProgress();saveLearningDraft();
+    input.readOnly=true;check.hidden=true;retry.hidden=false;body.dataset.wordSaveReady='true';updateProgress();saveLearningDraft();
   };
   retry.onclick=()=>{
     if(writingCorrectIndices.size===pairs.length){
-      const now=Date.now();task.attempts??=[];task.attempts.push({at:now,answers:rows.map(({input})=>input.value),practiceCounted:false});task.updatedAt=now;saveMiniTasks();markLearningComplete(learningSessionCards);finishLearningSession();return;
+      const now=Date.now();task.attempts??=[];task.attempts.push({at:now,answers:pairs.map((pair,index)=>writingCorrectAnswers[index]||pair.english),practiceCounted:false});task.updatedAt=now;saveMiniTasks();markLearningComplete(learningSessionCards);finishLearningSession();return;
     }
-    for(const {segment,input,index} of rows){if(writingCorrectIndices.has(index))continue;input.value='';input.readOnly=false;segment.classList.remove('wrong')}
-    feedback.replaceChildren();feedback.hidden=true;retry.hidden=true;check.hidden=false;rows.find(({index})=>!writingCorrectIndices.has(index))?.input.focus();updateProgress();saveLearningDraft();
+    input.value=paragraphRetryText(pairs,writingCorrectAnswers,writingCorrectIndices);input.readOnly=false;
+    feedback.replaceChildren();feedback.hidden=true;retry.hidden=true;check.hidden=false;input.focus();updateProgress();saveLearningDraft();
   };
-  updateProgress();body.append(paragraph,feedback,progress,check,retry);
+  updateProgress();body.append(input,feedback,progress,check,retry);
 }
 
 const compositionLabel=mode=>mode==='paragraph'?'한 문단':'한 문장';
