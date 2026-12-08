@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,wordAnswerMatches,updateWordMemory,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,updateWordMastery,mergeWordMastery} from './word-memory.js';
+import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,wordAnswerMatches,updateWordMemory,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,updateWordMastery,mergeWordMastery,restoreWrongWordColors} from './word-memory.js';
 
 const words=(...ids)=>ids.map(id=>({id,type:'words'}));
 
@@ -25,6 +25,7 @@ test('completed session closes without reviving after sync',()=>{
 test('wrong answer stays visible until retry and exact word matches ignore case and spaces',()=>{
   const session=updateWordMemory(createWordMemorySession(words('a'),'new',100,'session'),'a','wrong',200);
   assert.equal(wordMemoryStatus(session,'a'),'wrong');
+  assert.equal(restoreWrongWordColors({},session).a.color,'yellow');
   assert.equal(wordMemoryStatus(updateWordMemory(session,'a','pending',300),'a'),'pending');
   assert.equal(wordAnswerMatches('  DISPARITY  ','disparity'),true);
   assert.equal(wordAnswerMatches('different','disparity'),false);
@@ -47,9 +48,11 @@ test('first try is green, mistakes stay yellow, and green review can demote',()=
   mastery=updateWordMastery(mastery,retry,'b',240);
   assert.equal(wordMasteryColor(mastery,'a'),'green');
   assert.equal(wordMasteryColor(mastery,'b'),'yellow');
+  assert.equal(wordMasteryColor(mastery,'new'),'unseen');
   assert.deepEqual(wordMemoryCandidates(words('a','b'),'green',mastery).map(card=>card.id),['a']);
   assert.deepEqual(wordMemoryCandidates(words('a','b'),'yellow',mastery).map(card=>card.id),['b']);
-  assert.deepEqual(wordMemoryCandidates(words('a','b','new'),'yellow',mastery).map(card=>card.id),['b','new']);
+  assert.deepEqual(wordMemoryCandidates(words('a','b','new'),'yellow',mastery).map(card=>card.id),['b']);
+  assert.deepEqual(wordMemoryCandidates(words('a','b','new'),'new',mastery).map(card=>card.id),['new']);
   const greenReview=updateWordMemory(updateWordMemory(createWordMemorySession(words('a'),'green',300,'review'),'a','wrong',310),'a','done',320);
   mastery=updateWordMastery(mastery,greenReview,'a',330);
   assert.equal(wordMasteryColor(mastery,'a'),'yellow');

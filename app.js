@@ -12,7 +12,7 @@ import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-res
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
 import {isEnglishWord,saveQuestionWord} from './question-words.js?v=20261208-answer-words';
 import {koreaDateKey,cardAddedInRange} from './added-date-filter.js?v=20261208-added-dates';
-import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,wordAnswerMatches,updateWordMemory,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,updateWordMastery,mergeWordMastery} from './word-memory.js?v=20261208-word-memory';
+import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,wordAnswerMatches,updateWordMemory,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,updateWordMastery,mergeWordMastery,restoreWrongWordColors} from './word-memory.js?v=20261208-white-unseen';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>category==='all'?'← Saved Expressions':'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -82,6 +82,8 @@ try{compositionTasks=JSON.parse(localStorage.getItem('reader:composition-tasks')
 try{miniTasks=JSON.parse(localStorage.getItem('reader:mini-tasks'))||[]}catch{miniTasks=[]}
 try{wordMemorySession=JSON.parse(localStorage.getItem('reader:word-memory'))||null}catch{wordMemorySession=null}
 try{wordMemoryMastery=JSON.parse(localStorage.getItem('reader:word-mastery'))||{}}catch{wordMemoryMastery={}}
+wordMemoryMastery=restoreWrongWordColors(wordMemoryMastery,wordMemorySession);
+localStorage.setItem('reader:word-mastery',JSON.stringify(wordMemoryMastery));
 for(let i=0;i<localStorage.length;i++){
   const itemKey=localStorage.key(i);
   if(!itemKey?.startsWith('reader:')||itemKey.startsWith('reader:summary:'))continue;
@@ -481,7 +483,7 @@ function saveWordMemoryState(){
 function gradeWordMemory(card,answer){
   const correct=wordAnswerMatches(answer,card.form);
   wordMemorySession=updateWordMemory(wordMemorySession,card.id,correct?'done':'wrong');
-  if(!correct&&wordMemorySession.mode==='green')wordMemoryMastery={...wordMemoryMastery,[card.id]:{color:'yellow',updatedAt:Date.now()}};
+  if(!correct)wordMemoryMastery={...wordMemoryMastery,[card.id]:{color:'yellow',updatedAt:Date.now()}};
   if(correct){
     wordMemoryMastery=updateWordMastery(wordMemoryMastery,wordMemorySession,card.id);
     const available=new Set(allCollectionCards().filter(item=>item.type==='words').map(item=>item.id));
@@ -495,7 +497,7 @@ function gradeWordMemory(card,answer){
 }
 function renderWordMemoryQuiz(root,card){
   const state=wordMemoryStatus(wordMemorySession,card.id),article=document.createElement('article'),meaning=document.createElement('p');
-  article.className='word-card word-memory-card word-memory-yellow';meaning.className='word-memory-meaning';meaning.textContent=wordMeaning(card)||'뜻 미입력';article.append(meaning);
+  article.className='word-card word-memory-card word-memory-'+(state==='wrong'?'yellow':wordMasteryColor(wordMemoryMastery,card.id));meaning.className='word-memory-meaning';meaning.textContent=wordMeaning(card)||'뜻 미입력';article.append(meaning);
   if(state==='wrong'){
     const answer=document.createElement('strong'),retry=document.createElement('button');
     answer.textContent='정답: '+card.form;retry.type='button';retry.textContent='다시 시험';retry.onclick=()=>{wordMemorySession=updateWordMemory(wordMemorySession,card.id,'pending');saveWordMemoryState();$('#word-list .word-memory-card input')?.focus()};
@@ -1752,7 +1754,7 @@ function applyState(data){
   studyCleanup=data.studyCleanup||{};localStorage.setItem('reader:study-cleanup',JSON.stringify(studyCleanup));
   readCompletionResetAt=Number(data.readCompletionResetAt)||0;
   localStorage.setItem('reader:read-completion-reset-at',String(readCompletionResetAt));
-  papers=data.papers||[first];materials=data.materials||[];wordbook=data.wordbook||{};favorites=data.favorites||{};reviewContexts=data.reviewContexts||[];compositionTasks=data.compositionTasks||[];miniTasks=data.miniTasks||[];wordMemorySession=data.wordMemorySession||null;wordMemoryMastery=data.wordMemoryMastery||{};
+  papers=data.papers||[first];materials=data.materials||[];wordbook=data.wordbook||{};favorites=data.favorites||{};reviewContexts=data.reviewContexts||[];compositionTasks=data.compositionTasks||[];miniTasks=data.miniTasks||[];wordMemorySession=data.wordMemorySession||null;wordMemoryMastery=restoreWrongWordColors(data.wordMemoryMastery||{},wordMemorySession);
   localStorage.setItem('reader:papers',JSON.stringify(papers));
   localStorage.setItem('reader:materials',JSON.stringify(materials));
   localStorage.setItem('reader:wordbook',JSON.stringify(wordbook));

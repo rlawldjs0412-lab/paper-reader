@@ -23,7 +23,7 @@ export function updateWordMemory(session,cardId,status,at=Date.now()){
   return {...session,results:{...session.results,[cardId]:{status,hadMistake:status==='wrong'||Boolean(previous?.hadMistake),updatedAt:at}},updatedAt:at};
 }
 
-export const wordMasteryColor=(mastery,cardId)=>mastery?.[cardId]?.color||'yellow';
+export const wordMasteryColor=(mastery,cardId)=>mastery?.[cardId]?.color||'unseen';
 
 export function wordMemoryCandidates(cards,mode,mastery){
   return cards.filter(card=>card.type==='words'&&(mode==='new'?!mastery?.[card.id]:wordMasteryColor(mastery,card.id)===mode));
@@ -39,6 +39,14 @@ export function mergeWordMastery(remote={},local={}){
   const merged={...remote};
   for(const [id,entry] of Object.entries(local||{}))if(!merged[id]||(entry.updatedAt||0)>=(merged[id].updatedAt||0))merged[id]=entry;
   return merged;
+}
+
+export function restoreWrongWordColors(mastery={},session){
+  const restored={...mastery};
+  for(const [id,result] of Object.entries(session?.results||{})){
+    if(result.hadMistake&&(!restored[id]||(result.updatedAt||0)>(restored[id].updatedAt||0)))restored[id]={color:'yellow',updatedAt:result.updatedAt||session.updatedAt||0};
+  }
+  return restored;
 }
 
 export function mergeWordMemory(remote,local){
