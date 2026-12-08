@@ -1,5 +1,6 @@
 import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261208-drag-words';
-import {parseExpressionImport,locateExpressionImport,studyEntryType,isSingleWord} from './expression-import.js?v=20261207-purpose-practice';
+import {locateExpressionImport,studyEntryType,isSingleWord} from './expression-import.js?v=20261208-editable-import';
+import {createExpressionImportEditor} from './expression-import-editor.js?v=20261208-editable-import';
 import {entryPurposes,PURPOSES,PURPOSE_LABELS,mergePurposeTags} from './purpose-tags.js';
 const $=selector=>document.querySelector(selector);
 const labels={news:'Passages · 읽기 지문',scripts:'Scripts · 유튜브',essays:'Essays · 모범 에세이'};
@@ -239,23 +240,17 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(saveSelection(formKind,{form,meaning,purposes}))expressionDialog.close();
   };
   const mixedImportDialog=$('#expression-import');
-  function previewMixedImport(){
-    const parsed=parseExpressionImport($('#expression-import-paste').value);
+  const mixedImportEditor=createExpressionImportEditor({dialog:mixedImportDialog,textarea:$('#expression-import-paste'),preview:$('#expression-import-preview'),saveButton:$('#expression-import-save'),resolve:rows=>{
     const view=current?.category==='essays'&&current.essayOrigin==='mine'&&essayView==='clean'?'clean':'annotated';
     const source=view==='clean'?revisedEssayText(current?.body,current?.revisions):current?.body||'';
-    const matched=locateExpressionImport(parsed.rows,source,view,current?.expressions||[]);
-    const errors=[...parsed.errors,...matched.errors],preview=$('#expression-import-preview');
-    if(errors.length){preview.textContent=errors.join('\n');$('#expression-import-save').disabled=true;return null}
-    const counts={word:0,expression:0,sentence:0};
-    for(const row of matched.located)counts[row.kind]++;
-    preview.textContent=`${current.title} · ${view==='clean'?'수정본':'원문'}\n단어 ${counts.word}개 · 표현 ${counts.expression}개 · 문장 ${counts.sentence}개\n하이라이트: ${matched.located.map(row=>`${row.line}행 “${row.quote}”`).join(' · ')}`;
-    $('#expression-import-save').disabled=false;
-    return matched.located;
-  }
-  $('#expression-import-paste').oninput=previewMixedImport;
+    const matched=locateExpressionImport(rows,source,view,current?.expressions||[]);
+    const notices=[...matched.skipped,...matched.located.filter(row=>row.occurrences>1).map(row=>({line:row.line,reason:`본문에 ${row.occurrences}곳 있어 첫 등장만 표시해요.`}))];
+    return {rows:matched.located,errors:matched.errors,notices};
+  }});
   $('#expression-import-close').onclick=()=>mixedImportDialog.close();
   $('#expression-import-save').onclick=()=>{
-    const rows=previewMixedImport();if(!rows)return;
+    const result=mixedImportEditor.getResult();if(!result)return;
+    const rows=result.rows;
     current.expressions??=[];
     let added=0,tagged=0;
     for(const row of rows){
@@ -268,14 +263,12 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       }
       current.expressions.push({id:crypto.randomUUID(),kind:row.kind,studyType:row.kind,quote:row.quote,start:row.start,end:row.end,view:row.view,context:row.context,form:row.form,meaning:row.meaning,...(row.kind==='word'?{}:{purposes:row.purposes??entryPurposes({},current.category,'expressions')}),memo:'',refined:'',createdAt:Date.now()});added++;
     }
-    mixedImportDialog.close();$('#expression-import-paste').value='';
+    mixedImportDialog.close();mixedImportEditor.reset();
     if(added||tagged)save();renderExpressions();status(`${added}개 저장 · 기존 카드 ${tagged}개에 태그 추가`);
   };
   $('#expression-import-open').onclick=()=>{
     if(!current)return;
-    $('#expression-import-paste').value='';
-    $('#expression-import-preview').textContent=`${current.title} · ${current.category==='essays'&&current.essayOrigin==='mine'&&essayView==='clean'?'수정본':'원문'}에 저장해요.`;
-    $('#expression-import-save').disabled=true;
+    mixedImportEditor.reset();
     mixedImportDialog.showModal();$('#expression-import-paste').focus();
   };
   const expressionChoices=document.createElement('dialog');expressionChoices.id='expression-choices-dialog';document.body.append(expressionChoices);

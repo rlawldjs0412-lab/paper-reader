@@ -1,10 +1,11 @@
 import * as pdfjs from './pdf.min.mjs';
-import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261208-drag-words';
+import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261208-editable-import';
 import {practiceKey,groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js?v=20261207-unified-cards';
 import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
-import {studyEntryType,parseExpressionImport,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261207-reading-paraphrase';
+import {studyEntryType,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261208-editable-import';
+import {createExpressionImportEditor} from './expression-import-editor.js?v=20261208-editable-import';
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
-import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags} from './purpose-tags.js';
+import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags,mergePurposeTags} from './purpose-tags.js';
 import {eligibleCards,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js?v=20261208-weekly-progress';
 import {dailyWritingPrompt,dailyReadingPrompt,miniTaskPrompt} from './study-prompts.js?v=20261207-zero-questions';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
@@ -1484,35 +1485,31 @@ function pdfRangeFor(start,end,segments){
   range.setStart(first.node,start-first.start);range.setEnd(last.node,end-last.start);
   return range;
 }
-function previewPdfExpressionImport(){
-  const parsed=parseExpressionImport($('#pdf-expression-import-paste').value),pageSource=pdfPageText();
-  const matched=locateExpressionImport(parsed.rows,pageSource.text);
-  const errors=[...parsed.errors,...matched.errors];
+const pdfImportEditor=createExpressionImportEditor({dialog:$('#pdf-expression-import'),textarea:$('#pdf-expression-import-paste'),preview:$('#pdf-expression-import-preview'),saveButton:$('#pdf-expression-import-save'),resolve:rows=>{
+  const pageSource=pdfPageText(),matched=locateExpressionImport(rows,pageSource.text),errors=[...matched.errors];
+  const notices=[...matched.skipped,...matched.located.filter(row=>row.occurrences>1).map(row=>({line:row.line,reason:`현재 페이지에 ${row.occurrences}곳 있어 첫 등장만 표시해요.`}))];
   for(const row of matched.located){
-    if(!pdfRangeFor(row.start,row.end,pageSource.segments))errors.push(`${row.line}행: 현재 PDF 페이지에서 하이라이트 위치를 찾지 못했어요.`);
-    if(notes.some(note=>note.page===page&&note.type===row.kind&&note.quote.toLocaleLowerCase('en')===row.quote.toLocaleLowerCase('en')
-      &&(note.form||note.quote).toLocaleLowerCase('en')===row.form.toLocaleLowerCase('en')&&note.context===row.context))
-      errors.push(`${row.line}행: 같은 페이지의 이 원문에 이미 저장되어 있어요.`);
+    row.duplicate=notes.find(note=>note.page===page&&note.type===row.kind&&note.quote.toLocaleLowerCase('en')===row.quote.toLocaleLowerCase('en')
+      &&(note.form||note.quote).toLocaleLowerCase('en')===row.form.toLocaleLowerCase('en')&&note.context===row.context);
+    if(row.duplicate)notices.push({line:row.line,reason:'이미 저장된 위치예요. 새 태그가 있으면 추가해요.'});
+    else if(!pdfRangeFor(row.start,row.end,pageSource.segments))errors.push(`${row.line}행: 현재 PDF 페이지에서 하이라이트 위치를 찾지 못했어요.`);
   }
-  const preview=$('#pdf-expression-import-preview');
-  if(errors.length){preview.textContent=errors.join('\n');$('#pdf-expression-import-save').disabled=true;return null}
-  const counts={word:0,expression:0,sentence:0};for(const row of matched.located)counts[row.kind]++;
-  preview.textContent=`${$('#title').textContent} · ${page}쪽\n단어 ${counts.word}개 · 표현 ${counts.expression}개 · 문장 ${counts.sentence}개\n하이라이트: ${matched.located.map(row=>`${row.line}행 “${row.quote}”`).join(' · ')}`;
-  $('#pdf-expression-import-save').disabled=false;
-  return {rows:matched.located,segments:pageSource.segments};
-}
+  return {rows:matched.located,segments:pageSource.segments,errors,notices};
+}});
 $('#pdf-expression-import-open').onclick=()=>{
   if(!pdf)return;
-  $('#pdf-expression-import-paste').value='';$('#pdf-expression-import-preview').textContent=`현재 ${page}쪽에 저장해요.`;
-  $('#pdf-expression-import-save').disabled=true;
+  pdfImportEditor.reset();
   $('#pdf-expression-import').showModal();$('#pdf-expression-import-paste').focus();
 };
-$('#pdf-expression-import-paste').oninput=previewPdfExpressionImport;
 $('#pdf-expression-import-close').onclick=()=>$('#pdf-expression-import').close();
 $('#pdf-expression-import-save').onclick=()=>{
-  const preview=previewPdfExpressionImport();if(!preview)return;
-  const ref=box.getBoundingClientRect(),created=[];
+  const preview=pdfImportEditor.getResult();if(!preview)return;
+  const ref=box.getBoundingClientRect(),created=[];let tagged=0;
   for(const row of preview.rows){
+    if(row.duplicate){if(row.kind!=='word'){
+      const merged=mergePurposeTags(entryPurposes(row.duplicate,'academic','expressions'),row.purposes??['read']);
+      if(merged.length>entryPurposes(row.duplicate,'academic','expressions').length){row.duplicate.purposes=merged;tagged++}
+    }continue}
     const range=pdfRangeFor(row.start,row.end,preview.segments);
     const rects=[...range.getClientRects()].filter(rect=>rect.width>1).map(rect=>({x:(rect.left-ref.left)/ref.width,y:(rect.top-ref.top)/ref.height,w:rect.width/ref.width,h:rect.height/ref.height}));
     if(!rects.length){$('#pdf-expression-import-preview').textContent=`${row.line}행의 하이라이트 위치를 찾지 못했어요. 저장하지 않았어요.`;return}
@@ -1521,7 +1518,7 @@ $('#pdf-expression-import-save').onclick=()=>{
   notes.push(...created);
   for(const note of created)if(note.type==='word')wordbook[note.form.toLowerCase()]=note.meaning;
   localStorage.setItem('reader:wordbook',JSON.stringify(wordbook));persist();draw();list();renderTags();
-  $('#pdf-expression-import').close();status(`${created.length}개를 현재 PDF 페이지에 저장했어요.`);
+  $('#pdf-expression-import').close();pdfImportEditor.reset();status(`${created.length}개 저장 · 기존 카드 ${tagged}개에 태그 추가`);
 };
 $('#prev').onclick=()=>{if(page>1){page--;render()}};$('#next').onclick=()=>{if(page<pdf.numPages){page++;render()}};
 function returnToLibrary(category){

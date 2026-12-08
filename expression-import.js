@@ -1,4 +1,4 @@
-import {parsePurposeTags} from './purpose-tags.js';
+import {mergePurposeTags,parsePurposeTags} from './purpose-tags.js';
 
 export const studyEntryType=entry=>entry.kind==='memo'||entry.kind==='revision'?null:entry.kind==='sentence'||entry.kind==='mimic'?'sentences'
   :entry.kind==='word'||entry.kind==='expression'&&entry.studyType!=='expression'&&/^[\p{L}-]+$/u.test(entry.quote||'')?'words':'expressions';
@@ -30,20 +30,19 @@ function findMatches(text,query){
   return [...text.matchAll(new RegExp(pattern,'giu'))];
 }
 export function locateExpressionImport(rows,body,view='annotated',existing=[]){
-  const located=[],errors=[],seen=new Set();
+  const located=[],errors=[],skipped=[],seen=new Map();
   for(const row of rows){
     const originals=findMatches(body,row.original);
-    if(originals.length!==1){errors.push(`${row.line}행: 원문이 현재 ${view==='clean'?'수정본':'본문'}에 ${originals.length?`${originals.length}곳 있어 위치를 구분할 수 없어요`:'없어요'}.`);continue}
+    if(!originals.length){errors.push(`${row.line}행: 포함된 문장이 현재 ${view==='clean'?'수정본':'본문'}에 없어요.`);continue}
     const original=originals[0],text=original[0],targets=findMatches(text,row.quote);
-    if(targets.length!==1){errors.push(`${row.line}행: 저장할 말이 원문 안에 ${targets.length?`${targets.length}번 있어 위치를 구분할 수 없어요`:'없어요'}.`);continue}
+    if(!targets.length){errors.push(`${row.line}행: 하이라이트할 말이 포함된 문장 안에 없어요.`);continue}
     const start=original.index+targets[0].index,end=start+targets[0][0].length;
     const key=[row.kind,view,start,end,row.form.toLocaleLowerCase('en')].join('|');
-    if(seen.has(key)){
-      errors.push(`${row.line}행: 이 위치에 같은 형태가 이미 저장되어 있어요.`);continue;
-    }
+    const prior=seen.get(key);
+    if(prior){if(row.kind!=='word'&&(prior.purposes||row.purposes))prior.purposes=mergePurposeTags(prior.purposes,row.purposes);skipped.push({line:row.line,reason:'같은 위치와 형태가 앞 행에 있어 합쳤어요.'});continue}
     const duplicate=existing.find(entry=>entry.kind===row.kind&&(entry.view||'annotated')===view&&entry.start===start&&entry.end===end&&(entry.form||entry.quote).toLocaleLowerCase('en')===row.form.toLocaleLowerCase('en'));
-    seen.add(key);
-    located.push({...row,start,end,quote:body.slice(start,end),context:text,view,duplicate});
+    const locatedRow={...row,start,end,quote:body.slice(start,end),context:text,view,duplicate,occurrences:originals.length};
+    seen.set(key,locatedRow);located.push(locatedRow);
   }
-  return {located,errors};
+  return {located,errors,skipped};
 }

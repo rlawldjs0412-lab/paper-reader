@@ -106,7 +106,7 @@
 #study-note{min-height:230px!important;line-height:1.65}
 #essay-overall-review{width:100%;min-height:180px;line-height:1.65;resize:vertical}
 #essay-overall-review-help{margin:6px 0 18px}
-#expression-import,#pdf-expression-import{width:min(760px,calc(100vw - 28px));max-height:calc(100dvh - 30px);overflow:auto;padding:22px;border:1px solid #d7d4cc;border-radius:14px;color:#242832}
+#expression-import,#pdf-expression-import{width:min(1180px,calc(100vw - 28px));max-height:calc(100dvh - 30px);overflow:auto;padding:22px;border:1px solid #d7d4cc;border-radius:14px;color:#242832}
 #expression-import::backdrop,#pdf-expression-import::backdrop{background:#15171e99}
 #expression-import h2,#pdf-expression-import h2{margin:0 0 10px}
 #expression-import p,#pdf-expression-import p{line-height:1.5}
@@ -115,6 +115,18 @@
 #expression-import-preview,#pdf-expression-import-preview{white-space:pre-line}
 #expression-import button,#pdf-expression-import button{padding:8px 12px;border:1px solid #d7d4cc;border-radius:8px;background:#fff;color:#242832}
 #expression-import-save:not(:disabled),#pdf-expression-import-save:not(:disabled){background:#168c7b;color:#fff}
+#expression-import #expression-import-paste,#pdf-expression-import #pdf-expression-import-paste{min-height:90px;height:110px}
+.expression-import-table-wrap{max-height:52dvh;overflow:auto;margin:14px 0;border:1px solid #ddd8ce;border-radius:12px}
+.expression-import-table-wrap[hidden]{display:none}
+.expression-import-table-wrap table{width:100%;min-width:990px;border-collapse:collapse;background:#fff;font-size:13px}
+.expression-import-table-wrap th,.expression-import-table-wrap td{padding:8px;border-bottom:1px solid #e7e3dc;vertical-align:top;text-align:left}
+.expression-import-table-wrap thead th{position:sticky;top:0;z-index:1;background:#f4f1eb;white-space:nowrap}
+.expression-import-table-wrap tbody th{width:36px;color:#71716d}
+.expression-import-table-wrap input,.expression-import-table-wrap select,.expression-import-table-wrap textarea{box-sizing:border-box;width:100%;min-width:105px;padding:8px;border:1px solid #d6d3ca;border-radius:7px;background:#fff;color:#242832;font:inherit}
+.expression-import-table-wrap textarea{min-width:220px;min-height:58px!important;resize:vertical}
+.expression-import-table-wrap td:nth-child(8){min-width:180px;color:#47705b}
+.expression-import-table-wrap tr.invalid{background:#fff3ef}
+.expression-import-table-wrap tr.invalid td:nth-child(8){color:#a63d30;font-weight:700}
 #material-side h2{margin:4px 0 8px;font-size:18px}
 #material-side h2:not(:first-child){margin-top:25px}
 #material-side label{display:block;margin:12px 0;font-size:13px;font-weight:650}

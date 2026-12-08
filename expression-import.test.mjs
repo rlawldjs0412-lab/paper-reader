@@ -15,15 +15,30 @@ test('mixed paste separates words, expressions, and sentences',()=>{
   assert.equal(result.located[1].end-result.located[1].start,'has an impact'.length);
 });
 
-test('paste rejects malformed rows, missing text, repeated positions, and wrong view',()=>{
+test('paste rejects malformed rows and missing text, but uses first repeated position',()=>{
   assert.equal(parseExpressionImport('표현 | no form | source | meaning').errors.length,1);
   const row=parseExpressionImport('단어 | impact | It has an impact. | impact | 영향').rows;
   assert.equal(locateExpressionImport(row,'It has an effect.').errors.length,1);
-  assert.equal(locateExpressionImport(row,'It has an impact. It has an impact.').errors.length,1);
+  const repeated=locateExpressionImport(row,'It has an impact. It has an impact.');
+  assert.deepEqual(repeated.errors,[]);
+  assert.equal(repeated.located[0].start,10);
+  assert.equal(repeated.located[0].occurrences,2);
   const duplicate=locateExpressionImport(row,'It has an impact.','annotated',[{kind:'word',quote:'impact',form:'impact',start:10,end:16}]);
   assert.deepEqual(duplicate.errors,[]);
   assert.equal(duplicate.located[0].duplicate.form,'impact');
   assert.equal(locateExpressionImport(row,'It has an effect.','clean').errors[0].includes('수정본'),true);
+});
+
+test('different source sentences share a form while duplicate pasted rows merge',()=>{
+  const rows=parseExpressionImport('표현 | made a difference | She made a difference. | make a difference | 변화를 만들다 | to write\n표현 | made a difference | She made a difference. | make a difference | 변화를 만들다 | to speak\n표현 | make a difference | We can make a difference. | make a difference | 변화를 만들다 | to write').rows;
+  const matched=locateExpressionImport(rows,'She made a difference. We can make a difference.');
+  assert.deepEqual(matched.errors,[]);
+  assert.equal(matched.located.length,2);
+  assert.equal(matched.skipped.length,1);
+  assert.deepEqual(matched.located[0].purposes,['write','speak']);
+  const groups=groupExpressionSources(matched.located.map(entry=>({item:{},entry})));
+  assert.equal(groups.length,1);
+  assert.equal(groups[0].sources.length,2);
 });
 
 test('inflected words keep their passage text and group under one lemma',()=>{
