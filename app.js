@@ -1,6 +1,6 @@
 import * as pdfjs from './pdf.min.mjs';
 import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261208-study-flow';
-import {practiceKey,groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,parseTaggedQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages,passageStudyStatus} from './practice-questions.js?v=20261208-study-flow';
+import {practiceKey,groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,parseTaggedQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages,passageStudyStatus} from './practice-questions.js?v=20261208-selection-count';
 import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
 import {studyEntryType,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261208-editable-import';
 import {createExpressionImportEditor} from './expression-import-editor.js?v=20261208-editable-import';
@@ -1144,13 +1144,16 @@ learningEl('learning-random').onclick=()=>{
   const coverage=learningMode==='mini'?weeklyMiniCoverage(allCards,miniTasks,collectionPurpose):null;
   const pool=eligibleCards(allCards,{purpose:collectionPurpose,source:$('#source-filter').value,mode}).filter(card=>!coverage||coverage.relevantIds.has(card.id));
   const count=Number(learningEl('learning-count').value);
-  if(!Number.isInteger(count)||count<1||count>pool.length){status('카드 개수는 1부터 '+pool.length+' 사이로 적어 주세요.');return}
+  if(!Number.isInteger(count)||count<1){status('카드 개수는 1개 이상 적어 주세요.');return}
+  if(!pool.length){status('현재 조건에 맞는 카드가 없어요.');return}
+  const selectedCount=Math.min(count,pool.length);
   const weekly=mode==='weekly'?coverage:null;
-  const picked=mode==='review'?pool.slice(0,count):weekly?[
+  const picked=mode==='review'?pool.slice(0,selectedCount):weekly?[
     ...shufflePracticeQuestions(pool.filter(card=>weekly.pendingIds.has(card.id))),
     ...shufflePracticeQuestions(pool.filter(card=>!weekly.pendingIds.has(card.id)))
-  ].slice(0,count):shufflePracticeQuestions(pool).slice(0,count);
+  ].slice(0,selectedCount):shufflePracticeQuestions(pool).slice(0,selectedCount);
   selectedCards=new Set(picked.map(card=>card.id));renderWordbook();saveLearningDraft();
+  if(count>pool.length)status(`${count}개를 요청했지만 조건에 맞는 카드가 ${pool.length}개라 모두 선택했어요.`);
 };
 learningEl('learning-clear').onclick=()=>{selectedCards.clear();renderWordbook();saveLearningDraft()};
 learningEl('learning-copy').onclick=async()=>{const value=learningEl('learning-prompt').value;if(!value)return;try{await navigator.clipboard.writeText(value);status('채팅 요청문을 복사했어요.')}catch{learningEl('learning-prompt').focus();learningEl('learning-prompt').select();status('요청문을 선택했어요. 복사해 주세요.')}};
@@ -1411,6 +1414,7 @@ $('#composition-random-pick').onclick=()=>{
   const picked=pickCompositionCards(cards,count,filters);
   if(!picked.length){status('현재 조건에 맞는 카드 '+available+'개 중 1개 이상을 골라 주세요.');return}
   selectedCards=new Set(picked.map(card=>card.id));saveCompositionSetup();renderWordbook();
+  if(count>available)status(`${count}개를 요청했지만 조건에 맞는 카드가 ${available}개라 모두 선택했어요.`);
 };
 $('#composition-clear').onclick=()=>{selectedCards.clear();saveCompositionSetup();renderWordbook()};
 $('#composition-sentence-add').onclick=()=>$('#practice-add').click();
@@ -1484,9 +1488,10 @@ $('#word-memory-toggle').onclick=()=>{
     const candidates=wordMemoryCandidates(collectionListCards().shown,$('#word-memory-pool').value,wordMemoryMastery).filter(card=>wordMeaning(card));
     const count=Number($('#word-memory-count').value);
     if(!candidates.length){status('현재 필터에서 암기할 단어가 없어요.');return}
-    if(!Number.isInteger(count)||count<1||count>candidates.length){status(`단어 개수는 1부터 ${candidates.length} 사이로 적어 주세요.`);return}
-    wordMemorySession=createWordMemorySession(shufflePracticeQuestions(candidates).slice(0,count),$('#word-memory-pool').value);
+    if(!Number.isInteger(count)||count<1){status('단어 개수는 1개 이상 적어 주세요.');return}
+    wordMemorySession=createWordMemorySession(shufflePracticeQuestions(candidates).slice(0,Math.min(count,candidates.length)),$('#word-memory-pool').value);
     localStorage.setItem('reader:word-memory',JSON.stringify(wordMemorySession));queueCloudSave();
+    if(count>candidates.length)status(`${count}개를 요청했지만 조건에 맞는 단어가 ${candidates.length}개라 모두 선택했어요.`);
   }
   selectedCards.clear();selectingCards=false;wordMemoryMode=true;renderWordbook();$('#word-list .word-memory-card input')?.focus();
 };

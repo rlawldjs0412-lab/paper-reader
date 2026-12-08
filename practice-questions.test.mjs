@@ -114,8 +114,8 @@ test('bulk questions match an existing spelling variant of a grouped card',()=>{
 test('composition can select unique cards across categories and validate both language versions',()=>{
   const cards=[{id:'academic:word'},{id:'essays:expression'},{id:'scripts:sentence'}];
   assert.deepEqual(pickRandomCards(cards,2,()=>0).map(card=>card.id),['essays:expression','scripts:sentence']);
-  assert.deepEqual(pickRandomCards(cards,4),[]);
-  assert.deepEqual(pickRandomCards([...cards,cards[0]],4),[]);
+  assert.deepEqual(pickRandomCards(cards,4,()=>0).map(card=>card.id),['essays:expression','scripts:sentence','academic:word']);
+  assert.deepEqual(pickRandomCards([...cards,cards[0]],4,()=>0).map(card=>card.id),['essays:expression','scripts:sentence','academic:word']);
   assert.equal(validateCompositionTask({mode:'paragraph',cards,english:'I write a paragraph.',korean:'나는 문단을 쓴다.'}),'');
   assert.match(validateCompositionTask({mode:'sentence',cards:[],english:'English',korean:'한국어'}),/카드/);
 });
@@ -130,6 +130,7 @@ test('composition picker uses all areas when none are checked and supports multi
   assert.equal(compositionCardPool(cards,{categories:[]}).length,4);
   assert.deepEqual(compositionCardPool(cards,{categories:['academic','scripts']}).map(card=>card.id),['a','s']);
   assert.deepEqual(pickCompositionCards(cards,2,{categories:['academic','scripts']},()=>0).map(card=>card.id),['s','a']);
+  assert.deepEqual(pickCompositionCards(cards,10,{categories:['academic','scripts']},()=>0).map(card=>card.id),['s','a']);
 });
 
 test('new cards have zero completions and review cards come from oldest study date',()=>{
@@ -138,7 +139,8 @@ test('new cards have zero completions and review cards come from oldest study da
   assert.deepEqual(compositionCardPool(cards,{mode:'new'}).map(card=>card.id),['new']);
   assert.deepEqual(pickCompositionCards(cards,2,{mode:'review'}).map(card=>card.id),['old','middle']);
   assert.deepEqual(pickCompositionCards(cards,1,{categories:['essays'],mode:'review'}).map(card=>card.id),['recent']);
-  assert.deepEqual(pickCompositionCards(cards,2,{mode:'new'}),[]);
+  assert.deepEqual(pickCompositionCards(cards,2,{mode:'new'}).map(card=>card.id),['new']);
+  assert.deepEqual(pickCompositionCards(cards,10,{mode:'review'}).map(card=>card.id),['old','middle','recent']);
 });
 
 test('a paused card quiz restores its question order and skips removed questions',()=>{

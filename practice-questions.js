@@ -116,8 +116,8 @@ export function shufflePracticeQuestions(items,random=Math.random){
 export function pickRandomCards(cards,count,random=Math.random){
   const unique=[...new Map(cards.map(card=>[card.id,card])).values()];
   const amount=Number(count);
-  if(!Number.isInteger(amount)||amount<1||amount>unique.length)return [];
-  return shufflePracticeQuestions(unique,random).slice(0,amount);
+  if(!Number.isInteger(amount)||amount<1)return [];
+  return shufflePracticeQuestions(unique,random).slice(0,Math.min(amount,unique.length));
 }
 
 export function compositionCardPool(cards,{categories=[],mode='all'}={}){
@@ -130,8 +130,9 @@ export function compositionCardPool(cards,{categories=[],mode='all'}={}){
 
 export function pickCompositionCards(cards,count,filters={},random=Math.random){
   const pool=compositionCardPool(cards,filters),amount=Number(count);
-  if(!Number.isInteger(amount)||amount<1||amount>pool.length)return [];
-  return filters.mode==='review'?pool.slice(0,amount):shufflePracticeQuestions(pool,random).slice(0,amount);
+  if(!Number.isInteger(amount)||amount<1)return [];
+  const selectedCount=Math.min(amount,pool.length);
+  return filters.mode==='review'?pool.slice(0,selectedCount):shufflePracticeQuestions(pool,random).slice(0,selectedCount);
 }
 
 export function validateCompositionTask({mode,cards,english,korean}){
