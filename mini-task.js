@@ -60,12 +60,28 @@ export function eligibleCards(cards,{purpose,source='all',mode='all'}={}){
   return mode==='review'?pool.sort((a,b)=>cardLastStudiedAt(a)-cardLastStudiedAt(b)):pool;
 }
 
+export function parseMiniPassage(text){
+  const source=String(text||''),evidenceRanges=[];
+  let paragraph='',cursor=0;
+  for(const match of source.matchAll(/\[\[([\s\S]*?)\]\]/g)){
+    if(!match[1].trim())return null;
+    paragraph+=source.slice(cursor,match.index);
+    const start=paragraph.length;paragraph+=match[1];
+    evidenceRanges.push({start,end:paragraph.length});
+    cursor=match.index+match[0].length;
+  }
+  paragraph+=source.slice(cursor);
+  if(paragraph.includes('[[')||paragraph.includes(']]'))return null;
+  return {paragraph,evidenceRanges};
+}
+
 export function parseMiniTask(text,purpose){
   const parts=String(text||'').trim().split(/\s*\|\s*/).map(part=>part.trim());
   if(purpose==='read'&&parts.length>=8&&parts.length<=22&&parts.length%2===0&&parts.every(Boolean)){
     const questions=[];
     for(let i=2;i<parts.length;i+=2)questions.push({prompt:parts[i],answer:parts[i+1]});
-    return {title:parts[0],paragraph:parts[1],questions};
+    const passage=parseMiniPassage(parts[1]);
+    return passage?{title:parts[0],...passage,questions}:null;
   }
   if(purpose==='write'&&parts.length===3&&parts.every(Boolean))return {title:parts[0],korean:parts[1],english:parts[2]};
   if(purpose==='speak'&&[2,3].includes(parts.length)&&parts.every(Boolean))return {title:parts[0],prompt:parts[1],guide:parts[2]||''};

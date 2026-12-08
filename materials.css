@@ -546,6 +546,10 @@ header button:not(#brand-home):hover{background:#3b4050}
 #wordbook-view[data-learning-testing=true]:has(.learning-mini-read){max-width:1500px}
 .learning-mini-read .learning-task-text,.learning-mini-questions{max-height:75vh;overflow:auto;overscroll-behavior:contain}
 .learning-mini-read .learning-task-text{margin:0;white-space:pre-wrap}
+.learning-mini-passage{min-width:0}
+.learning-mini-underline-hint{display:block;margin:0 0 8px;color:#68716b;font-size:12px}
+.learning-mini-user-underline{text-decoration:underline solid #b98238 3px;text-underline-offset:4px;cursor:pointer}
+.learning-mini-evidence-underline{background:#ebf3dc;text-decoration:underline solid #527d48 3px;text-underline-offset:4px}
 .learning-mini-questions{display:grid;gap:12px;min-width:0;padding:0 4px 8px}
 .learning-mini-questions label{min-width:0}
 .learning-mini-questions textarea{width:100%;box-sizing:border-box}

@@ -6,8 +6,8 @@ import {studyEntryType,locateExpressionImport,isSingleWord} from './expression-i
 import {createExpressionImportEditor} from './expression-import-editor.js?v=20261208-editable-import';
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags,mergePurposeTags} from './purpose-tags.js';
-import {eligibleCards,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js?v=20261208-variable-read-mini';
-import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt} from './study-prompts.js?v=20261208-exact-mini-count';
+import {eligibleCards,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js?v=20261208-mini-evidence';
+import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt} from './study-prompts.js?v=20261208-mini-evidence';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 import {backfillUndatedCompletions} from './completion-backfill.js?v=20261208-completion-dates';
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
@@ -1112,7 +1112,7 @@ function renderLearningHub(){
   learningEl('learning-prompt').value=learningMode==='mini'&&selected.length&&coverage?.readyForMini?miniTaskPrompt(collectionPurpose,selected):'';
   learningEl('learning-prompt').hidden=!learningEl('learning-prompt').value;
   learningEl('learning-copy').hidden=!learningEl('learning-prompt').value;
-  learningEl('learning-paste-guide').textContent=coverage&&!coverage.readyForMini?'지난주 표현을 모두 연습한 뒤 미니 태스크를 만들 수 있어요.':collectionPurpose==='read'?'제목 | 영어 문단 | 질문1 | 답1 | 질문2 | 답2 | 질문3 | 답3 | … | 질문N | 답N (3~10문제)':collectionPurpose==='write'?'제목 | 한국어 문단 | 영어 문단':'제목 | 영어 스피치 주제 | 핵심 아이디어';
+  learningEl('learning-paste-guide').textContent=coverage&&!coverage.readyForMini?'지난주 표현을 모두 연습한 뒤 미니 태스크를 만들 수 있어요.':collectionPurpose==='read'?'제목 | 영어 본문(근거는 [[본문 구절]]) | 질문1 | 답1 | … | 질문N | 답N (3~10문제)':collectionPurpose==='write'?'제목 | 한국어 문단 | 영어 문단':'제목 | 영어 스피치 주제 | 핵심 아이디어';
   updateMiniPasteCount();
   learningEl('learning-save-mini').disabled=!!coverage&&!coverage.readyForMini;
   renderMiniTaskList();
@@ -1132,7 +1132,7 @@ function updateMiniPasteCount(){
   const input=learningEl('learning-paste'),count=learningEl('learning-paste-count');
   if(collectionPurpose!=='read'||!input.value.trim()){count.textContent='';return}
   const parsed=parseMiniTask(input.value,'read');
-  count.textContent=parsed?`${parsed.questions.length}개 질문과 답을 인식했어요.`:'질문과 답을 3~10쌍으로 맞춰 주세요.';
+  count.textContent=parsed?`${parsed.questions.length}개 질문과 답, 근거 ${parsed.evidenceRanges.length}곳을 인식했어요.${parsed.evidenceRanges.length<parsed.questions.length?' 각 답의 근거를 본문에 [[구절]]로 표시해 주세요.':''}`:'질문과 답을 3~10쌍으로 맞추고 [[근거]] 표시를 확인해 주세요.';
 }
 learningEl('learning-close').onclick=closeLearningHub;
 learningEl('learning-add-questions').onclick=()=>openTaggedQuestionImport(selectedLearningCards(),collectionPurpose);
@@ -1298,7 +1298,52 @@ function openMiniTask(task,draft=null){
   if(task.purpose==='read'){body.classList.add('learning-mini-read');answersPanel.className='learning-mini-questions'}
   const forms=document.createElement('p');forms.className='learning-task-forms';forms.textContent='활용한 표현: '+task.cards.map(card=>card.form).join(' · ');forms.hidden=true;
   const content=document.createElement('p');content.className='learning-task-text';content.textContent=task.purpose==='read'?task.paragraph:task.purpose==='write'?task.korean:task.prompt;
-  body.append(content);answersPanel.append(forms);if(answersPanel!==body)body.append(answersPanel);
+  let showEvidence=false,revealEvidence=()=>{};
+  if(task.purpose==='read'){
+    const passage=document.createElement('div'),hint=document.createElement('small');
+    passage.className='learning-mini-passage';hint.className='learning-mini-underline-hint';hint.textContent='드래그해서 밑줄 · 밑줄을 누르면 지워져요';
+    passage.append(hint,content);body.append(passage,answersPanel);
+    const renderPassage=()=>{
+      const text=task.paragraph||'',valid=range=>Number.isInteger(range.start)&&Number.isInteger(range.end)&&range.start>=0&&range.end<=text.length&&range.start<range.end;
+      const personal=(task.underlines||[]).filter(valid),evidence=showEvidence?(task.evidenceRanges||[]).filter(valid):[];
+      const cuts=[...new Set([0,text.length,...personal.flatMap(range=>[range.start,range.end]),...evidence.flatMap(range=>[range.start,range.end])])].sort((a,b)=>a-b);
+      content.replaceChildren();
+      for(let i=0;i<cuts.length-1;i++){
+        const start=cuts[i],end=cuts[i+1],manual=personal.filter(range=>range.start<end&&range.end>start),grounded=evidence.some(range=>range.start<end&&range.end>start);
+        if(!manual.length&&!grounded){content.append(document.createTextNode(text.slice(start,end)));continue}
+        const span=document.createElement('span');span.textContent=text.slice(start,end);
+        if(manual.length){span.classList.add('learning-mini-user-underline');span.dataset.miniUnderlineId=manual.at(-1).id}
+        if(grounded)span.classList.add('learning-mini-evidence-underline');
+        content.append(span);
+      }
+    };
+    let ignoreUnderlineClick=false;
+    content.onpointerup=()=>{
+      if(showEvidence)return;
+      const selection=window.getSelection();if(!selection||selection.isCollapsed||!selection.rangeCount)return;
+      const range=selection.getRangeAt(0);if(!content.contains(range.startContainer)||!content.contains(range.endContainer))return;
+      const before=document.createRange(),through=document.createRange();
+      before.selectNodeContents(content);before.setEnd(range.startContainer,range.startOffset);
+      through.selectNodeContents(content);through.setEnd(range.endContainer,range.endOffset);
+      const start=before.toString().length,end=through.toString().length;
+      if(start>=end)return;
+      task.underlines??=[];
+      if(!task.underlines.some(item=>item.start===start&&item.end===end)){
+        task.underlines.push({id:crypto.randomUUID(),start,end});task.updatedAt=Date.now();saveMiniTasks();renderPassage();status('밑줄을 저장했어요.');
+        ignoreUnderlineClick=true;setTimeout(()=>ignoreUnderlineClick=false,0);
+      }
+      selection.removeAllRanges();
+    };
+    content.onclick=event=>{
+      if(ignoreUnderlineClick)return;
+      const id=event.target.closest?.('[data-mini-underline-id]')?.dataset.miniUnderlineId;
+      if(!id||!window.getSelection()?.isCollapsed)return;
+      task.underlines=(task.underlines||[]).filter(item=>item.id!==id);task.updatedAt=Date.now();saveMiniTasks();renderPassage();status('밑줄을 지웠어요.');
+    };
+    renderPassage();
+    revealEvidence=()=>{showEvidence=true;renderPassage()};
+  }else body.append(content);
+  answersPanel.append(forms);
   const inputs=[];
   if(task.purpose==='read')for(const [index,question] of task.questions.entries()){
     const label=document.createElement('label'),input=document.createElement('textarea');label.textContent=(index+1)+'. '+question.prompt;input.placeholder='짧게 답해 보세요';input.value=draft?.answers?.[index]||'';input.oninput=saveLearningDraft;label.append(input);answersPanel.append(label);inputs.push(input);
@@ -1317,7 +1362,13 @@ function openMiniTask(task,draft=null){
     forms.hidden=false;
     result.replaceChildren();
     const heading=document.createElement('strong');heading.textContent='참고 답안';result.append(heading);
-    if(task.purpose==='read')task.questions.forEach((question,index)=>{const line=document.createElement('p');line.textContent=(index+1)+'. '+question.answer;result.append(line)});
+    if(task.purpose==='read'){
+      task.questions.forEach((question,index)=>{const line=document.createElement('p');line.textContent=(index+1)+'. '+question.answer;result.append(line)});
+      if(task.evidenceRanges?.length){
+        const evidence=document.createElement('p');evidence.textContent='본문 근거: '+task.evidenceRanges.map(range=>task.paragraph.slice(range.start,range.end)).join(' · ');result.append(evidence);
+      }
+      revealEvidence();
+    }
     else{const line=document.createElement('p');line.textContent=task.purpose==='write'?task.english:task.guide||'선택한 표현을 자연스럽게 사용했는지 확인해 보세요.';result.append(line)}
     const done=document.createElement('button');done.textContent='확인 완료';done.onclick=()=>{task.attempts??=[];task.attempts.push({at:Date.now(),answers:inputs.map(input=>input.value)});task.updatedAt=Date.now();saveMiniTasks();finishLearningSession()};result.append(done);
     body.dataset.wordSaveReady='true';

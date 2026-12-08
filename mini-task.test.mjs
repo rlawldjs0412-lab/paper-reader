@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {eligibleCards,koreaWeekStart,miniTasksForCategory,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js';
+import {eligibleCards,koreaWeekStart,miniTasksForCategory,parseMiniPassage,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js';
 
 const card=(id,category,purposes,completions=0,date=0)=>({id,type:'expressions',form:id,sources:[{item:{category},entry:{purposes,practiceCompletions:completions,practiceLastStudiedAt:date}}]});
 test('purpose filtering keeps overlapping tags and new/review card order',()=>{
@@ -19,6 +19,11 @@ test('paste formats validate three reading questions and writing/speaking tasks'
   assert.equal(parseMiniTask(`Title | Paragraph | ${seven}`,'read').questions.length,7);
   assert.equal(parseMiniTask(`Title | Paragraph | ${ten}`,'read').questions.length,10);
   assert.equal(parseMiniTask(`Title | Paragraph | ${eleven}`,'read'),null);
+  const marked=parseMiniTask('Title | A [[steady distance]] helps. [[Smooth driving]] matters. | Why? | It helps. | How? | Smoothly. | What matters? | Driving.','read');
+  assert.equal(marked.paragraph,'A steady distance helps. Smooth driving matters.');
+  assert.deepEqual(marked.evidenceRanges,[{start:2,end:17},{start:25,end:39}]);
+  assert.equal(parseMiniPassage('A [[ ]] gap'),null);
+  assert.equal(parseMiniPassage('A [[broken gap'),null);
   assert.equal(parseMiniTask('Title | 한국어 | English','write').english,'English');
   assert.equal(parseMiniTask('Title | Topic | Ideas','speak').guide,'Ideas');
 });
