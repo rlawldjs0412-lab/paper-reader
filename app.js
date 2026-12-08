@@ -700,6 +700,24 @@ async function translateText(text){
 }
 let lookupId=0,translationPromise=Promise.resolve(''),fillingWords=false;
 const translateWord=translateText;
+function quickMeaningAnswer(container,answer,prefix=''){
+  container.classList.add('quick-meaning-answer');
+  container.replaceChildren(document.createTextNode(prefix));
+  const meaning=document.createElement('span');meaning.className='quick-meaning-result';meaning.hidden=true;
+  let request=0,activeWord='';
+  for(const part of String(answer||'').split(/([A-Za-z]+(?:['’-][A-Za-z]+)*)/g)){
+    if(!/^[A-Za-z]/.test(part)){container.append(document.createTextNode(part));continue}
+    const word=document.createElement('button');word.type='button';word.className='quick-meaning-word';word.textContent=part;word.setAttribute('aria-label',part+' 뜻 확인');
+    word.onclick=async()=>{
+      if(activeWord===part&&!meaning.hidden){meaning.hidden=true;return}
+      activeWord=part;const current=++request;meaning.hidden=false;meaning.textContent=part+' · 뜻 찾는 중…';
+      const translated=wordbook[part.toLocaleLowerCase('en')]||await translateWord(part);
+      if(current===request&&container.isConnected)meaning.textContent=part+' · '+(translated||'뜻을 찾지 못했어요.');
+    };
+    container.append(word);
+  }
+  container.append(meaning);
+}
 const questionWordDialog=document.createElement('dialog');questionWordDialog.id='question-word-dialog';
 questionWordDialog.innerHTML='<form><h2>모르는 단어 저장</h2><p>문제를 푼 뒤 나온 단어를 원형으로 모아둘게요.</p><label>문제에 나온 형태<input name="quote" required placeholder="예: went"></label><label>원형<input name="form" required placeholder="예: go"></label><label>뜻 · 자동 입력 후 수정 가능<input name="meaning" placeholder="자동으로 뜻을 찾는 중…"></label><p class="question-word-context"></p><div><button type="button" data-translate>뜻 다시 찾기</button><button type="button" data-cancel>취소</button><button type="submit">저장</button></div></form>';
 document.body.append(questionWordDialog);
@@ -746,6 +764,7 @@ function showQuestionWordPopover(){
   const word=selection.toString().trim().replace(/^[^A-Za-z]+|[^A-Za-z]+$/g,'');
   const anchor=selection.anchorNode?.nodeType===Node.ELEMENT_NODE?selection.anchorNode:selection.anchorNode?.parentElement;
   const focus=selection.focusNode?.nodeType===Node.ELEMENT_NODE?selection.focusNode:selection.focusNode?.parentElement;
+  if(anchor?.closest('.quick-meaning-answer')||focus?.closest('.quick-meaning-answer')){hideQuestionWordPopover();return}
   const scope=anchor?.closest('[data-word-save-ready="true"]');
   if(!isEnglishWord(word)||!scope||!scope.contains(focus)){hideQuestionWordPopover();return}
   const range=selection.getRangeAt(0),rect=range.getBoundingClientRect();
@@ -1366,7 +1385,7 @@ function renderDailySpeak(){
   expression.className='speaking-expression';expression.textContent='사용한 표현: '+card.form;expression.hidden=true;
   answer.placeholder='말한 내용이 여기에 적혀요. 직접 입력해도 돼요.';
   mic.textContent='🎙️ 영어로 말하기';mic.onclick=()=>startLearningRecognition(answer,mic,message);
-  reference.className='speaking-reference';reference.textContent='모범 답안: '+question.answer;reference.hidden=true;
+  reference.className='speaking-reference';quickMeaningAnswer(reference,question.answer,'모범 답안 · 단어를 눌러 뜻 확인: ');reference.hidden=true;
   gradeActions.className='speaking-grade-actions';gradeActions.hidden=true;
   markCorrect.type='button';markCorrect.textContent='정답으로 수정';markWrong.type='button';markWrong.textContent='오답으로 수정';gradeActions.append(markCorrect,markWrong);
   let correct=false;
@@ -1479,10 +1498,10 @@ function openMiniTask(task,draft=null){
     stopLearningRecognition();clearInterval(learningTimer);learningTimer=null;
     forms.hidden=false;
     result.replaceChildren();
-    const heading=document.createElement('strong');heading.textContent='참고 답안';result.append(heading);
+    const heading=document.createElement('strong');heading.textContent='참고 답안 · 단어를 눌러 뜻 확인';result.append(heading);
     if(task.purpose==='read'){
       task.questions.forEach((question,index)=>{
-        const number=index+1,line=document.createElement('p');line.textContent=number+'. '+question.answer;result.append(line);
+        const number=index+1,line=document.createElement('p');quickMeaningAnswer(line,question.answer,number+'. ');result.append(line);
         const grounds=(task.evidenceRanges||[]).filter(range=>range.questionNumber===number);
         if(grounds.length){
           const evidence=document.createElement('button');evidence.type='button';evidence.className='learning-mini-evidence-link';
@@ -1494,7 +1513,7 @@ function openMiniTask(task,draft=null){
       if(unnumbered.length){const evidence=document.createElement('p');evidence.textContent='본문 근거: '+unnumbered.map(range=>task.paragraph.slice(range.start,range.end)).join(' · ');result.append(evidence)}
       revealEvidence();
     }
-    else{const line=document.createElement('p');line.textContent=task.purpose==='write'?task.english:task.guide||'선택한 표현을 자연스럽게 사용했는지 확인해 보세요.';result.append(line)}
+    else{const line=document.createElement('p');quickMeaningAnswer(line,task.purpose==='write'?task.english:task.guide||'선택한 표현을 자연스럽게 사용했는지 확인해 보세요.');result.append(line)}
     const done=document.createElement('button');done.textContent='확인 완료';done.onclick=()=>{task.attempts??=[];task.attempts.push({at:Date.now(),answers:inputs.map(input=>input.value),practiceCounted:false});task.updatedAt=Date.now();saveMiniTasks();finishLearningSession()};result.append(done);
     body.dataset.wordSaveReady='true';
     check.disabled=true;saveLearningDraft();
@@ -1519,10 +1538,10 @@ function renderParagraphWritingPractice(task,body,draft){
     writingCorrectIndices=new Set(graded.correctIndices);
     for(const index of graded.correctIndices)writingCorrectAnswers[index]??=answers[index];
     feedback.replaceChildren();feedback.hidden=!graded.wrongIndices.length;
-    if(graded.wrongIndices.length){const heading=document.createElement('strong');heading.textContent='틀린 문장 정답 확인';feedback.append(heading)}
+    if(graded.wrongIndices.length){const heading=document.createElement('strong');heading.textContent='틀린 문장 정답 확인 · 단어를 눌러 뜻 확인';feedback.append(heading)}
     for(const index of graded.wrongIndices){
       const item=document.createElement('div'),reference=document.createElement('p'),accept=document.createElement('button');
-      item.className='learning-writing-feedback-item';reference.textContent=`${index+1}번 정답: ${pairs[index].english}`;accept.type='button';accept.textContent='내 문장도 맞음';
+      item.className='learning-writing-feedback-item';quickMeaningAnswer(reference,pairs[index].english,`${index+1}번 정답: `);accept.type='button';accept.textContent='내 문장도 맞음';
       accept.onclick=()=>{writingCorrectIndices.add(index);writingCorrectAnswers[index]=answers[index];item.remove();if(!feedback.querySelector('.learning-writing-feedback-item'))feedback.hidden=true;updateProgress();saveLearningDraft()};
       item.append(reference,accept);feedback.append(item);
     }

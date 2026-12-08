@@ -562,6 +562,10 @@ header button:not(#brand-home):hover{background:#3b4050}
 .learning-options button{text-align:left;white-space:normal}
 .learning-reference{padding:15px;border-radius:12px;background:#eef1e9;line-height:1.6}
 .learning-reference:empty{display:none}
+.learning-hub button.quick-meaning-word{display:inline;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;font-weight:inherit;line-height:inherit;text-decoration:underline dotted #8c8566;text-underline-offset:3px;cursor:pointer;user-select:none}
+.learning-hub button.quick-meaning-word:hover,.learning-hub button.quick-meaning-word:focus-visible{background:#fff1b8;color:#332c18;outline:2px solid #d7b640;outline-offset:1px}
+.quick-meaning-result{display:block;width:max-content;max-width:100%;margin-top:7px;padding:5px 9px;border-radius:8px;background:#fff1b8;color:#332c18;font-size:14px;font-weight:700;line-height:1.5}
+.quick-meaning-result[hidden]{display:none!important}
 @media(max-width:640px){.learning-options{grid-template-columns:1fr}.learning-pick{align-items:stretch}.learning-pick label{width:100%;justify-content:space-between}.learning-head{flex-direction:column}.learning-mini-row{flex-wrap:wrap}}
 
 #learning-template-editor[hidden]{display:none!important}
