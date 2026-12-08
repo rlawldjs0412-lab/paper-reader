@@ -1175,9 +1175,9 @@ function renderWeeklyEssay(){
     };
     weeklyEssayPanel.append(info,start);
   }else{
-    const topic=document.createElement('div'),domain=document.createElement('small'),prompt=document.createElement('h3'),count=document.createElement('p'),forms=document.createElement('div'),answer=document.createElement('textarea'),submit=document.createElement('button');
+    const topic=document.createElement('div'),domain=document.createElement('small'),prompt=document.createElement('h3'),count=document.createElement('p'),formDisclosure=document.createElement('details'),formSummary=document.createElement('summary'),forms=document.createElement('div'),answer=document.createElement('textarea'),submit=document.createElement('button');
     topic.className='weekly-essay-topic';domain.textContent=task.domain+(task.weekStart<week?' · 이월 태스크':'');prompt.textContent=task.prompt;topic.append(domain,prompt);
-    count.className='weekly-essay-count';forms.className='weekly-essay-forms';answer.className='weekly-essay-answer';
+    count.className='weekly-essay-count';formDisclosure.className='weekly-essay-form-disclosure';formSummary.textContent='사용할 표현 확인';forms.className='weekly-essay-forms';answer.className='weekly-essay-answer';
     const formChecks=[],usedIds=()=>new Set([...(task.usedForms||[]),...task.cards.filter(card=>expressionUsedInEssay(card.form,task.draft)).map(card=>card.id)]);
     const updateCount=()=>{const used=usedIds();for(const {id,input} of formChecks)input.checked=used.has(id);count.textContent=`필수 표현 ${used.size}/${task.cards.length}개 확인 · 에세이 ${task.draft.trim()?task.draft.trim().split(/\s+/).length:0}단어`};
     for(const card of task.cards){
@@ -1193,11 +1193,11 @@ function renderWeeklyEssay(){
       task.draft=answer.value.trim();
       const missing=task.cards.filter(card=>!usedIds().has(card.id));
       if(!task.draft){status('에세이를 먼저 작성해 주세요.');return}
-      if(missing.length){status(`아직 사용을 확인하지 않은 표현이 ${missing.length}개예요.`);return}
+      if(missing.length){formDisclosure.open=true;status(`아직 사용을 확인하지 않은 표현이 ${missing.length}개예요. 펼쳐진 목록에서 확인해 주세요.`);return}
       if(!confirm('필수 표현을 모두 사용한 에세이로 이번 주 태스크를 완료할까요?'))return;
       task.completedAt=Date.now();task.updatedAt=task.completedAt;saveMiniTasks();renderWeeklyEssay();status('이번 주 에세이 태스크를 완료했어요.');
     };
-    updateCount();weeklyEssayPanel.append(topic,count,forms,answer,submit);
+    formDisclosure.append(formSummary,forms);updateCount();weeklyEssayPanel.append(topic,count,formDisclosure,answer,submit);
   }
   const completed=weeklyEssayTasks().filter(item=>item.completedAt).sort((a,b)=>b.completedAt-a.completedAt);
   if(completed.length){

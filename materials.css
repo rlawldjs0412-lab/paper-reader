@@ -577,6 +577,8 @@ header button:not(#brand-home):hover{background:#3b4050}
 .weekly-essay-topic small{color:#85662f;font-weight:700}
 .weekly-essay-topic h3{margin:8px 0 0;font-size:clamp(19px,2vw,26px);line-height:1.45}
 .weekly-essay-count{font-weight:700;color:#4f634e}
+.weekly-essay-form-disclosure{margin:16px 0 22px}
+.weekly-essay-form-disclosure summary{width:max-content;cursor:pointer;font-weight:700;color:#594621}
 .weekly-essay-forms{display:flex;flex-wrap:wrap;gap:9px;margin:16px 0 22px}
 .weekly-essay-forms label{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid #d9d1c1;border-radius:999px;background:#fff;cursor:pointer}
 .weekly-essay-forms label:has(input:checked){background:#e6f3e4;border-color:#7fb37d}
