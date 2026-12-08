@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {eligibleCards,koreaWeekStart,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js';
+import {eligibleCards,koreaWeekStart,miniTasksForCategory,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js';
 
 const card=(id,category,purposes,completions=0,date=0)=>({id,type:'expressions',form:id,sources:[{item:{category},entry:{purposes,practiceCompletions:completions,practiceLastStudiedAt:date}}]});
 test('purpose filtering keeps overlapping tags and new/review card order',()=>{
@@ -13,8 +13,21 @@ test('purpose filtering keeps overlapping tags and new/review card order',()=>{
 test('paste formats validate three reading questions and writing/speaking tasks',()=>{
   assert.equal(parseMiniTask('Title | Paragraph | Q1 | A1 | Q2 | A2 | Q3 | A3','read').questions.length,3);
   assert.equal(parseMiniTask('Title | Paragraph | Q1 | A1','read'),null);
+  const seven=Array.from({length:7},(_,i)=>`Q${i+1} | A${i+1}`).join(' | ');
+  const ten=Array.from({length:10},(_,i)=>`Q${i+1} | A${i+1}`).join(' | ');
+  const eleven=Array.from({length:11},(_,i)=>`Q${i+1} | A${i+1}`).join(' | ');
+  assert.equal(parseMiniTask(`Title | Paragraph | ${seven}`,'read').questions.length,7);
+  assert.equal(parseMiniTask(`Title | Paragraph | ${ten}`,'read').questions.length,10);
+  assert.equal(parseMiniTask(`Title | Paragraph | ${eleven}`,'read'),null);
   assert.equal(parseMiniTask('Title | 한국어 | English','write').english,'English');
   assert.equal(parseMiniTask('Title | Topic | Ideas','speak').guide,'Ideas');
+});
+
+test('saved mini tasks appear in the matching passage or essay collection',()=>{
+  const tasks=[{id:'read-old',purpose:'read',createdAt:1},{id:'write',purpose:'write',createdAt:3},{id:'read-new',purpose:'read',createdAt:2},{id:'removed',purpose:'read',deletedAt:4}];
+  assert.deepEqual(miniTasksForCategory(tasks,'news').map(task=>task.id),['read-new','read-old']);
+  assert.deepEqual(miniTasksForCategory(tasks,'essays').map(task=>task.id),['write']);
+  assert.deepEqual(miniTasksForCategory(tasks,'scripts'),[]);
 });
 
 test('mini tasks use prior week cards only after every one has been practiced',()=>{

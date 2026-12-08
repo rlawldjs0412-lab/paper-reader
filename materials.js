@@ -1,5 +1,6 @@
 import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261208-study-flow';
 import {passageStudyStatus} from './practice-questions.js?v=20261208-study-flow';
+import {miniTasksForCategory} from './mini-task.js?v=20261208-variable-read-mini';
 import {locateExpressionImport,studyEntryType,isSingleWord} from './expression-import.js?v=20261208-editable-import';
 import {createExpressionImportEditor} from './expression-import-editor.js?v=20261208-editable-import';
 import {entryPurposes,PURPOSES,PURPOSE_LABELS,mergePurposeTags} from './purpose-tags.js';
@@ -147,8 +148,8 @@ async function fetchArticle(url){
     return {title:(data.data?.title||data.title||'').trim(),body};
 }
 
-export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,activate,translate,speak,findSaved,openSaved,renderAcademicCards}){
-  let category='academic',current=null,pending=null,loadingId=0,materialPanel='study',selectedDuplicate=null,selectedTerm=null,essayView='annotated',lastCleanText='';
+export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniTasks=()=>[],openMiniTask=()=>{},status,activate,translate,speak,findSaved,openSaved,renderAcademicCards}){
+  let category='academic',current=null,pending=null,loadingId=0,materialPanel='study',selectedDuplicate=null,selectedTerm=null,essayView='annotated',lastCleanText='',taskCollectionOpen=false;
   let activeRecognition=null,activeSpeechEntry=null;
   const speechDialog=document.createElement('dialog');speechDialog.id='script-speech-dialog';
   speechDialog.innerHTML='<div class="script-speech-head"><h2>영어로 말하고 확인</h2><button type="button" data-close aria-label="연습 닫기">×</button></div><p class="script-speech-guide">마이크를 누르면 영어로 인식해요. 인식된 글을 고친 뒤 원문과 비교할 수 있어요.</p><p class="script-speech-prompt"></p><label for="script-speech-transcript">내가 말한 내용</label><textarea id="script-speech-transcript" placeholder="마이크를 누르거나 영어 문장을 직접 적어보세요"></textarea><p class="script-speech-status" role="status"></p><div class="script-speech-actions"><button type="button" data-mic>🎙️ 영어로 말하기</button><button type="button" data-check>정답 확인</button></div><div class="script-speech-result" hidden><p class="script-speech-feedback"></p><p class="script-speech-answer"></p><button type="button" data-listen>🔊 정답 듣기</button></div>';
@@ -340,6 +341,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     document.querySelectorAll('#category-actions button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.categoryView===view)));
   }
   function setCategory(next,view='list'){
+    taskCollectionOpen=false;
     category=next;
     $('#library').dataset.category=category;
     $('#archive-home').hidden=true;$('#category-shell').hidden=false;
@@ -384,6 +386,29 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
   function renderCards(){
     if(category==='academic')return;
     const root=$('#cards');root.replaceChildren();
+    const taskPurpose=category==='news'?'read':category==='essays'?'write':null;
+    const taskTitle=category==='news'?'문제 지문 컬렉션':'영작 문제 컬렉션';
+    if(taskCollectionOpen&&taskPurpose){
+      const back=button('← '+folders[category][1]+' 목록',()=>{taskCollectionOpen=false;renderCards()});
+      back.className='material-collection-back';root.append(back);
+      const tasks=miniTasksForCategory(getMiniTasks(),category);
+      for(const task of tasks){
+        const card=document.createElement('div'),title=button('',()=>openMiniTask(task)),name=document.createElement('strong'),detail=document.createElement('span');
+        card.className='card material-card';title.className='material-card-main';name.textContent=task.title;
+        detail.className='material-card-status';detail.textContent=(taskPurpose==='read'?`${task.questions?.length||0}문제`:'문단 영작')+` · 완료 ${task.attempts?.length||0}회`;
+        title.append(name,detail);card.append(title,button('풀기',()=>openMiniTask(task)));
+        card.lastChild.className='material-card-action';card.style.setProperty('--stack-order',root.children.length);root.append(card);
+      }
+      if(!tasks.length){const empty=document.createElement('p');empty.className='library-empty';empty.textContent='아직 저장한 미니 태스크가 없어요. Mini tasks에서 만들어 붙여넣으면 여기에 모입니다.';root.append(empty)}
+      return;
+    }
+    if(taskPurpose){
+      const tasks=miniTasksForCategory(getMiniTasks(),category);
+      const collection=document.createElement('div'),open=button('',()=>{taskCollectionOpen=true;renderCards()}),name=document.createElement('strong'),detail=document.createElement('span');
+      collection.className='card material-card material-task-folder';open.className='material-card-main';name.textContent='📁 '+taskTitle;
+      detail.className='material-card-status';detail.textContent=`저장된 미니 태스크 ${tasks.length}개`;
+      open.append(name,detail);collection.append(open);collection.style.setProperty('--stack-order',root.children.length);root.append(collection);
+    }
     for(const item of getItems().filter(value=>value.category===category&&!value.deletedAt)){
       const card=document.createElement('div');
       card.className='card material-card';
@@ -397,7 +422,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
       }
       card.style.setProperty('--stack-order',root.children.length);root.append(card);
     }
-    if(!root.children.length){
+    if(root.children.length===(taskPurpose?1:0)){
       const empty=document.createElement('p');empty.className='library-empty';
       empty.textContent=category==='news'?'지문 본문을 붙여넣어 추가해 보세요.':category==='scripts'?'유튜브 영상을 추가해 보세요.':'내 에세이를 쓰거나 다른 에세이를 가져와 보세요.';
       root.append(empty);

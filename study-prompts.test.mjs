@@ -34,6 +34,14 @@ test('mini task requests list forms without source sentences or tag suffixes',()
   assert.doesNotMatch(prompt,/\(to speak\)|A sentence with/);
 });
 
+test('reading mini task request allows a variable number of questions',()=>{
+  const prompt=miniTaskPrompt('read',[card('a steady rise','read')]);
+  assert.match(prompt,/200단어/);
+  assert.match(prompt,/900단어/);
+  assert.match(prompt,/3~10쌍/);
+  assert.match(prompt,/질문N \| 답N/);
+});
+
 test('bulk reading requests ask for two whole-sentence paraphrase questions',()=>{
   const prompt=dailyReadingPrompt([card('read only','read'),card('write only','write')]);
   assert.match(prompt,/read only/);

@@ -454,6 +454,8 @@ header button:not(#brand-home):hover{background:#3b4050}
 #library #cards .material-card-status{display:block;margin-top:3px;color:#544c4c;font-size:11px;font-weight:700}
 #library #cards .material-card-action{flex:none;max-width:44%;padding:8px 12px;border:1px solid #ffffffc9;border-radius:999px;background:#ffffff55;color:#292b30;font:700 11px/1.2 system-ui;cursor:pointer}
 #library #cards .material-card-action:hover,#library #cards .material-card-action:focus-visible{background:#fff;outline:2px solid #292b30;outline-offset:2px}
+#library #cards .material-task-folder{filter:saturate(1.18);font-weight:800}
+#library #cards .material-collection-back{align-self:flex-start;margin:0 0 22px 12px;padding:9px 15px;border:1px solid #d2cdc3;border-radius:999px;background:#fff;color:#263039;font:700 13px/1.2 system-ui;cursor:pointer}
 #library #cards .card:hover,#library #cards .card:focus-visible{transform:translateX(10px);box-shadow:0 7px 20px #0003;outline:2px solid #263039;outline-offset:2px}
 #library #cards .library-empty{width:100%;padding:26px;border:1px dashed #cbc7bf;border-radius:14px;background:#fff;color:#64746b}
 @media(max-width:600px){#library #cards .card{padding:16px 18px}}

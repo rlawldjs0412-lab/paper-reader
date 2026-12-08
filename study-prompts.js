@@ -29,7 +29,7 @@ export function dailyReadingPrompt(cards){
 export function miniTaskPrompt(purpose,cards){
   const forms=cards.map(card=>card.form).join(', ');
   const intro=`${forms}를 활용해서 `;
-  if(purpose==='read')return intro+'독해 문단과 간단한 서술형 질문 3개를 만들어줘. 복붙 형식: 제목 | 영어 문단 | 질문1 | 답1 | 질문2 | 답2 | 질문3 | 답3';
+  if(purpose==='read')return intro+'최소 200단어, 최대 900단어의 영어 독해 문단 1개와 간단한 영어 서술형 질문·답 3~10쌍을 만들어줘. 표현 개수에 따라 문단 길이와 질문 수를 조절하고, 표현은 자연스럽게 배치해줘. 복붙할 수 있도록 전체를 한 줄로 출력하고 각 칸은 | 로 구분해줘. 형식: 제목 | 영어 문단 | 질문1 | 답1 | 질문2 | 답2 | 질문3 | 답3 | ... | 질문N | 답N. 제목·문단·질문·답 안에는 | 문자를 쓰지 마.';
   if(purpose==='write')return intro+'문단 영작 문제를 만들어줘. 복붙 형식: 제목 | 한국어 문단 | 영어 문단';
   return intro+'2분 스피치 주제를 만들어줘. 복붙 형식: 제목 | 영어 스피치 주제 | 핵심 아이디어';
 }

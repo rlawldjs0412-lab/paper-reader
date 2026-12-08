@@ -1,13 +1,13 @@
 import * as pdfjs from './pdf.min.mjs';
-import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261208-study-flow';
+import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261208-mini-collections';
 import {practiceKey,groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,parseTaggedQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages,passageStudyStatus} from './practice-questions.js?v=20261208-selection-count';
 import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
 import {studyEntryType,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261208-editable-import';
 import {createExpressionImportEditor} from './expression-import-editor.js?v=20261208-editable-import';
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags,mergePurposeTags} from './purpose-tags.js';
-import {eligibleCards,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js?v=20261208-weekly-queue';
-import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt} from './study-prompts.js?v=20261208-study-flow';
+import {eligibleCards,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js?v=20261208-variable-read-mini';
+import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt} from './study-prompts.js?v=20261208-variable-read-mini';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 import {backfillUndatedCompletions} from './completion-backfill.js?v=20261208-completion-dates';
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
@@ -136,6 +136,8 @@ async function openPaper(paper){
 const status=s=>{$('#status').textContent=s};
 materialUI=createMaterialUI({
   getItems:()=>materials,
+  getMiniTasks:()=>miniTasks,
+  openMiniTask:task=>{$('#open-wordbook').click();openMiniTask(task)},
   addItem:item=>{materials.push(item);localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()},
   saveItems:()=>{localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave();renderContinuePanel()},
   deleteItem:id=>{const item=materials.find(value=>value.id===id);if(item){const deletedAt=Date.now();materials=materials.map(value=>value.id===id?{id,category:value.category,deletedAt,updatedAt:deletedAt}:value)}localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()},
@@ -1009,7 +1011,7 @@ const learningHub=$('#learning-hub');
 learningHub.innerHTML=`<div class="learning-head"><div><small>YOUR LITTLE STUDY DESK</small><h2 id="learning-title">Practice</h2><p id="learning-guide"></p></div><button id="learning-close" type="button">닫기</button></div>
   <nav class="learning-mode" aria-label="연습 종류"><button type="button" data-learning-mode="practice">Practice</button><button type="button" data-learning-mode="mini">Mini tasks</button></nav>
   <nav class="learning-purposes" aria-label="연습 태그"><button type="button" data-learning-purpose="read">to read</button><button type="button" data-learning-purpose="write">to write</button><button type="button" data-learning-purpose="speak">to speak</button></nav>
-  <div id="learning-setup"><button id="learning-quick-start" type="button">추천 카드로 바로 시작</button><div class="learning-pick"><label>뽑는 방식<select id="learning-pick-mode"><option value="all">전체 랜덤</option><option value="new">신규 · 완료 0회</option><option value="review">복습 · 오래된 순</option></select></label><label>카드 개수<input id="learning-count" type="number" min="1" value="3"></label><button id="learning-random" type="button">🎲 랜덤으로 뽑기</button><button id="learning-clear" type="button">선택 비우기</button></div><p id="learning-available"></p><div id="learning-selected"></div><div id="learning-missing" class="learning-missing" hidden><p id="learning-missing-message"></p></div><div class="learning-actions"><button id="learning-start" type="button">시작하기</button><button id="learning-add-questions" type="button">선택한 카드에 문제 추가</button><button id="learning-copy" type="button">채팅 요청문 복사</button></div><textarea id="learning-prompt" readonly aria-label="채팅 요청문"></textarea><div id="learning-mini-editor" hidden><h3>채팅에서 만든 미니 테스트 붙여넣기</h3><p id="learning-paste-guide"></p><textarea id="learning-paste" rows="5"></textarea><button id="learning-save-mini" type="button">미니 테스트 저장</button><h3>저장한 미니 테스트</h3><div id="learning-mini-list"></div></div></div>
+  <div id="learning-setup"><button id="learning-quick-start" type="button">추천 카드로 바로 시작</button><div class="learning-pick"><label>뽑는 방식<select id="learning-pick-mode"><option value="all">전체 랜덤</option><option value="new">신규 · 완료 0회</option><option value="review">복습 · 오래된 순</option></select></label><label>카드 개수<input id="learning-count" type="number" min="1" value="3"></label><button id="learning-random" type="button">🎲 랜덤으로 뽑기</button><button id="learning-clear" type="button">선택 비우기</button></div><p id="learning-available"></p><div id="learning-selected"></div><div id="learning-missing" class="learning-missing" hidden><p id="learning-missing-message"></p></div><div class="learning-actions"><button id="learning-start" type="button">시작하기</button><button id="learning-add-questions" type="button">선택한 카드에 문제 추가</button><button id="learning-copy" type="button">채팅 요청문 복사</button></div><textarea id="learning-prompt" readonly aria-label="채팅 요청문"></textarea><div id="learning-mini-editor" hidden><h3>채팅에서 만든 미니 테스트 붙여넣기</h3><p id="learning-paste-guide"></p><textarea id="learning-paste" rows="5"></textarea><p id="learning-paste-count" role="status"></p><button id="learning-save-mini" type="button">미니 테스트 저장</button><h3>저장한 미니 테스트</h3><div id="learning-mini-list"></div></div></div>
   <div id="learning-test" hidden></div>`;
 let learningMode=null,learningStep='setup',learningQueue=[],learningSessionCards=[],learningActiveTask=null,learningRecognition=null,learningTimer=null,learningSeconds=120;
 const learningDraftKey='reader:learning-draft';
@@ -1072,7 +1074,7 @@ function renderLearningHub(){
   if(learningMode==='practice'&&collectionPurpose==='write'&&!$('#practice-panel').hidden){learningHub.hidden=true;return}
   learningHub.hidden=false;
   learningEl('learning-title').textContent=(learningMode==='practice'?'Practice':'Mini tasks')+' · '+PURPOSE_LABELS[collectionPurpose];
-  const descriptions={read:learningMode==='practice'?'밑줄 친 표현이 있는 문장을 읽고, 같은 뜻인 영어 문장을 골라 봐요.':'영어 문단을 읽고 서술형 질문 3개에 답해 봐요.',write:learningMode==='practice'?'한국어를 보고 한 문장씩 영작해 봐요.':'고른 표현으로 만든 한국어 문단을 영어로 써 봐요.',speak:learningMode==='practice'?'표현을 사용해 영어 문장 한 개를 말해 봐요.':'고른 표현을 활용해 2분 스피치를 해 봐요.'};
+  const descriptions={read:learningMode==='practice'?'밑줄 친 표현이 있는 문장을 읽고, 같은 뜻인 영어 문장을 골라 봐요.':'영어 문단을 읽고 서술형 질문 3~10개에 답해 봐요.',write:learningMode==='practice'?'한국어를 보고 한 문장씩 영작해 봐요.':'고른 표현으로 만든 한국어 문단을 영어로 써 봐요.',speak:learningMode==='practice'?'표현을 사용해 영어 문장 한 개를 말해 봐요.':'고른 표현을 활용해 2분 스피치를 해 봐요.'};
   learningEl('learning-guide').textContent=descriptions[collectionPurpose];
   learningHub.querySelectorAll('[data-learning-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.learningMode===learningMode)));
   learningHub.querySelectorAll('[data-learning-purpose]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.learningPurpose===collectionPurpose)));
@@ -1110,7 +1112,8 @@ function renderLearningHub(){
   learningEl('learning-prompt').value=learningMode==='mini'&&selected.length&&coverage?.readyForMini?miniTaskPrompt(collectionPurpose,selected):'';
   learningEl('learning-prompt').hidden=!learningEl('learning-prompt').value;
   learningEl('learning-copy').hidden=!learningEl('learning-prompt').value;
-  learningEl('learning-paste-guide').textContent=coverage&&!coverage.readyForMini?'지난주 표현을 모두 연습한 뒤 미니 태스크를 만들 수 있어요.':collectionPurpose==='read'?'제목 | 영어 문단 | 질문1 | 답1 | 질문2 | 답2 | 질문3 | 답3':collectionPurpose==='write'?'제목 | 한국어 문단 | 영어 문단':'제목 | 영어 스피치 주제 | 핵심 아이디어';
+  learningEl('learning-paste-guide').textContent=coverage&&!coverage.readyForMini?'지난주 표현을 모두 연습한 뒤 미니 태스크를 만들 수 있어요.':collectionPurpose==='read'?'제목 | 영어 문단 | 질문1 | 답1 | 질문2 | 답2 | 질문3 | 답3 | … | 질문N | 답N (3~10문제)':collectionPurpose==='write'?'제목 | 한국어 문단 | 영어 문단':'제목 | 영어 스피치 주제 | 핵심 아이디어';
+  updateMiniPasteCount();
   learningEl('learning-save-mini').disabled=!!coverage&&!coverage.readyForMini;
   renderMiniTaskList();
 }
@@ -1118,13 +1121,19 @@ function renderMiniTaskList(){
   const root=learningEl('learning-mini-list');root.replaceChildren();
   for(const task of miniTasks.filter(item=>!item.deletedAt&&item.purpose===collectionPurpose).sort((a,b)=>b.createdAt-a.createdAt)){
     const row=document.createElement('div'),title=document.createElement('strong'),play=document.createElement('button'),remove=document.createElement('button');
-    row.className='learning-mini-row';title.textContent=task.title;play.textContent='풀기';play.onclick=()=>openMiniTask(task);
-    remove.textContent='삭제';remove.onclick=()=>{if(!confirm('이 미니 테스트를 삭제할까요?'))return;task.deletedAt=Date.now();task.updatedAt=task.deletedAt;saveMiniTasks();renderMiniTaskList()};
+    row.className='learning-mini-row';title.textContent=task.title+(task.purpose==='read'?` · ${task.questions?.length||0}문제`:'');play.textContent='풀기';play.onclick=()=>openMiniTask(task);
+    remove.textContent='삭제';remove.onclick=()=>{if(!confirm('이 미니 테스트를 삭제할까요?'))return;task.deletedAt=Date.now();task.updatedAt=task.deletedAt;saveMiniTasks();renderMiniTaskList();materialUI.renderCards()};
     row.append(title,play,remove);root.append(row);
   }
   if(!root.children.length)root.textContent='미니 테스트 문제가 없습니다. 카드를 고르고 만들어 주세요.';
 }
 function saveMiniTasks(){localStorage.setItem('reader:mini-tasks',JSON.stringify(miniTasks));queueCloudSave()}
+function updateMiniPasteCount(){
+  const input=learningEl('learning-paste'),count=learningEl('learning-paste-count');
+  if(collectionPurpose!=='read'||!input.value.trim()){count.textContent='';return}
+  const parsed=parseMiniTask(input.value,'read');
+  count.textContent=parsed?`${parsed.questions.length}개 질문과 답을 인식했어요.`:'질문과 답을 3~10쌍으로 맞춰 주세요.';
+}
 learningEl('learning-close').onclick=closeLearningHub;
 learningEl('learning-add-questions').onclick=()=>openTaggedQuestionImport(selectedLearningCards(),collectionPurpose);
 learningEl('learning-quick-start').onclick=()=>{
@@ -1157,13 +1166,14 @@ learningEl('learning-random').onclick=()=>{
 };
 learningEl('learning-clear').onclick=()=>{selectedCards.clear();renderWordbook();saveLearningDraft()};
 learningEl('learning-copy').onclick=async()=>{const value=learningEl('learning-prompt').value;if(!value)return;try{await navigator.clipboard.writeText(value);status('채팅 요청문을 복사했어요.')}catch{learningEl('learning-prompt').focus();learningEl('learning-prompt').select();status('요청문을 선택했어요. 복사해 주세요.')}};
+learningEl('learning-paste').oninput=updateMiniPasteCount;
 learningEl('learning-save-mini').onclick=()=>{
   const cards=selectedLearningCards(),parsed=parseMiniTask(learningEl('learning-paste').value,collectionPurpose);
   if(!weeklyMiniCoverage(allCollectionCards(),miniTasks,collectionPurpose).readyForMini){status('지난주 표현 연습을 모두 마친 뒤 미니 태스크를 만들 수 있어요.');return}
   if(!cards.length){status('먼저 카드를 골라 주세요.');return}
   if(!parsed){status('붙여넣기 양식이 맞지 않아요. 위의 출력 순서를 확인해 주세요.');return}
   const now=Date.now();miniTasks.push({id:crypto.randomUUID(),purpose:collectionPurpose,cardIds:cards.map(card=>card.id),cards:cards.map(card=>({id:card.id,form:card.form})),...parsed,createdAt:now,updatedAt:now,attempts:[]});
-  saveMiniTasks();learningEl('learning-paste').value='';selectedCards.clear();renderWordbook();clearDraft(learningDraftKey);status('미니 테스트를 저장했어요.');
+  saveMiniTasks();learningEl('learning-paste').value='';selectedCards.clear();renderWordbook();materialUI.renderCards();clearDraft(learningDraftKey);status('미니 테스트를 저장했어요.');
 };
 function markLearningComplete(cards){
   const now=Date.now();

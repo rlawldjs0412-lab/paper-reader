@@ -3,6 +3,10 @@ import {cardPurposes} from './purpose-tags.js';
 import {isSpeakingQuestion} from './study-prompts.js';
 
 const KOREA_OFFSET=9*60*60*1000;
+export function miniTasksForCategory(tasks,category){
+  const purpose=category==='news'?'read':category==='essays'?'write':null;
+  return purpose?tasks.filter(task=>task.purpose===purpose&&!task.deletedAt).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)):[];
+}
 const cardAddedAt=card=>{
   const dates=card.sources.map(source=>Number((source.note||source.entry)?.createdAt||source.item?.createdAt)||0).filter(Boolean);
   return dates.length?Math.min(...dates):0;
@@ -58,7 +62,11 @@ export function eligibleCards(cards,{purpose,source='all',mode='all'}={}){
 
 export function parseMiniTask(text,purpose){
   const parts=String(text||'').trim().split(/\s*\|\s*/).map(part=>part.trim());
-  if(purpose==='read'&&parts.length===8&&parts.every(Boolean))return {title:parts[0],paragraph:parts[1],questions:[{prompt:parts[2],answer:parts[3]},{prompt:parts[4],answer:parts[5]},{prompt:parts[6],answer:parts[7]}]};
+  if(purpose==='read'&&parts.length>=8&&parts.length<=22&&parts.length%2===0&&parts.every(Boolean)){
+    const questions=[];
+    for(let i=2;i<parts.length;i+=2)questions.push({prompt:parts[i],answer:parts[i+1]});
+    return {title:parts[0],paragraph:parts[1],questions};
+  }
   if(purpose==='write'&&parts.length===3&&parts.every(Boolean))return {title:parts[0],korean:parts[1],english:parts[2]};
   if(purpose==='speak'&&[2,3].includes(parts.length)&&parts.every(Boolean))return {title:parts[0],prompt:parts[1],guide:parts[2]||''};
   return null;
