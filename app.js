@@ -1294,11 +1294,14 @@ learningEl('learning-start').onclick=()=>{
 function openMiniTask(task,draft=null){
   learningMode='mini';collectionPurpose=task.purpose;learningActiveTask=task;learningSessionCards=allCollectionCards().filter(card=>[card.id,...(card.legacyIds||[])].some(id=>task.cardIds.includes(id)));selectingCards=false;
   const body=learningTestShell(PURPOSE_LABELS[task.purpose]+' · '+task.title);
-  const forms=document.createElement('p');forms.className='learning-task-forms';forms.textContent='활용한 표현: '+task.cards.map(card=>card.form).join(' · ');forms.hidden=true;body.append(forms);
-  const content=document.createElement('p');content.className='learning-task-text';content.textContent=task.purpose==='read'?task.paragraph:task.purpose==='write'?task.korean:task.prompt;body.append(content);
+  const answersPanel=task.purpose==='read'?document.createElement('div'):body;
+  if(task.purpose==='read'){body.classList.add('learning-mini-read');answersPanel.className='learning-mini-questions'}
+  const forms=document.createElement('p');forms.className='learning-task-forms';forms.textContent='활용한 표현: '+task.cards.map(card=>card.form).join(' · ');forms.hidden=true;
+  const content=document.createElement('p');content.className='learning-task-text';content.textContent=task.purpose==='read'?task.paragraph:task.purpose==='write'?task.korean:task.prompt;
+  body.append(content);answersPanel.append(forms);if(answersPanel!==body)body.append(answersPanel);
   const inputs=[];
   if(task.purpose==='read')for(const [index,question] of task.questions.entries()){
-    const label=document.createElement('label'),input=document.createElement('textarea');label.textContent=(index+1)+'. '+question.prompt;input.placeholder='짧게 답해 보세요';input.value=draft?.answers?.[index]||'';input.oninput=saveLearningDraft;label.append(input);body.append(label);inputs.push(input);
+    const label=document.createElement('label'),input=document.createElement('textarea');label.textContent=(index+1)+'. '+question.prompt;input.placeholder='짧게 답해 보세요';input.value=draft?.answers?.[index]||'';input.oninput=saveLearningDraft;label.append(input);answersPanel.append(label);inputs.push(input);
   }
   else{const input=document.createElement('textarea');input.placeholder=task.purpose==='write'?'영어 문단을 적어 보세요.':'2분 동안 말한 내용이 여기에 적혀요.';input.value=draft?.answer||'';input.oninput=saveLearningDraft;body.append(input);inputs.push(input)}
   if(task.purpose==='speak'){
@@ -1320,7 +1323,7 @@ function openMiniTask(task,draft=null){
     body.dataset.wordSaveReady='true';
     check.disabled=true;saveLearningDraft();
   };
-  body.append(check,result);saveLearningDraft();
+  answersPanel.append(check,result);saveLearningDraft();
 }
 const compositionLabel=mode=>mode==='paragraph'?'한 문단':'한 문장';
 const compositionSourceLabel={academic:'Academic Articles',news:'Passages',scripts:'Scripts',essays:'Essays',practice:'Practice'};
