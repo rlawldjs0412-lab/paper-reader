@@ -9,6 +9,7 @@ import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migra
 import {eligibleCards,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js?v=20261208-weekly-queue';
 import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt} from './study-prompts.js?v=20261208-study-flow';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
+import {backfillUndatedCompletions} from './completion-backfill.js?v=20261208-completion-dates';
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
 import {isEnglishWord,saveQuestionWord} from './question-words.js?v=20261208-answer-words';
 import {koreaDateKey,cardAddedInRange} from './added-date-filter.js?v=20261208-added-dates';
@@ -100,8 +101,8 @@ localStorage.setItem('reader:wordbook',JSON.stringify(wordbook));
 try{papers=JSON.parse(localStorage.getItem('reader:papers'))||[]}catch{papers=[]}
 try{materials=JSON.parse(localStorage.getItem('reader:materials'))||[]}catch{materials=[]}
 let studyCleanup={};try{studyCleanup=JSON.parse(localStorage.getItem('reader:study-cleanup'))||{}}catch{}
-const initialStudyData={materials,studyCleanup};
-const initialCleaned=applyStudyCleanup(initialStudyData)+compactDeletedMaterials(initialStudyData);
+const initialStudyData={materials,studyCleanup,readCompletionResetAt};
+const initialCleaned=clearOldReadCompletions(initialStudyData)+applyStudyCleanup(initialStudyData)+compactDeletedMaterials(initialStudyData)+backfillUndatedCompletions(initialStudyData);
 materials=initialStudyData.materials;
 if(initialCleaned)localStorage.setItem('reader:materials',JSON.stringify(materials));
 if(!papers.some(p=>p.id===first.id))papers.unshift(first);
@@ -1750,6 +1751,7 @@ function snapshot(){
   clearOldReadCompletions(data);
   applyStudyCleanup(data);
   compactDeletedMaterials(data);
+  backfillUndatedCompletions(data);
   return data;
 }
 function mergeState(remote,local){
@@ -1781,6 +1783,7 @@ function mergeState(remote,local){
   for(const [id,fields] of Object.entries(local.summaries||{}))combined.summaries[id]={...combined.summaries[id],...fields};
   clearOldReadCompletions(combined);
   applyStudyCleanup(combined);
+  backfillUndatedCompletions(combined);
   return combined;
 }
 function applyState(data){
@@ -1788,6 +1791,7 @@ function applyState(data){
   clearOldReadCompletions(data);
   applyStudyCleanup(data);
   compactDeletedMaterials(data);
+  backfillUndatedCompletions(data);
   studyCleanup=data.studyCleanup||{};localStorage.setItem('reader:study-cleanup',JSON.stringify(studyCleanup));
   readCompletionResetAt=Number(data.readCompletionResetAt)||0;
   localStorage.setItem('reader:read-completion-reset-at',String(readCompletionResetAt));
