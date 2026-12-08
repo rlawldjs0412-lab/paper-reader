@@ -55,6 +55,13 @@ test('multi-tag cards request only tags with zero questions',()=>{
 test('question count is aggregated across all sources of a grouped card',()=>{
   const multi=card('across sources','read');
   multi.sources[0].entry.purposes=['read','write','speak'];
-  multi.sources.push({item:{category:'essays'},entry:{kind:'expression',purposes:['write'],practiceQuestions:[{id:'write-one'}],speakingQuestions:[{id:'speak-one'}]}});
+  multi.sources.push({item:{category:'essays'},entry:{kind:'expression',purposes:['write'],practiceQuestions:[{id:'write-one'}],speakingQuestions:[{id:'speak-one',question:'Did someone help you?',guidance:'친구가 도와줬다고 답하세요.',answer:'Yes, my friend helped me.'}]}});
   assert.deepEqual(missingQuestionTags(multi),['read']);
+});
+
+test('old speaking prompts need question, guidance, and answer',()=>{
+  const multi=card('make a difference','speak');
+  multi.sources[0].entry.speakingQuestions=[{id:'old',prompt:'친구에 관해 말해 보세요.'}];
+  assert.deepEqual(missingQuestionTags(multi),['speak']);
+  assert.match(bulkTaggedQuestionPrompt([multi]),/to speak \| 표현 형태 \| 영어 질문 \| 한국어 답변 방향 \| 영어 모범 답안/);
 });

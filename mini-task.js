@@ -1,5 +1,6 @@
 import {cardMetric,cardLastStudiedAt} from './study-sort.js';
 import {cardPurposes} from './purpose-tags.js';
+import {isSpeakingQuestion} from './study-prompts.js';
 
 const KOREA_OFFSET=9*60*60*1000;
 const cardAddedAt=card=>{
@@ -35,7 +36,7 @@ export function weeklyMiniCoverage(cards,tasks,purpose,now=Date.now()){
 export function weeklyPracticeProgress(cards,purpose,now=Date.now()){
   const weekStart=koreaWeekStart(now);
   const relevant=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes(purpose));
-  const ready=relevant.filter(card=>card.sources.some(source=>((source.note||source.entry)?.[{read:'readingQuestions',write:'practiceQuestions',speak:'speakingQuestions'}[purpose]]||[]).length));
+  const ready=relevant.filter(card=>card.sources.some(source=>((source.note||source.entry)?.[{read:'readingQuestions',write:'practiceQuestions',speak:'speakingQuestions'}[purpose]]||[]).some(question=>purpose!=='speak'||isSpeakingQuestion(question))));
   return {total:relevant.length,ready:ready.length,completed:ready.filter(card=>card.sources.some(source=>(Number((source.note||source.entry)?.practiceLastCompletedAt)||0)>=weekStart)).length};
 }
 

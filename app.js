@@ -1,13 +1,13 @@
 import * as pdfjs from './pdf.min.mjs';
 import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261208-editable-import';
-import {practiceKey,groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,parseTaggedQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js?v=20261208-tagged-questions';
+import {practiceKey,groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,parseTaggedQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js?v=20261208-speak-answer';
 import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
 import {studyEntryType,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261208-editable-import';
 import {createExpressionImportEditor} from './expression-import-editor.js?v=20261208-editable-import';
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags,mergePurposeTags} from './purpose-tags.js';
-import {eligibleCards,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js?v=20261208-weekly-progress';
-import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,miniTaskPrompt} from './study-prompts.js?v=20261208-tagged-questions';
+import {eligibleCards,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js?v=20261208-speak-answer';
+import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt} from './study-prompts.js?v=20261208-speak-answer';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
 import {isEnglishWord,saveQuestionWord} from './question-words.js?v=20261208-answer-words';
@@ -399,7 +399,7 @@ function allCollectionCards(){
 }
 function cardQuestions(card){return card.sources.flatMap(source=>(source.note||source.entry).practiceQuestions||[])}
 function cardReadingQuestions(card){return card.sources.flatMap(source=>(source.note||source.entry).readingQuestions||[])}
-function cardSpeakingQuestions(card){return card.sources.flatMap(source=>(source.note||source.entry).speakingQuestions||[])}
+function cardSpeakingQuestions(card){return card.sources.flatMap(source=>((source.note||source.entry).speakingQuestions||[]).filter(isSpeakingQuestion))}
 function compareStudyCards(a,b){return compareSavedCards(a,b,$('#practice-sort').value)}
 function sortCards(cards){return cards.sort(compareStudyCards)}
 function addPracticeControls(card,model){
@@ -824,7 +824,7 @@ $('#practice-add').onclick=()=>{
   $('#practice-import-save').disabled=true;$('#practice-import').showModal();$('#practice-paste').focus();
 };
 const taggedQuestionDialog=document.createElement('dialog');taggedQuestionDialog.id='tagged-question-import';
-taggedQuestionDialog.innerHTML='<h2>태그별 문제 일괄 추가</h2><p>각 카드의 태그별 문제 수를 확인해 0개인 태그만 요청문에 넣어요. 생성된 문제를 아래에 한 번에 붙여넣으세요.</p><button id="tagged-question-copy" type="button">요청문 복사</button><textarea id="tagged-question-request" readonly rows="10" aria-label="태그별 문제 요청문"></textarea><textarea id="tagged-question-paste" rows="10" aria-label="태그별 문제 붙여넣기" placeholder="to speak | have it all figured out | 친구가 미래 계획을 걱정할 때 뭐라고 말할까요?"></textarea><p id="tagged-question-preview" role="status"></p><div class="review-actions"><button id="tagged-question-save" type="button">모두 저장</button><button id="tagged-question-close" type="button">닫기</button></div>';
+taggedQuestionDialog.innerHTML='<h2>태그별 문제 일괄 추가</h2><p>각 카드의 태그별 문제 수를 확인해 0개인 태그만 요청문에 넣어요. 생성된 문제를 아래에 한 번에 붙여넣으세요.</p><button id="tagged-question-copy" type="button">요청문 복사</button><textarea id="tagged-question-request" readonly rows="10" aria-label="태그별 문제 요청문"></textarea><textarea id="tagged-question-paste" rows="10" aria-label="태그별 문제 붙여넣기" placeholder="to speak | make a difference | Has anyone made a difference in your life? | 친구 덕분에 긍정적인 변화를 겪었다고 답하세요. | My friend made a real difference in my life."></textarea><p id="tagged-question-preview" role="status"></p><div class="review-actions"><button id="tagged-question-save" type="button">모두 저장</button><button id="tagged-question-close" type="button">닫기</button></div>';
 document.body.append(taggedQuestionDialog);
 $('#tagged-question-add').onclick=()=>{
   const cards=allCollectionCards().filter(card=>missingQuestionTags(card).length);
@@ -854,7 +854,7 @@ taggedQuestionDialog.querySelector('#tagged-question-save').onclick=()=>{
     }else if(row.purpose==='write'){
       entry.practiceQuestions??=[];entry.practiceQuestions.push({id:crypto.randomUUID(),english:row.english,korean:row.korean,createdAt:at});
     }else{
-      entry.speakingQuestions??=[];entry.speakingQuestions.push({id:crypto.randomUUID(),prompt:row.prompt,createdAt:at});
+      entry.speakingQuestions??=[];entry.speakingQuestions.push({id:crypto.randomUUID(),question:row.question,guidance:row.guidance,answer:row.answer,createdAt:at});
     }
     savePracticeCard(row.card);
   }
@@ -1125,19 +1125,32 @@ function startLearningRecognition(textarea,button,message){
 function renderDailySpeak(){
   const item=learningQueue[0];if(!item){finishLearningSession();return}
   const {card,question}=item;
-  const body=learningTestShell('to speak · 남은 카드 '+learningQueue.length+'개');
-  const prompt=document.createElement('p'),meaning=document.createElement('p'),answer=document.createElement('textarea'),mic=document.createElement('button'),message=document.createElement('p'),done=document.createElement('button');
-  prompt.textContent=question.prompt+' · '+card.form+'을 넣어 영어 문장 한 개를 말해 보세요.';
+  const body=learningTestShell('to speak · 남은 문제 '+learningQueue.length+'개');
+  const prompt=document.createElement('p'),meaning=document.createElement('p'),expression=document.createElement('p'),answer=document.createElement('textarea'),mic=document.createElement('button'),message=document.createElement('p'),reference=document.createElement('p'),gradeActions=document.createElement('div'),markCorrect=document.createElement('button'),markWrong=document.createElement('button'),done=document.createElement('button');
+  prompt.className='speaking-question';prompt.textContent=question.question;
+  const guidance=document.createElement('p');guidance.className='speaking-guidance';guidance.textContent=question.guidance;
+  expression.className='speaking-expression';expression.textContent='사용할 표현: '+card.form+' · 영어 한 문장으로 답해 보세요.';
   meaning.textContent=card.entry.meaning||'';answer.placeholder='말한 내용이 여기에 적혀요. 직접 입력해도 돼요.';
   mic.textContent='🎙️ 영어로 말하기';mic.onclick=()=>startLearningRecognition(answer,mic,message);
+  reference.className='speaking-reference';reference.textContent='모범 답안: '+question.answer;reference.hidden=true;
+  gradeActions.className='speaking-grade-actions';gradeActions.hidden=true;
+  markCorrect.type='button';markCorrect.textContent='정답으로 수정';markWrong.type='button';markWrong.textContent='오답으로 수정';gradeActions.append(markCorrect,markWrong);
+  let correct=false;
+  const setGrade=(value,manual=false)=>{
+    correct=value;
+    message.textContent=(manual?'직접 수정: ':'자동 채점: ')+(correct?'맞았어요.':'틀렸어요. 이 문제는 뒤에서 다시 나와요.');
+    markCorrect.setAttribute('aria-pressed',String(correct));markWrong.setAttribute('aria-pressed',String(!correct));
+    done.textContent=correct&&learningQueue.length===1?'완료하기':correct?'다음 문제':learningQueue.length===1?'다시 풀기':'다음 문제';
+  };
+  markCorrect.onclick=()=>setGrade(true,true);markWrong.onclick=()=>setGrade(false,true);
   done.textContent='내 문장 확인';done.onclick=()=>{
     if(!answer.value.trim()){message.textContent='먼저 한 문장을 말하거나 적어 주세요.';return}
-    stopLearningRecognition();message.textContent='내 문장: '+answer.value.trim()+' · 표현: '+card.form;
-    card.entry.practiceCompletions=(card.entry.practiceCompletions||0)+1;card.entry.practiceLastCompletedAt=Date.now();card.entry.practiceLastStudiedAt=card.entry.practiceLastCompletedAt;savePracticeCard(card);
+    stopLearningRecognition();answer.readOnly=true;mic.disabled=true;
+    setGrade(spokenTranscriptMatches(answer.value,question.answer));reference.hidden=false;gradeActions.hidden=false;
     body.dataset.wordSaveReady='true';
-    done.textContent=learningQueue.length===1?'완료하기':'다음 표현';done.onclick=()=>{learningQueue.shift();renderDailySpeak()};
+    done.onclick=()=>{learningQueue=advancePracticeQueue(learningQueue,correct);renderDailySpeak()};
   };
-  answer.oninput=saveLearningDraft;body.append(prompt,meaning,answer,mic,message,done);
+  answer.oninput=saveLearningDraft;body.append(prompt,guidance,expression,meaning,answer,mic,message,reference,gradeActions,done);
   saveLearningDraft();
 }
 learningEl('learning-start').onclick=()=>{

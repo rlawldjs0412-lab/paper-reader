@@ -69,8 +69,9 @@ export function parseTaggedQuestions(text){
     const purpose={'to read':'read','to write':'write','to speak':'speak'}[parts[0]?.toLowerCase()];
     if(!purpose){errors.push(`${index+1}행: 첫 칸에 to read, to write, to speak 중 하나를 적어 주세요.`);return}
     if(purpose==='speak'){
-      if(parts.length!==3||parts.some(part=>!part))errors.push(`${index+1}행: to speak | 표현 형태 | 한국어 상황·질문 순서로 적어 주세요.`);
-      else rows.push({line:index+1,purpose,form:parts[1],prompt:parts[2]});
+      if(parts.length!==5||parts.some(part=>!part))errors.push(`${index+1}행: to speak | 표현 형태 | 영어 질문 | 한국어 답변 방향 | 영어 모범 답안 순서로 적어 주세요.`);
+      else if(!/[A-Za-z]/.test(parts[2])||!/[가-힣]/.test(parts[3])||!/[A-Za-z]/.test(parts[4]))errors.push(`${index+1}행: 영어 질문과 영어 모범 답안, 한국어 답변 방향을 각각 적어 주세요.`);
+      else rows.push({line:index+1,purpose,form:parts[1],question:parts[2],guidance:parts[3],answer:parts[4]});
       return;
     }
     const parsed=purpose==='read'?parseReadingQuestions(parts.slice(1).join(' | ')):parsePracticeQuestions(parts.slice(1).join(' | '));
