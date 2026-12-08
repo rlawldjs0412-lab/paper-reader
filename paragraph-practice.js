@@ -14,3 +14,14 @@ export function paragraphSentencePairs(korean,english){
 export function normalizedWritingAnswer(text){
   return String(text||'').toLocaleLowerCase('en').replace(/[’]/g,"'").replace(/[^a-z0-9'\s]/g,'').replace(/\s+/g,' ').trim();
 }
+
+export function gradeParagraphSentences(pairs,answers,alreadyCorrect=[]){
+  const correct=new Set(alreadyCorrect),wrong=[],missing=[];
+  pairs.forEach((pair,index)=>{
+    if(correct.has(index))return;
+    if(!String(answers[index]||'').trim()){missing.push(index);return}
+    if(normalizedWritingAnswer(answers[index])===normalizedWritingAnswer(pair.english))correct.add(index);
+    else wrong.push(index);
+  });
+  return {correctIndices:[...correct].sort((a,b)=>a-b),wrongIndices:wrong,missingIndices:missing};
+}
