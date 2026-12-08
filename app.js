@@ -11,6 +11,7 @@ import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQues
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
 import {isEnglishWord,saveQuestionWord} from './question-words.js?v=20261208-answer-words';
+import {koreaDateKey,cardAddedInRange} from './added-date-filter.js?v=20261208-added-dates';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>category==='all'?'← Saved Expressions':'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -457,6 +458,12 @@ function saveCardDetails(card,fields){
   }
   if(changedItems.size){localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()}
 }
+let addedDateMode='all';
+function renderAddedDateControls(){
+  $('#added-date-all').setAttribute('aria-pressed',String(addedDateMode==='all'));
+  $('#added-date-range-button').setAttribute('aria-pressed',String(addedDateMode==='range'));
+  $('#added-date-range').hidden=addedDateMode!=='range';
+}
 function renderPurposeCollection(){
   const root=$('#word-list'),query=$('#word-search').value.trim().toLocaleLowerCase('en');
   const source=$('#source-filter').value;
@@ -464,10 +471,11 @@ function renderPurposeCollection(){
   const all=collection.filter(card=>(collectionPurpose==='words'?card.type==='words':card.type!=='words')&&
     (collectionPurpose==='words'||cardPurposes(card).includes(collectionPurpose))&&
     (!miniIds||miniIds.has(card.id)));
-  const shown=sortCards(all.filter(card=>(source==='all'||card.sources.some(item=>(item.item?.category||'academic')===source))&&
+  const shown=sortCards(all.filter(card=>(addedDateMode==='all'||cardAddedInRange(card,$('#added-date-from').value,$('#added-date-to').value))&&
+    (source==='all'||card.sources.some(item=>(item.item?.category||'academic')===source))&&
     (!favoriteOnly||favorites[card.id]?.value||card.sources.some(item=>favorites[item.entry?'material:'+item.entry.id:item.note?.type==='sentence'?'sentence:'+item.note.id:item.note?.type==='expression'?'pdf-expression:'+practiceKey(item.note.form||item.note.quote):practiceKey(item.note?.form||item.note?.quote)]?.value))&&
     (!query||[card.form,...card.sources.flatMap(item=>[item.entry?.meaning,item.entry?.context,item.note?.meaning,item.note?.context,item.item?.title,item.paper?.title])].some(value=>String(value||'').toLocaleLowerCase('en').includes(query)))));
-  $('#word-count').textContent=shown.length+' / '+all.length+'개 '+(collectionPurpose==='words'?'단어':PURPOSE_LABELS[collectionPurpose]+' 카드');
+  $('#word-count').textContent=shown.length+' / '+all.length+'개 '+(collectionPurpose==='words'?'단어':PURPOSE_LABELS[collectionPurpose]+' 카드')+(addedDateMode==='range'?' · '+$('#added-date-from').value+($('#added-date-from').value===$('#added-date-to').value?'':' ~ '+$('#added-date-to').value):'');
   root.replaceChildren();
   if(!shown.length){root.textContent='이 조건에 맞는 카드가 없어요.';return}
   for(const card of shown){
@@ -509,6 +517,7 @@ function renderPurposeCollection(){
   }
 }
 function renderWordbook(){
+  renderAddedDateControls();
   $('#wordbook-view').dataset.purpose=collectionPurpose;
   for(const tab of document.querySelectorAll('#purpose-tabs button')){const active=tab.dataset.purpose===collectionPurpose;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active))}
   $('#source-filter').value=collectionCategory;
@@ -1356,6 +1365,12 @@ function renderContinuePanel(){
   panel.hidden=!options.length;
 }
 renderContinuePanel();
+const todayAddedDate=koreaDateKey(Date.now());
+$('#added-date-from').value=todayAddedDate;$('#added-date-to').value=todayAddedDate;
+$('#added-date-all').onclick=()=>{addedDateMode='all';renderWordbook()};
+$('#added-date-range-button').onclick=()=>{addedDateMode='range';renderWordbook()};
+$('#added-date-from').onchange=()=>{if($('#added-date-from').value>$('#added-date-to').value)$('#added-date-to').value=$('#added-date-from').value;renderWordbook()};
+$('#added-date-to').onchange=()=>{if($('#added-date-to').value<$('#added-date-from').value)$('#added-date-from').value=$('#added-date-to').value;renderWordbook()};
 $('#word-search').oninput=renderWordbook;
 $('#source-filter').onchange=()=>{collectionCategory=$('#source-filter').value;renderWordbook()};
 document.querySelectorAll('#purpose-tabs button').forEach(tab=>tab.onclick=()=>{
