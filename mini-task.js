@@ -36,14 +36,17 @@ export function weeklyMiniCoverage(cards,tasks,purpose,now=Date.now()){
 export function weeklyPracticeProgress(cards,purpose,now=Date.now()){
   const weekStart=koreaWeekStart(now);
   const relevant=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes(purpose));
-  const ready=relevant.filter(card=>card.sources.some(source=>((source.note||source.entry)?.[{read:'readingQuestions',write:'practiceQuestions',speak:'speakingQuestions'}[purpose]]||[]).some(question=>purpose!=='speak'||isSpeakingQuestion(question))));
-  const completed=ready.filter(card=>card.sources.some(source=>{
+  const completedThisWeek=card=>card.sources.some(source=>{
     const entry=source.note||source.entry;
     if((Number(entry?.practiceCompletions)||0)<1)return false;
-    // Older records kept the study date but did not store a separate completion date.
-    return (Number(entry.practiceLastCompletedAt)||Number(entry.practiceLastStudiedAt)||0)>=weekStart;
-  })).length;
-  return {total:relevant.length,ready:ready.length,completed};
+    // Some older completions have only a study date. A card added this week
+    // cannot have been completed before this week, even if both dates are absent.
+    return (Number(entry.practiceLastCompletedAt)||Number(entry.practiceLastStudiedAt)||0)>=weekStart||cardAddedAt(card)>=weekStart;
+  });
+  const scheduled=relevant.filter(card=>card.sources.some(source=>(Number((source.note||source.entry)?.createdAt||source.item?.createdAt)||0)>=weekStart)
+    ||cardMetric(card,'practiceCompletions')===0||completedThisWeek(card));
+  const ready=scheduled.filter(card=>card.sources.some(source=>((source.note||source.entry)?.[{read:'readingQuestions',write:'practiceQuestions',speak:'speakingQuestions'}[purpose]]||[]).some(question=>purpose!=='speak'||isSpeakingQuestion(question))));
+  return {total:scheduled.length,ready:ready.length,completed:scheduled.filter(completedThisWeek).length};
 }
 
 export function eligibleCards(cards,{purpose,source='all',mode='all'}={}){

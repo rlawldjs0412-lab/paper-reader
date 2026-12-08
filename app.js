@@ -6,7 +6,7 @@ import {studyEntryType,locateExpressionImport,isSingleWord} from './expression-i
 import {createExpressionImportEditor} from './expression-import-editor.js?v=20261208-editable-import';
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags,mergePurposeTags} from './purpose-tags.js';
-import {eligibleCards,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js?v=20261208-legacy-progress';
+import {eligibleCards,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js?v=20261208-weekly-queue';
 import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt} from './study-prompts.js?v=20261208-study-flow';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
@@ -1087,7 +1087,7 @@ function renderLearningHub(){
   learningEl('learning-quick-start').hidden=learningMode!=='practice';
   learningEl('learning-quick-start').disabled=!readyCards.length;
   weeklyProgress.hidden=false;
-  if(progress)weeklyProgress.innerHTML=`<strong>이번 주 연습 ${progress.completed}/${progress.ready}개</strong><span>전체 카드 ${progress.total}개 · 문제 없는 카드 포함</span><progress max="${Math.max(progress.ready,1)}" value="${progress.completed}"></progress>`;
+  if(progress)weeklyProgress.innerHTML=`<strong>이번 주 연습 ${progress.completed}/${progress.total}개</strong><span>이번 주 추가·이월 카드 ${progress.total}개 · 문제 없는 카드 ${progress.total-progress.ready}개 포함</span><progress max="${Math.max(progress.total,1)}" value="${progress.completed}"></progress>`;
   else if(coverage){
     weeklyProgress.innerHTML=`<strong>지난주 표현 연습 ${coverage.practiced}/${coverage.total}개</strong><span>미니 태스크 완료 ${coverage.covered}/${coverage.total}개 · 남은 표현 ${coverage.remaining}개</span><progress max="${Math.max(coverage.total,1)}" value="${coverage.practiced}"></progress>`;
     if(coverage.unpracticedIds.size){

@@ -52,7 +52,7 @@ test('weekly practice progress updates from current cards and question availabil
   const old=card('old','news',['read'],1),done=card('done','news',['read'],1),missing=card('missing','news',['read']);
   old.sources[0].entry.readingQuestions=[{id:'q1'}];old.sources[0].entry.practiceLastCompletedAt=monday-1000;
   done.sources[0].entry.readingQuestions=[{id:'q2'}];done.sources[0].entry.practiceLastCompletedAt=monday+1000;
-  assert.deepEqual(weeklyPracticeProgress([old,done,missing],'read',monday+2000),{total:3,ready:2,completed:1});
+  assert.deepEqual(weeklyPracticeProgress([old,done,missing],'read',monday+2000),{total:2,ready:1,completed:1});
   assert.deepEqual(weeklyPracticeProgress([done,missing],'read',monday+2000),{total:2,ready:1,completed:1});
 });
 
@@ -64,5 +64,24 @@ test('weekly progress includes legacy completions with only a study date',()=>{
   unfinished.sources[0].entry.practiceQuestions=[{id:'q2'}];
   const previousWeek=card('previous','essays',['write'],1,monday-1000);
   previousWeek.sources[0].entry.practiceQuestions=[{id:'q3'}];
-  assert.deepEqual(weeklyPracticeProgress([legacy,unfinished,previousWeek],'write',monday+3000),{total:3,ready:3,completed:1});
+  assert.deepEqual(weeklyPracticeProgress([legacy,unfinished,previousWeek],'write',monday+3000),{total:2,ready:2,completed:1});
+});
+
+test('weekly progress counts only new cards, carryovers, and cards completed this week',()=>{
+  const monday=Date.parse('2026-12-06T15:00:00Z');
+  const oldDone=card('old-done','essays',['write'],1,monday-1000);
+  const oldUndated=card('old-undated','essays',['write'],1);
+  const carried=card('carried','essays',['write']);
+  const newMissing=card('new-missing','essays',['write']);newMissing.sources[0].entry.createdAt=monday+1000;
+  const justDone=card('just-done','essays',['write'],1,monday+2000);
+  for(const item of [oldDone,oldUndated,carried,justDone])item.sources[0].entry.practiceQuestions=[{id:'q'}];
+  assert.deepEqual(weeklyPracticeProgress([oldDone,oldUndated,carried,newMissing,justDone],'write',monday+3000),{total:3,ready:2,completed:1});
+});
+
+test('an undated legacy completion on a card added this week counts this week',()=>{
+  const monday=Date.parse('2026-12-06T15:00:00Z');
+  const cardAddedNow=card('added-now','essays',['write'],1);
+  cardAddedNow.sources[0].entry.createdAt=monday+1000;
+  cardAddedNow.sources[0].entry.practiceQuestions=[{id:'q'}];
+  assert.deepEqual(weeklyPracticeProgress([cardAddedNow],'write',monday+2000),{total:1,ready:1,completed:1});
 });
