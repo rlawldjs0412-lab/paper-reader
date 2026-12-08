@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {splitParagraphSentences,paragraphSentencePairs,normalizedWritingAnswer} from './paragraph-practice.js';
+
+test('a paragraph keeps context while answers align by sentence',()=>{
+  assert.deepEqual(splitParagraphSentences('첫 문장입니다. 두 번째 문장입니다.'),['첫 문장입니다.','두 번째 문장입니다.']);
+  const pairs=paragraphSentencePairs('첫 문장입니다. 두 번째 문장입니다.','This is first. This is second.');
+  assert.equal(pairs.length,2);
+  assert.equal(pairs[1].english,'This is second.');
+});
+
+test('legacy paragraphs with different sentence counts stay usable',()=>{
+  const pairs=paragraphSentencePairs('하나. 둘.','One combined sentence.');
+  assert.equal(pairs.length,1);
+  assert.equal(pairs[0].combined,true);
+});
+
+test('exact answer checks ignore case and punctuation',()=>{
+  assert.equal(normalizedWritingAnswer('  It’s useful! '),normalizedWritingAnswer("it's useful."));
+});

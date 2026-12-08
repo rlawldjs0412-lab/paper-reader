@@ -569,19 +569,30 @@ header button:not(#brand-home):hover{background:#3b4050}
 #learning-template-editor textarea{width:100%;min-height:7rem;box-sizing:border-box}
 #practice-state-filter[hidden]{display:none}
 
-#writing-question-manager [data-bulk-delete][hidden]{display:none!important}
-#writing-question-manager [data-bulk-delete]{margin-top:12px;border-color:#b65b4b;color:#8f372c;background:#fff8f5}
-#writing-question-manager{width:min(900px,calc(100vw - 32px));max-height:85vh;overflow:auto;border:1px solid #d7d4cc;border-radius:18px;padding:24px;box-sizing:border-box}
-#writing-question-manager::backdrop{background:#15171e88}
-.writing-manager-head{display:flex;justify-content:space-between;align-items:center;gap:16px}
-.writing-manager-head h2{margin:0}
-.writing-manager-picker{display:grid;gap:7px;font-weight:700}
-.writing-manager-picker select{width:100%;min-width:0;padding:10px;font:inherit;border:1px solid #d7d4cc;border-radius:8px;background:#fff}
-#writing-question-manager [data-questions]{display:grid;gap:12px;margin-top:18px}
-.writing-question-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:9px;padding:12px;border:1px solid #ddd8ce;border-radius:12px;background:#fbfaf7}
-.writing-question-row small{grid-column:1/-1;color:#6f6d68}
-.writing-question-row label{display:grid;gap:5px;font-weight:700}
-.writing-question-row textarea{width:100%;min-height:76px;box-sizing:border-box;resize:vertical;font:inherit;border:1px solid #d7d4cc;border-radius:8px;padding:8px}
-.writing-question-actions{display:flex;flex-direction:column;gap:8px}
-.writing-question-new{background:#f5f9f4}
-@media(max-width:700px){.writing-question-row{grid-template-columns:1fr}.writing-question-row small{grid-column:1}.writing-question-actions{flex-direction:row}}
+#weekly-essay-panel{margin:22px auto;padding:26px;max-width:1120px;border:1px solid #d7d4cc;border-radius:20px;background:#fffdf7;box-sizing:border-box}
+#weekly-essay-panel[hidden]{display:none!important}
+.weekly-essay-head{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.weekly-essay-head h2{margin:0;font-size:clamp(25px,3vw,38px)}
+.weekly-essay-topic{margin:24px 0 12px;padding:20px;border:1px solid #decfac;border-radius:14px;background:#fff7e4}
+.weekly-essay-topic small{color:#85662f;font-weight:700}
+.weekly-essay-topic h3{margin:8px 0 0;font-size:clamp(19px,2vw,26px);line-height:1.45}
+.weekly-essay-count{font-weight:700;color:#4f634e}
+.weekly-essay-forms{display:flex;flex-wrap:wrap;gap:9px;margin:16px 0 22px}
+.weekly-essay-forms label{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid #d9d1c1;border-radius:999px;background:#fff;cursor:pointer}
+.weekly-essay-forms label:has(input:checked){background:#e6f3e4;border-color:#7fb37d}
+.weekly-essay-answer{display:block;width:100%;min-height:320px;box-sizing:border-box;padding:18px;font:inherit;line-height:1.75;border:1px solid #c8c9c5;border-radius:12px;resize:vertical}
+.weekly-essay-topic-manage{margin-top:28px;padding-top:18px;border-top:1px solid #dedbd2}
+.weekly-essay-topic-manage summary{cursor:pointer;font-weight:700}
+.weekly-essay-topic-form{display:flex;gap:8px;flex-wrap:wrap}
+.weekly-essay-topic-form input{flex:1;min-width:220px}
+.learning-writing-sentence{margin:14px 0;padding:16px;border:1px solid #dedbd2;border-radius:14px;background:#fff}
+.learning-writing-sentence.correct{background:#e8f4e8;border-color:#a7cda8}
+.learning-writing-sentence.retry{background:#fff6df;border-color:#dfc17d}
+.learning-writing-sentence label{display:grid;gap:9px;font-weight:700}
+.learning-writing-sentence textarea{width:100%;min-height:72px;box-sizing:border-box;font:inherit;font-weight:400}
+.learning-writing-reference{margin:8px 0;color:#695332}
+.learning-writing-progress{font-weight:700;color:#50654e}
+.weekly-essay-history{margin-top:28px;padding-top:18px;border-top:1px solid #dedbd2}
+.weekly-essay-history summary{cursor:pointer;font-weight:700}
+.weekly-essay-history details{margin:12px 0;padding:10px 14px;border:1px solid #e3dfd5;border-radius:10px;background:#fff}
+.weekly-essay-history p{white-space:pre-wrap;line-height:1.7}

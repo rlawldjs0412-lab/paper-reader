@@ -1,0 +1,16 @@
+export function splitParagraphSentences(text){
+  const source=String(text||'').trim();
+  if(!source)return [];
+  const sentences=source.match(/[^.!?。！？]+(?:[.!?。！？]+(?=\s|$)|$)/g)?.map(part=>part.trim()).filter(Boolean)||[];
+  return sentences.length?sentences:[source];
+}
+
+export function paragraphSentencePairs(korean,english){
+  const prompts=splitParagraphSentences(korean),references=splitParagraphSentences(english);
+  if(prompts.length!==references.length)return [{korean:String(korean||'').trim(),english:String(english||'').trim(),combined:true}];
+  return prompts.map((text,index)=>({korean:text,english:references[index],combined:false}));
+}
+
+export function normalizedWritingAnswer(text){
+  return String(text||'').toLocaleLowerCase('en').replace(/[’]/g,"'").replace(/[^a-z0-9'\s]/g,'').replace(/\s+/g,' ').trim();
+}

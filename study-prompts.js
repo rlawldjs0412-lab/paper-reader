@@ -28,7 +28,7 @@ export function dailyReadingPrompt(cards){
 
 export function miniTaskTemplate(purpose){
   if(purpose==='read')return '양식 (본문에 맞춰 3~10문제): 제목 | 영어 본문(200~900단어, 여러 문단 가능, 각 문제 근거는 [[문제번호:본문 구절]]) | 질문1 | 답1 | … | 질문N | 답N\n표현: {표현}';
-  if(purpose==='write')return '양식: 제목 | 한국어 문단 | 영어 문단\n표현: {표현}';
+  if(purpose==='write')return '양식: 제목 | 한국어 문단 | 영어 문단 (한국어·영어 문장 수 동일)\n표현: {표현}';
   return '양식 (2분 스피치): 제목 | 영어 스피치 주제 | 핵심 아이디어\n표현: {표현}';
 }
 export function miniTaskPrompt(purpose,cards,template=miniTaskTemplate(purpose)){

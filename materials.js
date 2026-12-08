@@ -399,14 +399,14 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniT
         title.append(name,detail);card.append(title,button('풀기',()=>openMiniTask(task)));
         card.lastChild.className='material-card-action';card.style.setProperty('--stack-order',root.children.length);root.append(card);
       }
-      if(!tasks.length){const empty=document.createElement('p');empty.className='library-empty';empty.textContent='아직 저장한 미니 태스크가 없어요. Mini tasks에서 만들어 붙여넣으면 여기에 모입니다.';root.append(empty)}
+      if(!tasks.length){const empty=document.createElement('p');empty.className='library-empty';empty.textContent='아직 저장한 연습 문제가 없어요. Practice에서 만들어 붙여넣으면 여기에 모입니다.';root.append(empty)}
       return;
     }
     if(taskPurpose){
       const tasks=miniTasksForCategory(getMiniTasks(),category);
       const collection=document.createElement('div'),open=button('',()=>{taskCollectionOpen=true;renderCards()}),name=document.createElement('strong'),detail=document.createElement('span');
       collection.className='card material-card material-task-folder';open.className='material-card-main';name.textContent='📁 '+taskTitle;
-      detail.className='material-card-status';detail.textContent=`저장된 미니 태스크 ${tasks.length}개`;
+      detail.className='material-card-status';detail.textContent=`저장된 연습 문제 ${tasks.length}개`;
       open.append(name,detail);collection.append(open);collection.style.setProperty('--stack-order',root.children.length);root.append(collection);
     }
     for(const item of getItems().filter(value=>value.category===category&&!value.deletedAt)){
