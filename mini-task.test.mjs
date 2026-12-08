@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {eligibleCards,koreaWeekStart,miniTasksForCategory,parseMiniPassage,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js';
+import {eligibleCards,koreaWeekStart,legacyMiniAttemptCount,miniTasksForCategory,parseMiniPassage,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js';
 
 const card=(id,category,purposes,completions=0,date=0)=>({id,type:'expressions',form:id,sources:[{item:{category},entry:{purposes,practiceCompletions:completions,practiceLastStudiedAt:date}}]});
 test('purpose filtering keeps overlapping tags and new/review card order',()=>{
@@ -24,6 +24,10 @@ test('paste formats validate three reading questions and writing/speaking tasks'
   assert.deepEqual(marked.evidenceRanges,[{start:2,end:17},{start:25,end:39}]);
   assert.equal(parseMiniPassage('A [[ ]] gap'),null);
   assert.equal(parseMiniPassage('A [[broken gap'),null);
+  const numbered=parseMiniTask('Title | First [[1:steady distance]] helps.\n\nSecond [[2:smooth driving]] matters. | Why? | It helps. | How? | Smoothly. | What matters? | Driving.','read');
+  assert.equal(numbered.paragraph,'First steady distance helps.\n\nSecond smooth driving matters.');
+  assert.deepEqual(numbered.evidenceRanges.map(range=>range.questionNumber),[1,2]);
+  assert.equal(parseMiniTask('Title | [[4:Invalid]] text | Q1 | A1 | Q2 | A2 | Q3 | A3','read'),null);
   assert.equal(parseMiniTask('Title | 한국어 | English','write').english,'English');
   assert.equal(parseMiniTask('Title | Topic | Ideas','speak').guide,'Ideas');
 });
@@ -35,28 +39,46 @@ test('saved mini tasks appear in the matching passage or essay collection',()=>{
   assert.deepEqual(miniTasksForCategory(tasks,'scripts'),[]);
 });
 
-test('mini tasks use prior week cards only after every one has been practiced',()=>{
+test('mini tasks cover this week and unfinished carryovers without consuming practice counts',()=>{
   const monday=Date.parse('2026-12-06T15:00:00Z');
-  assert.equal(koreaWeekStart(Date.parse('2026-12-06T14:59:59Z')),monday-7*86400000);
-  assert.equal(koreaWeekStart(monday),monday);
   const older=card('older','news',['read']),fresh=card('fresh','news',['read']),done=card('done','news',['read']),other=card('other','essays',['write']);
   older.sources[0].entry.createdAt=monday-86400000;
   fresh.sources[0].entry.createdAt=monday+1000;
   done.sources[0].entry.createdAt=monday+2000;
   other.sources[0].entry.createdAt=monday+3000;
+  for(const item of [older,fresh,done])item.sources[0].entry.practiceCompletions=1;
   const task={purpose:'read',cardIds:['done','older'],attempts:[{at:monday+4000}]};
-  const coverage=weeklyMiniCoverage([older,fresh,done,other],[task,{...task,attempts:[]}],'read',monday+5000);
-  assert.equal(coverage.total,1);
-  assert.equal(coverage.covered,1);
-  assert.equal(coverage.practiced,0);
-  assert.deepEqual([...coverage.unpracticedIds],['older']);
-  assert.equal(coverage.readyForMini,false);
-  assert.deepEqual([...coverage.pendingIds],[]);
-  older.sources[0].entry.practiceCompletions=1;
-  const pending=weeklyMiniCoverage([older,fresh,done],[],'read',monday+5000);
-  assert.equal(pending.total,1);
-  assert.equal(pending.readyForMini,true);
-  assert.deepEqual([...pending.carryoverIds],['older']);
+  const coverage=weeklyMiniCoverage([older,fresh,done,other],[task],'read',monday+5000);
+  assert.equal(coverage.total,3);
+  assert.equal(coverage.covered,2);
+  assert.equal(coverage.practiced,3);
+  assert.equal(coverage.readyForMini,true);
+  assert.deepEqual([...coverage.pendingIds],['fresh']);
+  assert.deepEqual([...coverage.carryoverIds],['older']);
+  assert(coverage.relevantIds.has('done'));
+  const prior={...task,attempts:[{at:monday-1000},{at:monday+4000}]};
+  const next=weeklyMiniCoverage([older,fresh,done],[prior],'read',monday+5000);
+  assert.equal(next.total,2);
+  assert(!next.activeIds.has('older'));
+  assert(next.relevantIds.has('older')); // completed cards remain selectable
+});
+
+test('deleted tasks do not cover cards and completed cards can still be picked',()=>{
+  const now=Date.parse('2026-12-08T12:00:00Z'),added=koreaWeekStart(now)+1000;
+  const item=card('expression','news',['read'],1);item.sources[0].entry.createdAt=added;
+  const task={purpose:'read',cardIds:['expression'],attempts:[{at:now}]};
+  const done=weeklyMiniCoverage([item],[task],'read',now);
+  assert.equal(done.covered,1);
+  assert(done.relevantIds.has(item.id));
+  const removed=weeklyMiniCoverage([item],[{...task,deletedAt:now+1}],'read',now);
+  assert.equal(removed.covered,0);
+  assert(removed.pendingIds.has(item.id));
+});
+
+test('old mini attempts are removed from practice counts even after task deletion',()=>{
+  const task={cardIds:['old-id'],deletedAt:100,attempts:[{at:10},{at:20},{at:30,practiceCounted:false}]};
+  assert.equal(legacyMiniAttemptCount([task],['new-id','old-id']),2);
+  assert.equal(legacyMiniAttemptCount([task],['other-id']),0);
 });
 
 test('grouped card coverage recognizes a legacy card id',()=>{

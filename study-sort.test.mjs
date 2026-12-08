@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cardLastStudiedAt,compareStudyCards} from './study-sort.js';
+import {cardLastStudiedAt,cardMetric,compareStudyCards} from './study-sort.js';
 
 const card=(form,completions,createdAt,lastCompletedAt=0,mistakes=0)=>({
   form,sources:[{entry:{createdAt,practiceCompletions:completions,practiceLastCompletedAt:lastCompletedAt,practiceMistakes:mistakes}}]
@@ -40,4 +40,17 @@ test('last study date uses the newest attempt across examples and an older compl
   assert.equal(cardLastStudiedAt(grouped),900);
   assert.equal(cardLastStudiedAt(card('legacy',1,100,500)),500);
   assert.equal(cardLastStudiedAt(card('new',0,100)),0);
+});
+
+test('priority sort shows untouched old cards, then longest-unreviewed cards',()=>{
+  const cards=[card('recent study',1,90,9000),card('newer untouched',0,300),card('old study',3,100,1000),card('old untouched',0,50)];
+  assert.deepEqual(sorted(cards,'priority'),['old untouched','newer untouched','old study','recent study']);
+});
+
+test('legacy mini task attempts do not count as ordinary card practice',()=>{
+  const onlyTask=card('only task',2,100,2000);onlyTask.legacyMiniCompletions=2;
+  const both=card('both',3,100,3000);both.legacyMiniCompletions=2;
+  assert.equal(cardMetric(onlyTask,'practiceCompletions'),0);
+  assert.equal(cardLastStudiedAt(onlyTask),0);
+  assert.equal(cardMetric(both,'practiceCompletions'),1);
 });

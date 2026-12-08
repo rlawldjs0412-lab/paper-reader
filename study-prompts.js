@@ -12,27 +12,25 @@ export function missingQuestionTags(card){
 export function bulkTaggedQuestionPrompt(cards,purpose=null){
   const lines=cards.map(card=>({form:card.form,tags:missingQuestionTags(card).filter(tag=>!purpose||tag===purpose)})).filter(row=>row.tags.length)
     .map(row=>`${row.form} (${row.tags.map(tag=>`to ${tag}`).join(', ')})`);
-  return `다음 표현마다 괄호 안에 적힌 각 태그의 문제를 2개씩 만들어줘. 이미 문제가 있는 태그는 목록에서 빠져 있어. 한 카드에 태그가 여러 개면 각 태그별로 2개씩 만들어줘. 표현만 보고 새 문장을 만들어줘.\nto speak는 실제 대화에서 자연스럽게 들리는 영어 질문, 그 아래 보여줄 한국어 답변 방향, 해당 표현을 사용한 짧고 구어체인 영어 한 문장 모범 답안을 만들어줘. 학습자는 먼저 답을 말하고 모범 답안과 비교할 거야.\n형식은 한 문제에 한 줄씩, 태그를 첫 칸에 넣어줘.\nto read | 표현 형태 | [[밑줄 부분]]이 있는 영어 문장 | 같은 뜻의 문장 | 오답1 | 오답2 | 오답3\nto write | 표현 형태 | 영어 문장 | 한국어 번역\nto speak | 표현 형태 | 영어 질문 | 한국어 답변 방향 | 영어 모범 답안\n설명이나 번호 없이 복붙할 줄만 보내줘.\n\n${lines.join('\n')}`;
+  return `양식 (태그마다 2문제, 한 문제 한 줄):\nto read | 표현 형태 | [[밑줄 부분]]이 있는 영어 문장 | 같은 뜻의 문장 | 오답1 | 오답2 | 오답3\nto write | 표현 형태 | 영어 문장 | 한국어 번역\nto speak | 표현 형태 | 영어 질문 | 한국어 답변 방향 | 영어 한 문장 답\n표현(태그):\n${lines.join('\n')}`;
 }
 
 export function dailyWritingPrompt(cards){
   const fresh=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes('write')&&questionCount(card,'practiceQuestions')===0);
   const lines=fresh.map(card=>card.form);
-  return `다음 to write 표현·문장마다 영작할 문장 2개씩 만들어줘. 복붙 형식: 표현 형태 | 영어 문장 | 한국어 번역\n\n${lines.join('\n')}`;
+  return `양식 (표현마다 2문제, 한 문제 한 줄): 표현 형태 | 영어 문장 | 한국어 번역\n표현:\n${lines.join('\n')}`;
 }
 
 export function dailyReadingPrompt(cards){
   const lines=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes('read')&&questionCount(card,'readingQuestions')===0).map(card=>card.form);
-  return `다음 to read 표현마다 독해 문제 2개씩 만들어줘. 복붙 형식: 표현 형태 | [[밑줄 부분]]이 있는 영어 문장 | 같은 뜻의 문장 | 오답1 | 오답2 | 오답3\n\n${lines.join('\n')}`;
+  return `양식 (표현마다 2문제, 한 문제 한 줄): 표현 형태 | [[밑줄 부분]]이 있는 영어 문장 | 같은 뜻의 문장 | 오답1 | 오답2 | 오답3\n표현:\n${lines.join('\n')}`;
 }
 
-export function miniTaskPrompt(purpose,cards){
-  const forms=cards.map(card=>card.form).join(', ');
-  const intro=`${forms}를 활용해서 `;
-  if(purpose==='read'){
-    const questionCount=Math.min(10,Math.max(3,cards.length));
-    return `표현: ${forms}\n붙여넣기 양식 (${questionCount}문제): 제목 | 영어 본문(200~900단어, 각 답의 근거를 [[본문 구절]]로 표시) | 질문1 | 답1 | … | 질문${questionCount} | 답${questionCount}`;
-  }
-  if(purpose==='write')return intro+'문단 영작 문제를 만들어줘. 복붙 형식: 제목 | 한국어 문단 | 영어 문단';
-  return intro+'2분 스피치 주제를 만들어줘. 복붙 형식: 제목 | 영어 스피치 주제 | 핵심 아이디어';
+export function miniTaskTemplate(purpose){
+  if(purpose==='read')return '양식 (본문에 맞춰 3~10문제): 제목 | 영어 본문(200~900단어, 여러 문단 가능, 각 문제 근거는 [[문제번호:본문 구절]]) | 질문1 | 답1 | … | 질문N | 답N\n표현: {표현}';
+  if(purpose==='write')return '양식: 제목 | 한국어 문단 | 영어 문단\n표현: {표현}';
+  return '양식 (2분 스피치): 제목 | 영어 스피치 주제 | 핵심 아이디어\n표현: {표현}';
+}
+export function miniTaskPrompt(purpose,cards,template=miniTaskTemplate(purpose)){
+  return template.replaceAll('{표현}',cards.map(card=>card.form).join(', '));
 }

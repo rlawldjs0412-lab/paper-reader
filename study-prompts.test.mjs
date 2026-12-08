@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,miniTaskPrompt} from './study-prompts.js';
+import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,miniTaskPrompt,miniTaskTemplate} from './study-prompts.js';
 
 test('selected tag prompt excludes other missing tags on the same card',()=>{
   const card={type:'expressions',form:'make a difference',sources:[{item:{category:'scripts'},entry:{purposes:['read','speak']}}]};
@@ -15,8 +15,8 @@ test('bulk writing requests include only to write cards',()=>{
   const prompt=dailyWritingPrompt([card('read only','read'),card('write only','write',{completions:3})]);
   assert.match(prompt,/write only/);
   assert.doesNotMatch(prompt,/read only/);
-  assert.match(prompt,/2개씩/);
-  assert.match(prompt,/\n\nwrite only$/);
+  assert.match(prompt,/2문제/);
+  assert.match(prompt,/표현:\nwrite only$/);
 });
 
 test('writing requests use question count rather than completion count across sources',()=>{
@@ -30,30 +30,38 @@ test('writing requests use question count rather than completion count across so
 
 test('mini task requests list forms without source sentences or tag suffixes',()=>{
   const prompt=miniTaskPrompt('speak',[card('speak only','speak')]);
-  assert.match(prompt,/^speak only를 활용해서/);
+  assert.match(prompt,/표현: speak only$/);
   assert.doesNotMatch(prompt,/\(to speak\)|A sentence with/);
 });
 
 test('reading mini task request allows a variable number of questions',()=>{
   const forms=Array.from({length:12},(_,index)=>card(`expression ${index}`,'read'));
-  for(const [count,expected] of [[1,3],[5,5],[12,10]]){
+  for(const count of [1,5,12]){
     const prompt=miniTaskPrompt('read',forms.slice(0,count));
-    assert.match(prompt,/^표현:/);
+    assert.match(prompt,/^양식/);
+    assert.match(prompt,/표현: expression 0/);
     assert.match(prompt,/200~900단어/);
-    assert.match(prompt,/\[\[본문 구절\]\]/);
-    assert.match(prompt,new RegExp(`양식 \\(${expected}문제`));
-    assert.match(prompt,new RegExp(`질문${expected} \\| 답${expected}`));
+    assert.match(prompt,/3~10문제/);
+    assert.match(prompt,/여러 문단 가능/);
+    assert.match(prompt,/\[\[문제번호:본문 구절\]\]/);
+    assert.match(prompt,/질문N \| 답N/);
+    assert.doesNotMatch(prompt,/양식 \(10문제/);
   }
+});
+
+test('edited mini task template keeps the selected expressions',()=>{
+  assert.match(miniTaskTemplate('read'),/3~10문제/);
+  assert.equal(miniTaskPrompt('read',[card('one','read'),card('two','read')],'내 틀: {표현}'),'내 틀: one, two');
 });
 
 test('bulk reading requests ask for two whole-sentence paraphrase questions',()=>{
   const prompt=dailyReadingPrompt([card('read only','read'),card('write only','write')]);
   assert.match(prompt,/read only/);
   assert.doesNotMatch(prompt,/write only/);
-  assert.match(prompt,/2개씩/);
+  assert.match(prompt,/2문제/);
   assert.match(prompt,/같은 뜻의 문장/);
   assert.doesNotMatch(prompt,/A sentence with read only/);
-  assert.match(prompt,/\n\nread only$/);
+  assert.match(prompt,/표현:\nread only$/);
 });
 
 test('reading requests omit cards with any saved reading question',()=>{
@@ -82,5 +90,5 @@ test('old speaking prompts need question, guidance, and answer',()=>{
   const multi=card('make a difference','speak');
   multi.sources[0].entry.speakingQuestions=[{id:'old',prompt:'친구에 관해 말해 보세요.'}];
   assert.deepEqual(missingQuestionTags(multi),['speak']);
-  assert.match(bulkTaggedQuestionPrompt([multi]),/to speak \| 표현 형태 \| 영어 질문 \| 한국어 답변 방향 \| 영어 모범 답안/);
+  assert.match(bulkTaggedQuestionPrompt([multi]),/to speak \| 표현 형태 \| 영어 질문 \| 한국어 답변 방향 \| 영어 한 문장 답/);
 });

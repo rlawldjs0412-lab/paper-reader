@@ -17,24 +17,42 @@ export function koreaWeekStart(now=Date.now()){
   return Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate()-daysFromMonday)-KOREA_OFFSET;
 }
 
+export function legacyMiniAttemptCount(tasks,cardIds){
+  const ids=new Set(cardIds);
+  return tasks.reduce((total,task)=>{
+    if(!(task.cardIds||[]).some(id=>ids.has(id)))return total;
+    return total+(task.attempts||[]).filter(attempt=>attempt.practiceCounted!==false).length;
+  },0);
+}
+
 export function weeklyMiniCoverage(cards,tasks,purpose,now=Date.now()){
-  const weekStart=koreaWeekStart(now),completedAt=new Map();
+  const weekStart=koreaWeekStart(now),completedAt=new Map(),coveredBeforeWeek=new Map();
   for(const task of tasks){
-    if(task.purpose!==purpose)continue;
-    const latest=Math.max(0,...(task.attempts||[]).map(attempt=>Number(attempt.at)||0));
+    if(task.purpose!==purpose||task.deletedAt)continue;
+    const attempts=(task.attempts||[]).map(attempt=>Number(attempt.at)||0);
+    const latest=Math.max(0,...attempts),prior=Math.max(0,...attempts.filter(at=>at<weekStart));
     if(!latest)continue;
-    for(const id of task.cardIds||task.cards?.map(card=>card.id)||[])completedAt.set(id,Math.max(completedAt.get(id)||0,latest));
+    for(const id of task.cardIds||task.cards?.map(card=>card.id)||[]){
+      completedAt.set(id,Math.max(completedAt.get(id)||0,latest));
+      if(prior)coveredBeforeWeek.set(id,Math.max(coveredBeforeWeek.get(id)||0,prior));
+    }
   }
-  const relevant=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes(purpose)&&cardAddedAt(card)<weekStart);
+  const selectable=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes(purpose));
+  const relevant=selectable.filter(card=>{
+    const addedAt=cardAddedAt(card);
+    if(addedAt>=weekStart)return true;
+    return ![card.id,...(card.legacyIds||[])].some(id=>(coveredBeforeWeek.get(id)||0)>=addedAt);
+  });
   const pendingIds=new Set(),carryoverIds=new Set(),unpracticedIds=new Set();let practiced=0,covered=0;
   for(const card of relevant){
     const addedAt=cardAddedAt(card);
     if(cardMetric(card,'practiceCompletions')>0)practiced++;else unpracticedIds.add(card.id);
     const done=[card.id,...(card.legacyIds||[])].some(id=>(completedAt.get(id)||0)>=addedAt&&(completedAt.get(id)||0)>0);
     if(done)covered++;
-    else {pendingIds.add(card.id);carryoverIds.add(card.id)}
+    else pendingIds.add(card.id);
+    if(addedAt<weekStart)carryoverIds.add(card.id);
   }
-  return {weekStart,total:relevant.length,practiced,covered,remaining:pendingIds.size,pendingIds,carryoverIds,unpracticedIds,relevantIds:new Set(relevant.map(card=>card.id)),readyForMini:practiced===relevant.length&&relevant.length>0};
+  return {weekStart,total:relevant.length,practiced,covered,remaining:pendingIds.size,pendingIds,carryoverIds,unpracticedIds,activeIds:new Set(relevant.map(card=>card.id)),relevantIds:new Set(selectable.map(card=>card.id)),readyForMini:practiced===relevant.length};
 }
 
 export function weeklyPracticeProgress(cards,purpose,now=Date.now()){
@@ -42,7 +60,7 @@ export function weeklyPracticeProgress(cards,purpose,now=Date.now()){
   const relevant=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes(purpose));
   const completedThisWeek=card=>card.sources.some(source=>{
     const entry=source.note||source.entry;
-    if((Number(entry?.practiceCompletions)||0)<1)return false;
+    if(cardMetric(card,'practiceCompletions')<1)return false;
     // Some older completions have only a study date. A card added this week
     // cannot have been completed before this week, even if both dates are absent.
     return (Number(entry.practiceLastCompletedAt)||Number(entry.practiceLastStudiedAt)||0)>=weekStart||cardAddedAt(card)>=weekStart;
@@ -66,8 +84,11 @@ export function parseMiniPassage(text){
   for(const match of source.matchAll(/\[\[([\s\S]*?)\]\]/g)){
     if(!match[1].trim())return null;
     paragraph+=source.slice(cursor,match.index);
-    const start=paragraph.length;paragraph+=match[1];
-    evidenceRanges.push({start,end:paragraph.length});
+    const numbered=match[1].match(/^(\d+)\s*:\s*([\s\S]*)$/);
+    const quote=(numbered?numbered[2]:match[1]).trim();
+    if(!quote||(numbered&&Number(numbered[1])<1))return null;
+    const start=paragraph.length;paragraph+=quote;
+    evidenceRanges.push({start,end:paragraph.length,...(numbered?{questionNumber:Number(numbered[1])}:{})});
     cursor=match.index+match[0].length;
   }
   paragraph+=source.slice(cursor);
@@ -81,7 +102,7 @@ export function parseMiniTask(text,purpose){
     const questions=[];
     for(let i=2;i<parts.length;i+=2)questions.push({prompt:parts[i],answer:parts[i+1]});
     const passage=parseMiniPassage(parts[1]);
-    return passage?{title:parts[0],...passage,questions}:null;
+    return passage&&!passage.evidenceRanges.some(range=>range.questionNumber>questions.length)?{title:parts[0],...passage,questions}:null;
   }
   if(purpose==='write'&&parts.length===3&&parts.every(Boolean))return {title:parts[0],korean:parts[1],english:parts[2]};
   if(purpose==='speak'&&[2,3].includes(parts.length)&&parts.every(Boolean))return {title:parts[0],prompt:parts[1],guide:parts[2]||''};
