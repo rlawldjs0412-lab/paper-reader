@@ -37,7 +37,13 @@ export function weeklyPracticeProgress(cards,purpose,now=Date.now()){
   const weekStart=koreaWeekStart(now);
   const relevant=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes(purpose));
   const ready=relevant.filter(card=>card.sources.some(source=>((source.note||source.entry)?.[{read:'readingQuestions',write:'practiceQuestions',speak:'speakingQuestions'}[purpose]]||[]).some(question=>purpose!=='speak'||isSpeakingQuestion(question))));
-  return {total:relevant.length,ready:ready.length,completed:ready.filter(card=>card.sources.some(source=>(Number((source.note||source.entry)?.practiceLastCompletedAt)||0)>=weekStart)).length};
+  const completed=ready.filter(card=>card.sources.some(source=>{
+    const entry=source.note||source.entry;
+    if((Number(entry?.practiceCompletions)||0)<1)return false;
+    // Older records kept the study date but did not store a separate completion date.
+    return (Number(entry.practiceLastCompletedAt)||Number(entry.practiceLastStudiedAt)||0)>=weekStart;
+  })).length;
+  return {total:relevant.length,ready:ready.length,completed};
 }
 
 export function eligibleCards(cards,{purpose,source='all',mode='all'}={}){

@@ -6,7 +6,7 @@ import {studyEntryType,locateExpressionImport,isSingleWord} from './expression-i
 import {createExpressionImportEditor} from './expression-import-editor.js?v=20261208-editable-import';
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags,mergePurposeTags} from './purpose-tags.js';
-import {eligibleCards,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js?v=20261208-speak-answer';
+import {eligibleCards,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js?v=20261208-legacy-progress';
 import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt} from './study-prompts.js?v=20261208-speak-answer';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
@@ -1209,11 +1209,11 @@ function renderDailySpeak(){
   const item=learningQueue[0];if(!item){finishLearningSession();return}
   const {card,question}=item;
   const body=learningTestShell('to speak · 남은 문제 '+learningQueue.length+'개');
-  const prompt=document.createElement('p'),meaning=document.createElement('p'),expression=document.createElement('p'),answer=document.createElement('textarea'),mic=document.createElement('button'),message=document.createElement('p'),reference=document.createElement('p'),gradeActions=document.createElement('div'),markCorrect=document.createElement('button'),markWrong=document.createElement('button'),done=document.createElement('button');
+  const prompt=document.createElement('p'),expression=document.createElement('p'),answer=document.createElement('textarea'),mic=document.createElement('button'),message=document.createElement('p'),reference=document.createElement('p'),gradeActions=document.createElement('div'),markCorrect=document.createElement('button'),markWrong=document.createElement('button'),done=document.createElement('button');
   prompt.className='speaking-question';prompt.textContent=question.question;
   const guidance=document.createElement('p');guidance.className='speaking-guidance';guidance.textContent=question.guidance;
-  expression.className='speaking-expression';expression.textContent='사용할 표현: '+card.form+' · 영어 한 문장으로 답해 보세요.';
-  meaning.textContent=card.entry.meaning||'';answer.placeholder='말한 내용이 여기에 적혀요. 직접 입력해도 돼요.';
+  expression.className='speaking-expression';expression.textContent='사용한 표현: '+card.form;expression.hidden=true;
+  answer.placeholder='말한 내용이 여기에 적혀요. 직접 입력해도 돼요.';
   mic.textContent='🎙️ 영어로 말하기';mic.onclick=()=>startLearningRecognition(answer,mic,message);
   reference.className='speaking-reference';reference.textContent='모범 답안: '+question.answer;reference.hidden=true;
   gradeActions.className='speaking-grade-actions';gradeActions.hidden=true;
@@ -1229,11 +1229,11 @@ function renderDailySpeak(){
   done.textContent='내 문장 확인';done.onclick=()=>{
     if(!answer.value.trim()){message.textContent='먼저 한 문장을 말하거나 적어 주세요.';return}
     stopLearningRecognition();answer.readOnly=true;mic.disabled=true;
-    setGrade(spokenTranscriptMatches(answer.value,question.answer));reference.hidden=false;gradeActions.hidden=false;
+    setGrade(spokenTranscriptMatches(answer.value,question.answer));expression.hidden=false;reference.hidden=false;gradeActions.hidden=false;
     body.dataset.wordSaveReady='true';
     done.onclick=()=>{learningQueue=advancePracticeQueue(learningQueue,correct);renderDailySpeak()};
   };
-  answer.oninput=saveLearningDraft;body.append(prompt,guidance,expression,meaning,answer,mic,message,reference,gradeActions,done);
+  answer.oninput=saveLearningDraft;body.append(prompt,guidance,expression,answer,mic,message,reference,gradeActions,done);
   saveLearningDraft();
 }
 learningEl('learning-start').onclick=()=>{
@@ -1253,7 +1253,7 @@ learningEl('learning-start').onclick=()=>{
 function openMiniTask(task,draft=null){
   learningMode='mini';collectionPurpose=task.purpose;learningActiveTask=task;learningSessionCards=allCollectionCards().filter(card=>[card.id,...(card.legacyIds||[])].some(id=>task.cardIds.includes(id)));selectingCards=false;
   const body=learningTestShell(PURPOSE_LABELS[task.purpose]+' · '+task.title);
-  const forms=document.createElement('p');forms.className='learning-task-forms';forms.textContent='활용할 표현: '+task.cards.map(card=>card.form).join(' · ');body.append(forms);
+  const forms=document.createElement('p');forms.className='learning-task-forms';forms.textContent='활용한 표현: '+task.cards.map(card=>card.form).join(' · ');forms.hidden=true;body.append(forms);
   const content=document.createElement('p');content.className='learning-task-text';content.textContent=task.purpose==='read'?task.paragraph:task.purpose==='write'?task.korean:task.prompt;body.append(content);
   const inputs=[];
   if(task.purpose==='read')for(const [index,question] of task.questions.entries()){
@@ -1270,6 +1270,7 @@ function openMiniTask(task,draft=null){
   check.onclick=()=>{
     if(inputs.some(input=>!input.value.trim())){status('답을 먼저 적거나 말해 주세요.');return}
     stopLearningRecognition();clearInterval(learningTimer);learningTimer=null;
+    forms.hidden=false;
     result.replaceChildren();
     const heading=document.createElement('strong');heading.textContent='참고 답안';result.append(heading);
     if(task.purpose==='read')task.questions.forEach((question,index)=>{const line=document.createElement('p');line.textContent=(index+1)+'. '+question.answer;result.append(line)});

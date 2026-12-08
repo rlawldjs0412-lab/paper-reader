@@ -55,3 +55,14 @@ test('weekly practice progress updates from current cards and question availabil
   assert.deepEqual(weeklyPracticeProgress([old,done,missing],'read',monday+2000),{total:3,ready:2,completed:1});
   assert.deepEqual(weeklyPracticeProgress([done,missing],'read',monday+2000),{total:2,ready:1,completed:1});
 });
+
+test('weekly progress includes legacy completions with only a study date',()=>{
+  const monday=Date.parse('2026-12-06T15:00:00Z');
+  const legacy=card('legacy','essays',['write'],1,monday+1000);
+  legacy.sources[0].entry.practiceQuestions=[{id:'q1'}];
+  const unfinished=card('unfinished','essays',['write'],0,monday+2000);
+  unfinished.sources[0].entry.practiceQuestions=[{id:'q2'}];
+  const previousWeek=card('previous','essays',['write'],1,monday-1000);
+  previousWeek.sources[0].entry.practiceQuestions=[{id:'q3'}];
+  assert.deepEqual(weeklyPracticeProgress([legacy,unfinished,previousWeek],'write',monday+3000),{total:3,ready:3,completed:1});
+});
