@@ -14,6 +14,7 @@ import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './stu
 import {isEnglishWord,saveQuestionWord} from './question-words.js?v=20261208-answer-words';
 import {koreaDateKey,cardAddedInRange} from './added-date-filter.js?v=20261208-added-dates';
 import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,gradeWordMemoryRound,retryWrongWordRound,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,mergeWordMastery,restoreWrongWordColors} from './word-memory.js?v=20261208-shuffled-retry';
+import {addWritingQuestion,deleteWritingQuestion,updateWritingQuestion,writingQuestionRows} from './writing-question-management.js?v=20261208-writing-manager';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>category==='all'?'← Saved Expressions':'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -550,6 +551,7 @@ function renderPurposeCollection(){
   for(const value of ['task-pending','task-covered'])state.querySelector(`[value="${value}"]`).hidden=learningMode!=='mini';
   if((learningMode==='mini'&&['unpracticed','practiced'].includes(state.value))||(learningMode!=='mini'&&state.value.startsWith('task-')))state.value='all';
   const root=$('#word-list'),{all,shown}=collectionListCards();
+  $('#writing-manager-open').hidden=!!compositionMode||collectionPurpose!=='write'||!shown.length;
   $('#word-count').textContent=shown.length+' / '+all.length+'개 '+(collectionPurpose==='words'?'단어':PURPOSE_LABELS[collectionPurpose]+' 카드')+(!wordMemoryMode&&addedDateMode==='range'?' · '+$('#added-date-from').value+($('#added-date-from').value===$('#added-date-to').value?'':' ~ '+$('#added-date-to').value):'');
   root.replaceChildren();
   if(!shown.length){
@@ -817,6 +819,86 @@ function savePracticeCard(card){
   if(card.paper)updateStoredNote(card.sources[0],{practiceQuestions:card.entry.practiceQuestions,readingQuestions:card.entry.readingQuestions,speakingQuestions:card.entry.speakingQuestions,practiceMistakes:card.entry.practiceMistakes,practiceCompletions:card.entry.practiceCompletions,practiceLastCompletedAt:card.entry.practiceLastCompletedAt,practiceLastStudiedAt:card.entry.practiceLastStudiedAt});
   else{card.sources[0].item.updatedAt=Date.now();localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()}
 }
+function saveWritingQuestionSource(source){
+  if(source.note)updateStoredNote(source,{practiceQuestions:source.note.practiceQuestions});
+  else{source.item.updatedAt=Date.now();localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()}
+}
+function persistWritingQuestionDeletion(){
+  localStorage.setItem('reader:study-cleanup',JSON.stringify(studyCleanup));queueCloudSave();
+}
+const writingManager=document.createElement('dialog');writingManager.id='writing-question-manager';
+writingManager.innerHTML='<div class="writing-manager-head"><h2>영작 문제 관리</h2><button type="button" data-close>닫기</button></div><p data-summary></p><label class="writing-manager-picker">카드 선택 <select data-card-select></select></label><button type="button" data-bulk-delete hidden></button><div data-questions></div>';
+document.body.append(writingManager);
+writingManager.querySelector('[data-close]').onclick=()=>writingManager.close();
+let writingManagerCardIds=[],writingManagerCardId=null;
+$('#writing-manager-open').onclick=()=>{
+  const cards=collectionListCards().shown.filter(card=>card.type!=='words'&&cardPurposes(card).includes('write'));
+  writingManagerCardIds=cards.map(card=>card.id);
+  writingManagerCardId=cards.find(card=>writingQuestionRows(card).length)?.id||cards[0]?.id||null;
+  renderWritingQuestionManager();writingManager.showModal();
+};
+writingManager.querySelector('[data-card-select]').onchange=event=>{
+  writingManagerCardId=event.target.value;renderWritingQuestionManager();
+};
+writingManager.querySelector('[data-bulk-delete]').onclick=()=>{
+  const cards=allCollectionCards().filter(card=>writingManagerCardIds.includes(card.id)&&cardMetric(card,'practiceCompletions')===0);
+  const count=cards.reduce((sum,card)=>sum+writingQuestionRows(card).length,0);
+  if(!count||!confirm(`현재 목록의 완료 0회 카드에 있는 영작 문제 ${count}개를 삭제할까요?`))return;
+  for(const card of cards)for(const source of card.sources){
+    const entry=source.note||source.entry,questions=[...(entry.practiceQuestions||[])];
+    for(const question of questions)deleteWritingQuestion(entry,question.id,studyCleanup);
+    if(questions.length)saveWritingQuestionSource(source);
+  }
+  persistWritingQuestionDeletion();renderWordbook();renderWritingQuestionManager();status(`영작 문제 ${count}개를 삭제했어요.`);
+};
+function writingManagerCards(){
+  return allCollectionCards().filter(card=>writingManagerCardIds.includes(card.id));
+}
+function renderWritingQuestionManager(){
+  const cards=writingManagerCards(),card=cards.find(item=>item.id===writingManagerCardId)||cards[0];
+  if(!card){if(writingManager.open)writingManager.close();return}
+  writingManagerCardId=card.id;
+  const picker=writingManager.querySelector('[data-card-select]');picker.replaceChildren();
+  for(const item of cards){const option=document.createElement('option');option.value=item.id;option.textContent=`${item.form} · ${writingQuestionRows(item).length}문제`;picker.append(option)}
+  picker.value=card.id;
+  const bulk=writingManager.querySelector('[data-bulk-delete]');
+  const eligible=cards.filter(item=>cardMetric(item,'practiceCompletions')===0);
+  const bulkCount=eligible.reduce((sum,item)=>sum+writingQuestionRows(item).length,0);
+  bulk.hidden=$('#practice-state-filter').value!=='unpracticed'||!bulkCount;
+  bulk.textContent=`현재 목록의 완료 0회 영작 문제 모두 삭제 (${bulkCount})`;
+  const rows=writingQuestionRows(card),root=writingManager.querySelector('[data-questions]');root.replaceChildren();
+  writingManager.querySelector('[data-summary]').textContent=`현재 목록 ${cards.length}개 카드 · ${cards.reduce((sum,item)=>sum+writingQuestionRows(item).length,0)}문제`;
+  for(const [index,{source,question}] of rows.entries()){
+    const row=document.createElement('div'),english=document.createElement('textarea'),korean=document.createElement('textarea'),actions=document.createElement('div');
+    row.className='writing-question-row';english.value=question.english||'';korean.value=question.korean||'';
+    english.placeholder='영어 정답';english.setAttribute('aria-label',card.form+' 영어 정답');
+    korean.placeholder='한국어 문제';korean.setAttribute('aria-label',card.form+' 한국어 문제');
+    const sourceName=document.createElement('small');sourceName.textContent=`${index+1}번 · ${compositionSourceLabel[source.item?.category||'academic']||'출처'}`;
+    const koreanLabel=document.createElement('label'),englishLabel=document.createElement('label');
+    koreanLabel.append('한국어 문제',korean);englishLabel.append('영어 정답',english);
+    const save=document.createElement('button');save.type='button';save.textContent='수정 저장';save.onclick=()=>{
+      if(!updateWritingQuestion(question,english.value,korean.value)){status('영어와 한국어를 모두 적어 주세요.');return}
+      saveWritingQuestionSource(source);status('영작 문제를 수정했어요.');
+    };
+    const remove=document.createElement('button');remove.type='button';remove.textContent='삭제';remove.onclick=()=>{
+      if(!confirm('이 영작 문제를 삭제할까요?'))return;
+      if(!deleteWritingQuestion(source.note||source.entry,question.id,studyCleanup))return;
+      saveWritingQuestionSource(source);persistWritingQuestionDeletion();renderWordbook();renderWritingQuestionManager();status('영작 문제를 삭제했어요.');
+    };
+    actions.className='writing-question-actions';actions.append(save,remove);row.append(sourceName,koreanLabel,englishLabel,actions);root.append(row);
+  }
+  const add=document.createElement('div'),korean=document.createElement('textarea'),english=document.createElement('textarea'),button=document.createElement('button');
+  add.className='writing-question-row writing-question-new';korean.placeholder='새 한국어 문제';english.placeholder='새 영어 정답';
+  korean.setAttribute('aria-label','새 한국어 문제');english.setAttribute('aria-label','새 영어 정답');button.type='button';button.textContent='새 문제 추가';
+  const koreanLabel=document.createElement('label'),englishLabel=document.createElement('label');
+  koreanLabel.append('새 한국어 문제',korean);englishLabel.append('새 영어 정답',english);
+  button.onclick=()=>{
+    const source=card.sources.find(item=>entryPurposes(item.note||item.entry,item.item?.category||card.category,card.type).includes('write'))||card.sources[0];
+    if(!addWritingQuestion(source.note||source.entry,english.value,korean.value,crypto.randomUUID())){status('영어와 한국어를 모두 적어 주세요.');return}
+    saveWritingQuestionSource(source);renderWordbook();renderWritingQuestionManager();status('영작 문제를 추가했어요.');
+  };
+  add.append(koreanLabel,englishLabel,button);root.append(add);
+}
 function startSelectedPractice(){
   const cards=sortCards(allCollectionCards()).filter(card=>selectedCards.has(card.id)&&cardQuestions(card).length);
   practiceQueue=shufflePracticeQuestions(cards.flatMap(card=>cardQuestions(card).map(question=>({card,question}))));
@@ -940,16 +1022,16 @@ $('#practice-add').onclick=()=>{
   $('#practice-import-save').disabled=true;$('#practice-import').showModal();$('#practice-paste').focus();
 };
 const taggedQuestionDialog=document.createElement('dialog');taggedQuestionDialog.id='tagged-question-import';
-taggedQuestionDialog.innerHTML='<h2>카드 연습 문제 추가</h2><p>선택한 범위에서 문제가 0개인 태그만 요청문에 넣어요. 생성된 문제를 아래에 한 번에 붙여넣으세요.</p><button id="tagged-question-copy" type="button">요청문 복사</button><textarea id="tagged-question-request" rows="10" aria-label="태그별 문제 요청문"></textarea><textarea id="tagged-question-paste" rows="10" aria-label="태그별 문제 붙여넣기" placeholder="to speak | make a difference | Has anyone made a difference in your life? | 친구 덕분에 긍정적인 변화를 겪었다고 답하세요. | My friend made a real difference in my life."></textarea><p id="tagged-question-preview" role="status"></p><div class="review-actions"><button id="tagged-question-save" type="button">모두 저장</button><button id="tagged-question-close" type="button">닫기</button></div>';
+taggedQuestionDialog.innerHTML='<h2>카드 연습 문제 붙여넣기</h2><p>이미 문제가 있거나 다른 태그의 카드여도 아래에 바로 붙여넣을 수 있어요.</p><button id="tagged-question-copy" type="button">요청문 복사</button><textarea id="tagged-question-request" rows="10" aria-label="태그별 문제 요청문"></textarea><textarea id="tagged-question-paste" rows="10" aria-label="태그별 문제 붙여넣기" placeholder="to speak | make a difference | Has anyone made a difference in your life? | 친구 덕분에 긍정적인 변화를 겪었다고 답하세요. | My friend made a real difference in my life."></textarea><p id="tagged-question-preview" role="status"></p><div class="review-actions"><button id="tagged-question-save" type="button">모두 저장</button><button id="tagged-question-close" type="button">닫기</button></div>';
 document.body.append(taggedQuestionDialog);
 let taggedDialogCards=[],taggedDialogPurpose=null;
 function openTaggedQuestionImport(cards=allCollectionCards(),purpose=null){
-  taggedDialogCards=cards.filter(card=>missingQuestionTags(card).some(tag=>!purpose||tag===purpose));taggedDialogPurpose=purpose;
-  taggedQuestionDialog.querySelector('h2').textContent=purpose?`선택한 카드에 ${PURPOSE_LABELS[purpose]} 문제 추가`:'카드 연습 문제 추가';
+  taggedDialogCards=cards.filter(card=>card.type!=='words');taggedDialogPurpose=purpose;
+  taggedQuestionDialog.querySelector('h2').textContent=purpose?`선택한 카드에 문제 붙여넣기`:'카드 연습 문제 붙여넣기';
   taggedQuestionDialog.querySelector('#tagged-question-request').value=bulkTaggedQuestionPrompt(taggedDialogCards,purpose);
   taggedQuestionDialog.querySelector('#tagged-question-paste').value='';
   const counts=Object.fromEntries(PURPOSES.map(tag=>[tag,taggedDialogCards.filter(card=>missingQuestionTags(card).includes(tag)).length]));
-  taggedQuestionDialog.querySelector('#tagged-question-preview').textContent=`문제 0개 카드 ${taggedDialogCards.length}개 · to read ${counts.read}개 / to write ${counts.write}개 / to speak ${counts.speak}개`;
+  taggedQuestionDialog.querySelector('#tagged-question-preview').textContent=`대상 카드 ${taggedDialogCards.length}개 · 새 문제 요청: to read ${counts.read}개 / to write ${counts.write}개 / to speak ${counts.speak}개`;
   taggedQuestionDialog.showModal();
 }
 $('#tagged-question-add').onclick=()=>openTaggedQuestionImport();
@@ -961,14 +1043,17 @@ taggedQuestionDialog.querySelector('#tagged-question-close').onclick=()=>taggedQ
 taggedQuestionDialog.querySelector('#tagged-question-save').onclick=()=>{
   const parsed=parseTaggedQuestions(taggedQuestionDialog.querySelector('#tagged-question-paste').value),cards=taggedDialogCards,matches=[],errors=[...parsed.errors];
   for(const purpose of PURPOSES){
-    if(taggedDialogPurpose&&purpose!==taggedDialogPurpose){if(parsed.rows.some(row=>row.purpose===purpose))errors.push(`${PURPOSE_LABELS[purpose]} 태그는 현재 선택한 범위가 아니에요.`);continue}
-    const matched=matchPracticeQuestions(parsed.rows.filter(row=>row.purpose===purpose),cards,collectionCategory,{purpose});
+    const matched=matchPracticeQuestions(parsed.rows.filter(row=>row.purpose===purpose),cards,collectionCategory);
     matches.push(...matched.matches);errors.push(...matched.errors);
   }
   const preview=taggedQuestionDialog.querySelector('#tagged-question-preview');
   if(errors.length){preview.textContent=errors.join('\n');return}
   for(const row of matches){
     const entry=row.card.entry,at=Date.now();
+    if(!cardPurposes(row.card).includes(row.purpose)){
+      const purposes=mergePurposeTags(cardPurposes(row.card),[row.purpose]);
+      setCardPurposes(row.card,purposes);saveCardDetails(row.card,{purposes});
+    }
     if(row.purpose==='read'){
       entry.readingQuestions??=[];entry.readingQuestions.push({id:crypto.randomUUID(),sentence:row.sentence,highlight:row.highlight,answer:row.answer,options:row.options,createdAt:at});
     }else if(row.purpose==='write'){

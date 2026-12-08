@@ -567,3 +567,20 @@ header button:not(#brand-home):hover{background:#3b4050}
 #learning-template-editor{margin:1rem 0;padding:1rem;border:1px solid #d7d4cc;border-radius:14px;background:#fff}
 #learning-template-editor textarea{width:100%;min-height:7rem;box-sizing:border-box}
 #practice-state-filter[hidden]{display:none}
+
+#writing-question-manager [data-bulk-delete][hidden]{display:none!important}
+#writing-question-manager [data-bulk-delete]{margin-top:12px;border-color:#b65b4b;color:#8f372c;background:#fff8f5}
+#writing-question-manager{width:min(900px,calc(100vw - 32px));max-height:85vh;overflow:auto;border:1px solid #d7d4cc;border-radius:18px;padding:24px;box-sizing:border-box}
+#writing-question-manager::backdrop{background:#15171e88}
+.writing-manager-head{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.writing-manager-head h2{margin:0}
+.writing-manager-picker{display:grid;gap:7px;font-weight:700}
+.writing-manager-picker select{width:100%;min-width:0;padding:10px;font:inherit;border:1px solid #d7d4cc;border-radius:8px;background:#fff}
+#writing-question-manager [data-questions]{display:grid;gap:12px;margin-top:18px}
+.writing-question-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:9px;padding:12px;border:1px solid #ddd8ce;border-radius:12px;background:#fbfaf7}
+.writing-question-row small{grid-column:1/-1;color:#6f6d68}
+.writing-question-row label{display:grid;gap:5px;font-weight:700}
+.writing-question-row textarea{width:100%;min-height:76px;box-sizing:border-box;resize:vertical;font:inherit;border:1px solid #d7d4cc;border-radius:8px;padding:8px}
+.writing-question-actions{display:flex;flex-direction:column;gap:8px}
+.writing-question-new{background:#f5f9f4}
+@media(max-width:700px){.writing-question-row{grid-template-columns:1fr}.writing-question-row small{grid-column:1}.writing-question-actions{flex-direction:row}}
