@@ -12,7 +12,7 @@ export function missingQuestionTags(card){
 export function bulkTaggedQuestionPrompt(cards,purpose=null){
   const lines=cards.map(card=>({form:card.form,tags:missingQuestionTags(card).filter(tag=>!purpose||tag===purpose)})).filter(row=>row.tags.length)
     .map(row=>`${row.form} (${row.tags.map(tag=>`to ${tag}`).join(', ')})`);
-  return `양식 (태그마다 2문제, 한 문제 한 줄):\nto read | 표현 형태 | [[밑줄 부분]]이 있는 영어 문장 | 같은 뜻의 문장 | 오답1 | 오답2 | 오답3\nto write | 표현 형태 | 영어 문장 | 한국어 번역\nto speak | 표현 형태 | 영어 질문 | 한국어 답변 방향 | 영어 한 문장 답\n표현(태그):\n${lines.join('\n')}`;
+  return `양식 (태그마다 2문제, 한 문제 한 줄):\nto read | 표현 형태 | [[밑줄 부분]]이 있는 영어 문장 | 같은 뜻의 문장 | 오답1 | 오답2 | 오답3\nto write | 표현 형태 | 영어 문장 | 한국어 번역\nto speak | 표현 형태 | 영어 질문 | 영어 한 문장 답 | 한국어 답변 방향\n표현(태그):\n${lines.join('\n')}`;
 }
 
 export function dailyWritingPrompt(cards){
@@ -28,7 +28,7 @@ export function dailyReadingPrompt(cards){
 
 export function miniTaskTemplate(purpose){
   if(purpose==='read')return '양식 (본문에 맞춰 3~10문제): 제목 | 영어 본문(200~900단어, 여러 문단 가능, 각 문제 근거는 [[문제번호:본문 구절]]) | 질문1 | 답1 | … | 질문N | 답N\n표현: {표현}';
-  if(purpose==='write')return '양식: 제목 | 한국어 문단 | 영어 문단 (한국어·영어 문장 수 동일)\n표현: {표현}';
+  if(purpose==='write')return '양식: 제목 | 영어 문단 | 한국어 문단 (영어를 먼저 쓰고 한국어로 문장별 번역, 문장 수 동일)\n표현: {표현}';
   return '양식 (2분 스피치): 제목 | 영어 스피치 주제 | 핵심 아이디어\n표현: {표현}';
 }
 export function miniTaskPrompt(purpose,cards,template=miniTaskTemplate(purpose)){

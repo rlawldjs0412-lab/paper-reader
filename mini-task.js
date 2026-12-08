@@ -110,7 +110,11 @@ export function parseMiniTask(text,purpose){
     const passage=parseMiniPassage(parts[1]);
     return passage&&!passage.evidenceRanges.some(range=>range.questionNumber>questions.length)?{title:parts[0],...passage,questions}:null;
   }
-  if(purpose==='write'&&parts.length===3&&parts.every(Boolean))return {title:parts[0],korean:parts[1],english:parts[2]};
+  if(purpose==='write'&&parts.length===3&&parts.every(Boolean)){
+    const secondKorean=(parts[1].match(/[가-힣]/g)||[]).length,thirdKorean=(parts[2].match(/[가-힣]/g)||[]).length;
+    if(secondKorean===thirdKorean)return null;
+    return secondKorean<thirdKorean?{title:parts[0],english:parts[1],korean:parts[2]}:{title:parts[0],english:parts[2],korean:parts[1]};
+  }
   if(purpose==='speak'&&[2,3].includes(parts.length)&&parts.every(Boolean))return {title:parts[0],prompt:parts[1],guide:parts[2]||''};
   return null;
 }

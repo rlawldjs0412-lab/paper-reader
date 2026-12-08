@@ -51,6 +51,7 @@ test('reading mini task request allows a variable number of questions',()=>{
 
 test('edited mini task template keeps the selected expressions',()=>{
   assert.match(miniTaskTemplate('read'),/3~10문제/);
+  assert.match(miniTaskTemplate('write'),/제목 \| 영어 문단 \| 한국어 문단/);
   assert.equal(miniTaskPrompt('read',[card('one','read'),card('two','read')],'내 틀: {표현}'),'내 틀: one, two');
 });
 
@@ -90,5 +91,5 @@ test('old speaking prompts need question, guidance, and answer',()=>{
   const multi=card('make a difference','speak');
   multi.sources[0].entry.speakingQuestions=[{id:'old',prompt:'친구에 관해 말해 보세요.'}];
   assert.deepEqual(missingQuestionTags(multi),['speak']);
-  assert.match(bulkTaggedQuestionPrompt([multi]),/to speak \| 표현 형태 \| 영어 질문 \| 한국어 답변 방향 \| 영어 한 문장 답/);
+  assert.match(bulkTaggedQuestionPrompt([multi]),/to speak \| 표현 형태 \| 영어 질문 \| 영어 한 문장 답 \| 한국어 답변 방향/);
 });

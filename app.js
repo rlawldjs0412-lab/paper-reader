@@ -1,13 +1,13 @@
 import * as pdfjs from './pdf.min.mjs';
 import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261209-practice-collections';
-import {practiceKey,groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,parseTaggedQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages,passageStudyStatus} from './practice-questions.js?v=20261208-selection-count';
+import {practiceKey,groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,parseTaggedQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages,passageStudyStatus} from './practice-questions.js?v=20261209-english-first';
 import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
 import {studyEntryType,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261208-editable-import';
 import {createExpressionImportEditor} from './expression-import-editor.js?v=20261208-editable-import';
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags,mergePurposeTags} from './purpose-tags.js';
-import {eligibleCards,legacyMiniAttemptCount,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress,pickWeeklyPracticeCards} from './mini-task.js?v=20261209-write-coverage';
-import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt,miniTaskTemplate} from './study-prompts.js?v=20261209-paragraph-practice';
+import {eligibleCards,legacyMiniAttemptCount,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress,pickWeeklyPracticeCards} from './mini-task.js?v=20261209-english-first';
+import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt,miniTaskTemplate} from './study-prompts.js?v=20261209-english-first';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 import {backfillUndatedCompletions} from './completion-backfill.js?v=20261208-completion-dates';
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
@@ -945,7 +945,7 @@ $('#practice-add').onclick=()=>{
   $('#practice-import-save').disabled=true;$('#practice-import').showModal();$('#practice-paste').focus();
 };
 const taggedQuestionDialog=document.createElement('dialog');taggedQuestionDialog.id='tagged-question-import';
-taggedQuestionDialog.innerHTML='<h2>카드 연습 문제 붙여넣기</h2><p>이미 문제가 있거나 다른 태그의 카드여도 아래에 바로 붙여넣을 수 있어요.</p><button id="tagged-question-copy" type="button">요청문 복사</button><textarea id="tagged-question-request" rows="10" aria-label="태그별 문제 요청문"></textarea><textarea id="tagged-question-paste" rows="10" aria-label="태그별 문제 붙여넣기" placeholder="to speak | make a difference | Has anyone made a difference in your life? | 친구 덕분에 긍정적인 변화를 겪었다고 답하세요. | My friend made a real difference in my life."></textarea><p id="tagged-question-preview" role="status"></p><div class="review-actions"><button id="tagged-question-save" type="button">모두 저장</button><button id="tagged-question-close" type="button">닫기</button></div>';
+taggedQuestionDialog.innerHTML='<h2>카드 연습 문제 붙여넣기</h2><p>이미 문제가 있거나 다른 태그의 카드여도 아래에 바로 붙여넣을 수 있어요.</p><button id="tagged-question-copy" type="button">요청문 복사</button><textarea id="tagged-question-request" rows="10" aria-label="태그별 문제 요청문"></textarea><textarea id="tagged-question-paste" rows="10" aria-label="태그별 문제 붙여넣기" placeholder="to speak | make a difference | Has anyone made a difference in your life? | My friend made a real difference in my life. | 친구 덕분에 긍정적인 변화를 겪었다고 답하세요."></textarea><p id="tagged-question-preview" role="status"></p><div class="review-actions"><button id="tagged-question-save" type="button">모두 저장</button><button id="tagged-question-close" type="button">닫기</button></div>';
 document.body.append(taggedQuestionDialog);
 let taggedDialogCards=[];
 function openTaggedQuestionImport(cards=allCollectionCards(),purpose=null){
@@ -1126,7 +1126,7 @@ function renderLearningHub(){
   learningEl('learning-prompt').hidden=!learningEl('learning-prompt').value;
   learningEl('learning-copy').hidden=!learningEl('learning-prompt').value;
   learningEl('learning-edit-template').hidden=learningMode!=='mini';
-  learningEl('learning-paste-guide').textContent=collectionPurpose==='read'?'제목 | 영어 본문(여러 문단 가능, 근거는 [[1:본문 구절]]) | 질문1 | 답1 | … | 질문N | 답N (3~10문제)':collectionPurpose==='write'?'제목 | 한국어 문단 | 영어 문단':'제목 | 영어 스피치 주제 | 핵심 아이디어';
+  learningEl('learning-paste-guide').textContent=collectionPurpose==='read'?'제목 | 영어 본문(여러 문단 가능, 근거는 [[1:본문 구절]]) | 질문1 | 답1 | … | 질문N | 답N (3~10문제)':collectionPurpose==='write'?'제목 | 영어 문단 | 한국어 문단':'제목 | 영어 스피치 주제 | 핵심 아이디어';
   updateMiniPasteCount();
   learningEl('learning-save-mini').disabled=false;
   renderMiniTaskList();

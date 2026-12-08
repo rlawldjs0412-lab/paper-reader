@@ -69,9 +69,13 @@ export function parseTaggedQuestions(text){
     const purpose={'to read':'read','to write':'write','to speak':'speak'}[parts[0]?.toLowerCase()];
     if(!purpose){errors.push(`${index+1}행: 첫 칸에 to read, to write, to speak 중 하나를 적어 주세요.`);return}
     if(purpose==='speak'){
-      if(parts.length!==5||parts.some(part=>!part))errors.push(`${index+1}행: to speak | 표현 형태 | 영어 질문 | 한국어 답변 방향 | 영어 모범 답안 순서로 적어 주세요.`);
-      else if(!/[A-Za-z]/.test(parts[2])||!/[가-힣]/.test(parts[3])||!/[A-Za-z]/.test(parts[4]))errors.push(`${index+1}행: 영어 질문과 영어 모범 답안, 한국어 답변 방향을 각각 적어 주세요.`);
-      else rows.push({line:index+1,purpose,form:parts[1],question:parts[2],guidance:parts[3],answer:parts[4]});
+      if(parts.length!==5||parts.some(part=>!part))errors.push(`${index+1}행: to speak | 표현 형태 | 영어 질문 | 영어 모범 답안 | 한국어 답변 방향 순서로 적어 주세요.`);
+      else{
+        const newOrder=/[A-Za-z]/.test(parts[3])&&/[가-힣]/.test(parts[4]);
+        const oldOrder=/[가-힣]/.test(parts[3])&&/[A-Za-z]/.test(parts[4]);
+        if(!/[A-Za-z]/.test(parts[2])||!newOrder&&!oldOrder)errors.push(`${index+1}행: 영어 질문과 영어 모범 답안 다음에 한국어 답변 방향을 적어 주세요.`);
+        else rows.push({line:index+1,purpose,form:parts[1],question:parts[2],answer:parts[newOrder?3:4],guidance:parts[newOrder?4:3]});
+      }
       return;
     }
     const parsed=purpose==='read'?parseReadingQuestions(parts.slice(1).join(' | ')):parsePracticeQuestions(parts.slice(1).join(' | '));

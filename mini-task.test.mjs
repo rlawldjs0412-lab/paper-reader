@@ -28,7 +28,8 @@ test('paste formats validate three reading questions and writing/speaking tasks'
   assert.equal(numbered.paragraph,'First steady distance helps.\n\nSecond smooth driving matters.');
   assert.deepEqual(numbered.evidenceRanges.map(range=>range.questionNumber),[1,2]);
   assert.equal(parseMiniTask('Title | [[4:Invalid]] text | Q1 | A1 | Q2 | A2 | Q3 | A3','read'),null);
-  assert.equal(parseMiniTask('Title | 한국어 | English','write').english,'English');
+  assert.equal(parseMiniTask('Title | English paragraph. | 한국어 문단.','write').english,'English paragraph.');
+  assert.equal(parseMiniTask('Title | 한국어 문단. | English paragraph.','write').english,'English paragraph.');
   assert.equal(parseMiniTask('Title | Topic | Ideas','speak').guide,'Ideas');
 });
 
