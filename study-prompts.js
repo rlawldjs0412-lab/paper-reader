@@ -31,6 +31,12 @@ export function miniTaskTemplate(purpose){
   if(purpose==='write')return '양식: 제목 | 영어 문단 | 한국어 문단 (영어를 먼저 쓰고 한국어로 문장별 번역, 문장 수 동일)\n표현: {표현}';
   return '양식 (2분 스피치): 제목 | 영어 스피치 주제 | 핵심 아이디어\n표현: {표현}';
 }
+export function normalizeMiniTaskTemplate(purpose,template){
+  const source=String(template||miniTaskTemplate(purpose));
+  if(purpose!=='write')return source;
+  const reordered=source.replace(/한국어\s*문단\s*\|\s*영어\s*문단/g,'영어 문단 | 한국어 문단').replace(/한국어[·∙/]영어\s*문장\s*수/g,'영어·한국어 문장 수');
+  return /영어(?:\s*문단)?(?:을|를)?\s*먼저/.test(reordered)?reordered:'영어 문단을 먼저 작성하고 한국어 문단은 이를 문장별로 번역하세요.\n'+reordered;
+}
 export function miniTaskPrompt(purpose,cards,template=miniTaskTemplate(purpose)){
-  return template.replaceAll('{표현}',cards.map(card=>card.form).join(', '));
+  return normalizeMiniTaskTemplate(purpose,template).replaceAll('{표현}',cards.map(card=>card.form).join(', '));
 }

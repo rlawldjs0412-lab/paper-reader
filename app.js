@@ -7,7 +7,7 @@ import {createExpressionImportEditor} from './expression-import-editor.js?v=2026
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags,mergePurposeTags} from './purpose-tags.js';
 import {eligibleCards,legacyMiniAttemptCount,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress,pickWeeklyPracticeCards} from './mini-task.js?v=20261209-english-first';
-import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt,miniTaskTemplate} from './study-prompts.js?v=20261209-english-first';
+import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt,miniTaskTemplate,normalizeMiniTaskTemplate} from './study-prompts.js?v=20261209-template-migration';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 import {backfillUndatedCompletions} from './completion-backfill.js?v=20261208-completion-dates';
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
@@ -1265,12 +1265,12 @@ learningEl('learning-clear').onclick=()=>{selectedCards.clear();renderWordbook()
 learningEl('learning-copy').onclick=async()=>{const value=learningEl('learning-prompt').value;if(!value)return;try{await navigator.clipboard.writeText(value);status('채팅 요청문을 복사했어요.')}catch{learningEl('learning-prompt').focus();learningEl('learning-prompt').select();status('요청문을 선택했어요. 복사해 주세요.')}};
 learningEl('learning-edit-template').onclick=()=>{
   const editor=learningEl('learning-template-editor');editor.hidden=!editor.hidden;
-  if(!editor.hidden){learningEl('learning-template').value=miniPromptTemplates[collectionPurpose]?.text||miniTaskTemplate(collectionPurpose);learningEl('learning-template').focus()}
+  if(!editor.hidden){learningEl('learning-template').value=normalizeMiniTaskTemplate(collectionPurpose,miniPromptTemplates[collectionPurpose]?.text||miniTaskTemplate(collectionPurpose));learningEl('learning-template').focus()}
 };
 learningEl('learning-template-save').onclick=()=>{
   const value=learningEl('learning-template').value.trim();
   if(!value.includes('{표현}')){status('요청문 틀에 {표현}을 넣어 주세요.');return}
-  miniPromptTemplates[collectionPurpose]={text:value,updatedAt:Date.now()};saveMiniPromptTemplates();
+  miniPromptTemplates[collectionPurpose]={text:normalizeMiniTaskTemplate(collectionPurpose,value),updatedAt:Date.now()};saveMiniPromptTemplates();
   learningEl('learning-template-editor').hidden=true;renderLearningHub();status('요청문 틀을 저장했어요.');
 };
 learningEl('learning-template-reset').onclick=()=>{

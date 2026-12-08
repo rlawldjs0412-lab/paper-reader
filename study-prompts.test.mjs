@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,miniTaskPrompt,miniTaskTemplate} from './study-prompts.js';
+import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,miniTaskPrompt,miniTaskTemplate,normalizeMiniTaskTemplate} from './study-prompts.js';
 
 test('selected tag prompt excludes other missing tags on the same card',()=>{
   const card={type:'expressions',form:'make a difference',sources:[{item:{category:'scripts'},entry:{purposes:['read','speak']}}]};
@@ -92,4 +92,13 @@ test('old speaking prompts need question, guidance, and answer',()=>{
   multi.sources[0].entry.speakingQuestions=[{id:'old',prompt:'친구에 관해 말해 보세요.'}];
   assert.deepEqual(missingQuestionTags(multi),['speak']);
   assert.match(bulkTaggedQuestionPrompt([multi]),/to speak \| 표현 형태 \| 영어 질문 \| 영어 한 문장 답 \| 한국어 답변 방향/);
+});
+
+test('saved Korean-first writing template is shown and copied English-first',()=>{
+  const old='<to write 태그 연습문제>\n양식: 제목|한국어 문단 | 영어 문단 (한국어·영어 문장 수 동일)\n표현: {표현}';
+  const normalized=normalizeMiniTaskTemplate('write',old);
+  assert.match(normalized,/제목\|영어 문단 \| 한국어 문단/);
+  assert.doesNotMatch(normalized,/제목\|한국어 문단/);
+  assert.match(normalized,/영어 문단을 먼저 작성/);
+  assert.match(miniTaskPrompt('write',[card('make a difference','write')],old),/make a difference/);
 });
