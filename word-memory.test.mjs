@@ -1,8 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,wordAnswerMatches,updateWordMemory,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,updateWordMastery,mergeWordMastery,restoreWrongWordColors} from './word-memory.js';
+import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,wordAnswerMatches,updateWordMemory,gradeWordMemoryRound,retryWrongWordRound,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,updateWordMastery,mergeWordMastery,restoreWrongWordColors} from './word-memory.js';
 
 const words=(...ids)=>ids.map(id=>({id,type:'words'}));
+
+test('batch grading removes correct words and retries wrong words together',()=>{
+  const cards=[{id:'a',type:'words',form:'counter'},{id:'b',type:'words',form:'disparity'}];
+  const start=createWordMemorySession(cards,'new',100,'batch');
+  const first=gradeWordMemoryRound(start,{},cards,{a:'counter',b:'wrong'},200);
+  assert.deepEqual(first.session.cardIds.filter(id=>wordMemoryStatus(first.session,id)!=='done'),['b']);
+  assert.equal(first.mastery.a.color,'green');
+  assert.equal(first.mastery.b.color,'yellow');
+  const retried=retryWrongWordRound(first.session,300);
+  assert.equal(wordMemoryStatus(retried,'b'),'pending');
+  const second=gradeWordMemoryRound(retried,first.mastery,cards,{b:'disparity'},400);
+  assert.deepEqual(second.session.cardIds.filter(id=>wordMemoryStatus(second.session,id)!=='done'),[]);
+  assert.equal(second.mastery.b.color,'yellow');
+});
 
 test('session freezes current words and resumes results without adding later words',()=>{
   const session=createWordMemorySession(words('a','b'),'new',100,'session');

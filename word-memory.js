@@ -23,6 +23,23 @@ export function updateWordMemory(session,cardId,status,at=Date.now()){
   return {...session,results:{...session.results,[cardId]:{status,hadMistake:status==='wrong'||Boolean(previous?.hadMistake),updatedAt:at}},updatedAt:at};
 }
 
+export function gradeWordMemoryRound(session,mastery,cards,answers,at=Date.now()){
+  let nextSession=session,nextMastery=mastery;
+  for(const card of cards){
+    if(wordMemoryStatus(nextSession,card.id)!=='pending')continue;
+    const correct=wordAnswerMatches(answers[card.id],card.form);
+    nextSession=updateWordMemory(nextSession,card.id,correct?'done':'wrong',at);
+    nextMastery=correct?updateWordMastery(nextMastery,nextSession,card.id,at):{...nextMastery,[card.id]:{color:'yellow',updatedAt:at}};
+  }
+  return {session:nextSession,mastery:nextMastery};
+}
+
+export function retryWrongWordRound(session,at=Date.now()){
+  let next=session;
+  for(const id of session?.cardIds||[])if(wordMemoryStatus(next,id)==='wrong')next=updateWordMemory(next,id,'pending',at);
+  return next;
+}
+
 export const wordMasteryColor=(mastery,cardId)=>mastery?.[cardId]?.color||'unseen';
 
 export function wordMemoryCandidates(cards,mode,mastery){
