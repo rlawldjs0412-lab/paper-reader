@@ -61,6 +61,26 @@ export function parsePracticeQuestions(text){
   return {rows,errors};
 }
 
+export function parseTaggedQuestions(text){
+  const rows=[],errors=[];
+  String(text||'').split(/\r?\n/).forEach((line,index)=>{
+    if(!line.trim())return;
+    const parts=line.split(line.includes('\t')?'\t':'|').map(part=>part.trim());
+    const purpose={'to read':'read','to write':'write','to speak':'speak'}[parts[0]?.toLowerCase()];
+    if(!purpose){errors.push(`${index+1}행: 첫 칸에 to read, to write, to speak 중 하나를 적어 주세요.`);return}
+    if(purpose==='speak'){
+      if(parts.length!==3||parts.some(part=>!part))errors.push(`${index+1}행: to speak | 표현 형태 | 한국어 상황·질문 순서로 적어 주세요.`);
+      else rows.push({line:index+1,purpose,form:parts[1],prompt:parts[2]});
+      return;
+    }
+    const parsed=purpose==='read'?parseReadingQuestions(parts.slice(1).join(' | ')):parsePracticeQuestions(parts.slice(1).join(' | '));
+    if(parsed.errors.length)errors.push(...parsed.errors.map(error=>`${index+1}행: ${error.replace(/^\d+행:\s*/,'')}`));
+    else rows.push({...parsed.rows[0],line:index+1,purpose});
+  });
+  if(!rows.length&&!errors.length)errors.push('붙여넣을 문제가 없어요.');
+  return {rows,errors};
+}
+
 export function matchPracticeQuestions(rows,cards,preferredCategory,{purpose}={}){
   const byKey=new Map();
   for(const card of cards){

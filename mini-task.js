@@ -35,7 +35,7 @@ export function weeklyMiniCoverage(cards,tasks,purpose,now=Date.now()){
 export function weeklyPracticeProgress(cards,purpose,now=Date.now()){
   const weekStart=koreaWeekStart(now);
   const relevant=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes(purpose));
-  const ready=relevant.filter(card=>purpose==='speak'||card.sources.some(source=>((source.note||source.entry)?.[purpose==='read'?'readingQuestions':'practiceQuestions']||[]).length));
+  const ready=relevant.filter(card=>card.sources.some(source=>((source.note||source.entry)?.[{read:'readingQuestions',write:'practiceQuestions',speak:'speakingQuestions'}[purpose]]||[]).length));
   return {total:relevant.length,ready:ready.length,completed:ready.filter(card=>card.sources.some(source=>(Number((source.note||source.entry)?.practiceLastCompletedAt)||0)>=weekStart)).length};
 }
 
