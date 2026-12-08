@@ -35,11 +35,14 @@ test('mini task requests list forms without source sentences or tag suffixes',()
 });
 
 test('reading mini task request allows a variable number of questions',()=>{
-  const prompt=miniTaskPrompt('read',[card('a steady rise','read')]);
-  assert.match(prompt,/200단어/);
-  assert.match(prompt,/900단어/);
-  assert.match(prompt,/3~10쌍/);
-  assert.match(prompt,/질문N \| 답N/);
+  const forms=Array.from({length:12},(_,index)=>card(`expression ${index}`,'read'));
+  for(const [count,expected] of [[1,3],[5,5],[12,10]]){
+    const prompt=miniTaskPrompt('read',forms.slice(0,count));
+    assert.match(prompt,/200단어/);
+    assert.match(prompt,/900단어/);
+    assert.match(prompt,new RegExp(`정확히 ${expected}쌍`));
+    assert.match(prompt,new RegExp(`질문${expected} \\| 답${expected}`));
+  }
 });
 
 test('bulk reading requests ask for two whole-sentence paraphrase questions',()=>{
