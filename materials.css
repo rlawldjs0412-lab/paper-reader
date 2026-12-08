@@ -556,6 +556,7 @@ header button:not(#brand-home):hover{background:#3b4050}
 .learning-mini-questions textarea{width:100%;box-sizing:border-box}
 @media(max-width:850px){.learning-test-body.learning-mini-read{grid-template-columns:1fr}.learning-mini-read .learning-task-text,.learning-mini-questions{max-height:none;overflow:visible}}
 .learning-reading-context,.learning-task-text{padding:17px;border-radius:14px;background:#fff;border:1px solid #dedbd2;font-size:17px;line-height:1.7}
+.learning-task-forms:not([hidden]){padding:12px 15px;border-radius:12px;background:#f8eed6;color:#594621;font-weight:700;line-height:1.6}
 .learning-reading-context mark{padding:0;background:transparent;color:inherit;text-decoration:underline;text-decoration-color:#b98238;text-decoration-thickness:3px;text-underline-offset:4px}
 .learning-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .learning-options button{text-align:left;white-space:normal}

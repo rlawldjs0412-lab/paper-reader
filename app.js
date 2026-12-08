@@ -1417,7 +1417,7 @@ function openMiniTask(task,draft=null){
   const body=learningTestShell(PURPOSE_LABELS[task.purpose]+' · '+task.title);
   const answersPanel=task.purpose==='read'?document.createElement('div'):body;
   if(task.purpose==='read'){body.classList.add('learning-mini-read');answersPanel.className='learning-mini-questions'}
-  const forms=document.createElement('p');forms.className='learning-task-forms';forms.textContent='활용한 표현: '+task.cards.map(card=>card.form).join(' · ');forms.hidden=true;
+  const forms=document.createElement('p');forms.className='learning-task-forms';forms.textContent=(task.purpose==='write'?'꼭 사용할 표현: ':'활용한 표현: ')+task.cards.map(card=>card.form).join(' · ');forms.hidden=task.purpose!=='write';
   const content=document.createElement('p');content.className='learning-task-text';content.textContent=task.purpose==='read'?task.paragraph:task.purpose==='write'?task.korean:task.prompt;
   let showEvidence=false,revealEvidence=()=>{},jumpToEvidence=()=>{};
   if(task.purpose==='read'){
