@@ -449,9 +449,15 @@ header button:not(#brand-home):hover{background:#3b4050}
 #library #cards .card{position:relative;z-index:calc(1000 - var(--stack-order,0));display:block;width:100%;min-height:58px;margin:0 0 -8px;padding:17px 23px;border:0;border-radius:15px 23px 5px 5px;background:var(--file-folder-color);color:#263039;text-align:left;box-shadow:0 -3px 12px #0002;transition:transform .25s ease,box-shadow .25s ease}
 #library #cards .card::before{content:'';position:absolute;top:-8px;left:18px;width:clamp(110px,18vw,180px);height:18px;border-radius:11px 11px 0 0;background:inherit}
 #library #cards .card strong{display:block;margin:0;color:inherit;font-size:12px;font-weight:760;line-height:1.4;overflow-wrap:anywhere;white-space:normal}
+#library #cards .material-card{display:flex;align-items:center;gap:12px}
+#library #cards .material-card-main{flex:1;min-width:0;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+#library #cards .material-card-status{display:block;margin-top:3px;color:#544c4c;font-size:11px;font-weight:700}
+#library #cards .material-card-action{flex:none;max-width:44%;padding:8px 12px;border:1px solid #ffffffc9;border-radius:999px;background:#ffffff55;color:#292b30;font:700 11px/1.2 system-ui;cursor:pointer}
+#library #cards .material-card-action:hover,#library #cards .material-card-action:focus-visible{background:#fff;outline:2px solid #292b30;outline-offset:2px}
 #library #cards .card:hover,#library #cards .card:focus-visible{transform:translateX(10px);box-shadow:0 7px 20px #0003;outline:2px solid #263039;outline-offset:2px}
 #library #cards .library-empty{width:100%;padding:26px;border:1px dashed #cbc7bf;border-radius:14px;background:#fff;color:#64746b}
 @media(max-width:600px){#library #cards .card{padding:16px 18px}}
+@media(max-width:600px){#library #cards .material-card-action{max-width:48%;padding:7px 9px}}
 @media(prefers-reduced-motion:reduce){#library #cards .card{transition:none}}
 .collection-refined{font-weight:650}
 #paper-filter[hidden],#material-filter[hidden]{display:none!important}

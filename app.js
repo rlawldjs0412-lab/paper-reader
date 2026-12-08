@@ -1,13 +1,13 @@
 import * as pdfjs from './pdf.min.mjs';
-import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261208-editable-import';
-import {practiceKey,groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,parseTaggedQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js?v=20261208-speak-answer';
+import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261208-study-flow';
+import {practiceKey,groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,parseTaggedQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages,passageStudyStatus} from './practice-questions.js?v=20261208-study-flow';
 import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
 import {studyEntryType,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261208-editable-import';
 import {createExpressionImportEditor} from './expression-import-editor.js?v=20261208-editable-import';
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags,mergePurposeTags} from './purpose-tags.js';
 import {eligibleCards,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress} from './mini-task.js?v=20261208-legacy-progress';
-import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt} from './study-prompts.js?v=20261208-speak-answer';
+import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt} from './study-prompts.js?v=20261208-study-flow';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
 import {isEnglishWord,saveQuestionWord} from './question-words.js?v=20261208-answer-words';
@@ -429,7 +429,7 @@ function updatePracticeStart(){
   const count=selectedCards.size;$('#practice-start').textContent='선택한 카드 풀기 ('+count+')';$('#practice-start').disabled=!count;
   $('#practice-start').hidden=!selectingCards||!!compositionMode;
   $('#practice-select-mode').hidden=!!compositionMode;
-  $('#practice-add').hidden=!!compositionMode||collectionPurpose!=='write';
+  $('#practice-add').hidden=true;
   $('#practice-select-mode').textContent=selectingCards?'선택 마치기':'카드 선택하기';
   $('#practice-select-mode').setAttribute('aria-pressed',String(selectingCards));
   if(compositionMode)renderCompositionSelection();
@@ -531,7 +531,16 @@ function renderPurposeCollection(){
   const root=$('#word-list'),{all,shown}=collectionListCards();
   $('#word-count').textContent=shown.length+' / '+all.length+'개 '+(collectionPurpose==='words'?'단어':PURPOSE_LABELS[collectionPurpose]+' 카드')+(!wordMemoryMode&&addedDateMode==='range'?' · '+$('#added-date-from').value+($('#added-date-from').value===$('#added-date-to').value?'':' ~ '+$('#added-date-to').value):'');
   root.replaceChildren();
-  if(!shown.length){root.textContent='이 조건에 맞는 카드가 없어요.';return}
+  if(!shown.length){
+    const message=document.createElement('p'),action=document.createElement('button');
+    const hasExpressions=allCollectionCards().some(card=>card.type!=='words');
+    if(!hasExpressions&&collectionPurpose!=='words'){
+      message.textContent='아직 저장한 표현 카드가 없어요.';action.textContent='지문에서 첫 표현 저장하기';action.onclick=()=>returnToLibrary('news');
+    }else if(all.length){
+      message.textContent='현재 필터에 맞는 카드가 없어요.';action.textContent='필터 초기화';action.onclick=()=>{collectionCategory='all';favoriteOnly=false;addedDateMode='all';$('#word-search').value='';renderWordbook()};
+    }else{message.textContent='이 태그에 저장된 카드가 없어요. 다른 태그를 선택해 보세요.';root.append(message);return}
+    root.append(message,action);return;
+  }
   for(const card of shown){
     if(wordMemoryMode&&card.type==='words'){renderWordMemoryQuiz(root,card);continue}
     const article=document.createElement('article'),head=document.createElement('div'),title=document.createElement('strong'),actions=document.createElement('div');
@@ -567,6 +576,9 @@ function renderPurposeCollection(){
       save.type='button';save.textContent='저장';save.onclick=()=>{const purposes=[...checks.querySelectorAll('input:checked')].map(input=>input.value);setCardPurposes(card,purposes);saveCardDetails(card,{purposes});renderWordbook();status('학습 태그를 저장했어요.')};
       edit.onclick=()=>{editor.hidden=!editor.hidden};
       editor.append(checks,save);article.append(edit,editor);
+      if(missingQuestionTags(card).includes(collectionPurpose)){
+        const add=document.createElement('button');add.type='button';add.textContent='이 카드에 문제 추가';add.onclick=()=>openTaggedQuestionImport([card],collectionPurpose);article.append(add);
+      }
     }
     addPracticeControls(article,card);root.append(article);
   }
@@ -599,8 +611,8 @@ function renderWordbook(){
   $('#favorite-filter').textContent=favoriteOnly?'★ 즐겨찾기만':'☆ 즐겨찾기만';
   $('#favorite-filter').classList.toggle('active',favoriteOnly);
   $('#favorite-filter').setAttribute('aria-pressed',String(favoriteOnly));
-  $('#practice-add').hidden=collectionPurpose!=='write';
-  $('#tagged-question-add').hidden=!!compositionMode;
+  $('#practice-add').hidden=true;
+  $('#tagged-question-add').hidden=!!compositionMode||!allCollectionCards().some(card=>card.type!=='words');
   $('#practice-select-mode').hidden=true;$('#practice-start').hidden=true;
   renderLearningHub();renderWordMemoryToolbar();renderPurposeCollection();
 }
@@ -907,24 +919,28 @@ $('#practice-add').onclick=()=>{
   $('#practice-import-save').disabled=true;$('#practice-import').showModal();$('#practice-paste').focus();
 };
 const taggedQuestionDialog=document.createElement('dialog');taggedQuestionDialog.id='tagged-question-import';
-taggedQuestionDialog.innerHTML='<h2>태그별 문제 일괄 추가</h2><p>각 카드의 태그별 문제 수를 확인해 0개인 태그만 요청문에 넣어요. 생성된 문제를 아래에 한 번에 붙여넣으세요.</p><button id="tagged-question-copy" type="button">요청문 복사</button><textarea id="tagged-question-request" readonly rows="10" aria-label="태그별 문제 요청문"></textarea><textarea id="tagged-question-paste" rows="10" aria-label="태그별 문제 붙여넣기" placeholder="to speak | make a difference | Has anyone made a difference in your life? | 친구 덕분에 긍정적인 변화를 겪었다고 답하세요. | My friend made a real difference in my life."></textarea><p id="tagged-question-preview" role="status"></p><div class="review-actions"><button id="tagged-question-save" type="button">모두 저장</button><button id="tagged-question-close" type="button">닫기</button></div>';
+taggedQuestionDialog.innerHTML='<h2>카드 연습 문제 추가</h2><p>선택한 범위에서 문제가 0개인 태그만 요청문에 넣어요. 생성된 문제를 아래에 한 번에 붙여넣으세요.</p><button id="tagged-question-copy" type="button">요청문 복사</button><textarea id="tagged-question-request" readonly rows="10" aria-label="태그별 문제 요청문"></textarea><textarea id="tagged-question-paste" rows="10" aria-label="태그별 문제 붙여넣기" placeholder="to speak | make a difference | Has anyone made a difference in your life? | 친구 덕분에 긍정적인 변화를 겪었다고 답하세요. | My friend made a real difference in my life."></textarea><p id="tagged-question-preview" role="status"></p><div class="review-actions"><button id="tagged-question-save" type="button">모두 저장</button><button id="tagged-question-close" type="button">닫기</button></div>';
 document.body.append(taggedQuestionDialog);
-$('#tagged-question-add').onclick=()=>{
-  const cards=allCollectionCards().filter(card=>missingQuestionTags(card).length);
-  taggedQuestionDialog.querySelector('#tagged-question-request').value=bulkTaggedQuestionPrompt(cards);
+let taggedDialogCards=[],taggedDialogPurpose=null;
+function openTaggedQuestionImport(cards=allCollectionCards(),purpose=null){
+  taggedDialogCards=cards.filter(card=>missingQuestionTags(card).some(tag=>!purpose||tag===purpose));taggedDialogPurpose=purpose;
+  taggedQuestionDialog.querySelector('h2').textContent=purpose?`선택한 카드에 ${PURPOSE_LABELS[purpose]} 문제 추가`:'카드 연습 문제 추가';
+  taggedQuestionDialog.querySelector('#tagged-question-request').value=bulkTaggedQuestionPrompt(taggedDialogCards,purpose);
   taggedQuestionDialog.querySelector('#tagged-question-paste').value='';
-  const counts=Object.fromEntries(PURPOSES.map(purpose=>[purpose,cards.filter(card=>missingQuestionTags(card).includes(purpose)).length]));
-  taggedQuestionDialog.querySelector('#tagged-question-preview').textContent=`문제 0개 카드 ${cards.length}개 · to read ${counts.read}개 / to write ${counts.write}개 / to speak ${counts.speak}개`;
+  const counts=Object.fromEntries(PURPOSES.map(tag=>[tag,taggedDialogCards.filter(card=>missingQuestionTags(card).includes(tag)).length]));
+  taggedQuestionDialog.querySelector('#tagged-question-preview').textContent=`문제 0개 카드 ${taggedDialogCards.length}개 · to read ${counts.read}개 / to write ${counts.write}개 / to speak ${counts.speak}개`;
   taggedQuestionDialog.showModal();
-};
+}
+$('#tagged-question-add').onclick=()=>openTaggedQuestionImport();
 taggedQuestionDialog.querySelector('#tagged-question-copy').onclick=async()=>{
   const input=taggedQuestionDialog.querySelector('#tagged-question-request');
   try{await navigator.clipboard.writeText(input.value);status('요청문을 복사했어요.')}catch{input.focus();input.select();status('요청문을 선택했어요. 복사해 주세요.')}
 };
 taggedQuestionDialog.querySelector('#tagged-question-close').onclick=()=>taggedQuestionDialog.close();
 taggedQuestionDialog.querySelector('#tagged-question-save').onclick=()=>{
-  const parsed=parseTaggedQuestions(taggedQuestionDialog.querySelector('#tagged-question-paste').value),cards=allCollectionCards(),matches=[],errors=[...parsed.errors];
+  const parsed=parseTaggedQuestions(taggedQuestionDialog.querySelector('#tagged-question-paste').value),cards=taggedDialogCards,matches=[],errors=[...parsed.errors];
   for(const purpose of PURPOSES){
+    if(taggedDialogPurpose&&purpose!==taggedDialogPurpose){if(parsed.rows.some(row=>row.purpose===purpose))errors.push(`${PURPOSE_LABELS[purpose]} 태그는 현재 선택한 범위가 아니에요.`);continue}
     const matched=matchPracticeQuestions(parsed.rows.filter(row=>row.purpose===purpose),cards,collectionCategory,{purpose});
     matches.push(...matched.matches);errors.push(...matched.errors);
   }
@@ -992,7 +1008,7 @@ const learningHub=$('#learning-hub');
 learningHub.innerHTML=`<div class="learning-head"><div><small>YOUR LITTLE STUDY DESK</small><h2 id="learning-title">Practice</h2><p id="learning-guide"></p></div><button id="learning-close" type="button">닫기</button></div>
   <nav class="learning-mode" aria-label="연습 종류"><button type="button" data-learning-mode="practice">Practice</button><button type="button" data-learning-mode="mini">Mini tasks</button></nav>
   <nav class="learning-purposes" aria-label="연습 태그"><button type="button" data-learning-purpose="read">to read</button><button type="button" data-learning-purpose="write">to write</button><button type="button" data-learning-purpose="speak">to speak</button></nav>
-  <div id="learning-setup"><div class="learning-pick"><label>뽑는 방식<select id="learning-pick-mode"><option value="all">전체 랜덤</option><option value="new">신규 · 완료 0회</option><option value="review">복습 · 오래된 순</option></select></label><label>카드 개수<input id="learning-count" type="number" min="1" value="3"></label><button id="learning-random" type="button">🎲 랜덤으로 뽑기</button><button id="learning-clear" type="button">선택 비우기</button></div><p id="learning-available"></p><div id="learning-selected"></div><div id="learning-missing" class="learning-missing" hidden><p id="learning-missing-message"></p></div><div class="learning-actions"><button id="learning-start" type="button">시작하기</button><button id="learning-add-questions" type="button">문제 만들기·붙여넣기</button><button id="learning-copy" type="button">채팅 요청문 복사</button></div><textarea id="learning-prompt" readonly aria-label="채팅 요청문"></textarea><div id="learning-mini-editor" hidden><h3>채팅에서 만든 미니 테스트 붙여넣기</h3><p id="learning-paste-guide"></p><textarea id="learning-paste" rows="5"></textarea><button id="learning-save-mini" type="button">미니 테스트 저장</button><h3>저장한 미니 테스트</h3><div id="learning-mini-list"></div></div></div>
+  <div id="learning-setup"><button id="learning-quick-start" type="button">추천 카드로 바로 시작</button><div class="learning-pick"><label>뽑는 방식<select id="learning-pick-mode"><option value="all">전체 랜덤</option><option value="new">신규 · 완료 0회</option><option value="review">복습 · 오래된 순</option></select></label><label>카드 개수<input id="learning-count" type="number" min="1" value="3"></label><button id="learning-random" type="button">🎲 랜덤으로 뽑기</button><button id="learning-clear" type="button">선택 비우기</button></div><p id="learning-available"></p><div id="learning-selected"></div><div id="learning-missing" class="learning-missing" hidden><p id="learning-missing-message"></p></div><div class="learning-actions"><button id="learning-start" type="button">시작하기</button><button id="learning-add-questions" type="button">선택한 카드에 문제 추가</button><button id="learning-copy" type="button">채팅 요청문 복사</button></div><textarea id="learning-prompt" readonly aria-label="채팅 요청문"></textarea><div id="learning-mini-editor" hidden><h3>채팅에서 만든 미니 테스트 붙여넣기</h3><p id="learning-paste-guide"></p><textarea id="learning-paste" rows="5"></textarea><button id="learning-save-mini" type="button">미니 테스트 저장</button><h3>저장한 미니 테스트</h3><div id="learning-mini-list"></div></div></div>
   <div id="learning-test" hidden></div>`;
 let learningMode=null,learningStep='setup',learningQueue=[],learningSessionCards=[],learningActiveTask=null,learningRecognition=null,learningTimer=null,learningSeconds=120;
 const learningDraftKey='reader:learning-draft';
@@ -1067,6 +1083,9 @@ function renderLearningHub(){
   const progress=learningMode==='practice'?weeklyPracticeProgress(allCards,collectionPurpose):null;
   const candidates=eligibleCards(allCards,{purpose:collectionPurpose,source,mode}).filter(card=>!coverage||coverage.relevantIds.has(card.id));
   const cards=coverage&&mode==='weekly'?candidates.filter(card=>coverage.pendingIds.has(card.id)):candidates;
+  const readyCards=eligibleCards(allCards,{purpose:collectionPurpose,source,mode:'all'}).filter(card=>(collectionPurpose==='read'?cardReadingQuestions(card):collectionPurpose==='write'?cardQuestions(card):cardSpeakingQuestions(card)).length);
+  learningEl('learning-quick-start').hidden=learningMode!=='practice';
+  learningEl('learning-quick-start').disabled=!readyCards.length;
   weeklyProgress.hidden=false;
   if(progress)weeklyProgress.innerHTML=`<strong>이번 주 연습 ${progress.completed}/${progress.ready}개</strong><span>전체 카드 ${progress.total}개 · 문제 없는 카드 포함</span><progress max="${Math.max(progress.ready,1)}" value="${progress.completed}"></progress>`;
   else if(coverage){
@@ -1084,7 +1103,7 @@ function renderLearningHub(){
   learningEl('learning-missing').hidden=!missing.length;
   learningEl('learning-missing-message').textContent=missing.length+'개 카드에 '+({read:'읽기',write:'영작',speak:'말하기'}[collectionPurpose])+' 문제가 없습니다. 만들어 주세요.';
   learningEl('learning-start').hidden=learningMode==='mini';learningEl('learning-start').disabled=!selected.length||!!missing.length;
-  learningEl('learning-add-questions').hidden=learningMode!=='practice';
+  learningEl('learning-add-questions').hidden=learningMode!=='practice'||!missing.length;
   learningEl('learning-mini-editor').hidden=learningMode!=='mini';
   learningEl('learning-copy').disabled=!selected.length||!!coverage&&!coverage.readyForMini;
   learningEl('learning-prompt').value=learningMode==='mini'&&selected.length&&coverage?.readyForMini?miniTaskPrompt(collectionPurpose,selected):'';
@@ -1106,7 +1125,15 @@ function renderMiniTaskList(){
 }
 function saveMiniTasks(){localStorage.setItem('reader:mini-tasks',JSON.stringify(miniTasks));queueCloudSave()}
 learningEl('learning-close').onclick=closeLearningHub;
-learningEl('learning-add-questions').onclick=()=>$('#tagged-question-add').click();
+learningEl('learning-add-questions').onclick=()=>openTaggedQuestionImport(selectedLearningCards(),collectionPurpose);
+learningEl('learning-quick-start').onclick=()=>{
+  const cards=eligibleCards(allCollectionCards(),{purpose:collectionPurpose,source:$('#source-filter').value,mode:'all'})
+    .filter(card=>(collectionPurpose==='read'?cardReadingQuestions(card):collectionPurpose==='write'?cardQuestions(card):cardSpeakingQuestions(card)).length)
+    .sort((a,b)=>cardMetric(a,'practiceCompletions')-cardMetric(b,'practiceCompletions')||cardLastStudiedAt(a)-cardLastStudiedAt(b))
+    .slice(0,3);
+  if(!cards.length){status('연습할 문제가 없습니다. 카드에 문제를 추가해 주세요.');return}
+  selectedCards=new Set(cards.map(card=>card.id));renderWordbook();saveLearningDraft();learningEl('learning-start').click();
+};
 learningHub.querySelectorAll('[data-learning-mode]').forEach(button=>button.onclick=()=>{learningMode=button.dataset.learningMode;learningEl('learning-pick-mode').value=learningMode==='mini'?'weekly':'all';selectedCards.clear();if(learningMode==='mini')selectUnpracticedMiniCards();renderWordbook();saveLearningDraft()});
 learningHub.querySelectorAll('[data-learning-purpose]').forEach(button=>button.onclick=()=>{collectionPurpose=button.dataset.learningPurpose;selectedCards.clear();if(learningMode==='mini')selectUnpracticedMiniCards();renderWordbook();saveLearningDraft()});
 learningEl('learning-pick-mode').onchange=renderLearningHub;
@@ -1421,11 +1448,13 @@ function renderContinuePanel(){
   const task=compositionTasks.find(item=>item.id===compose?.taskId&&!item.deletedAt);
   const options=[];
   const passages=unfinishedPassages(materials);
+  const recentPassage=materials.filter(item=>item.category==='news'&&!item.deletedAt).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];
+  if(recentPassage){const state=passageStudyStatus(recentPassage);options.push([`최근 지문 · ${recentPassage.title} · ${state.label} → ${state.action}`,'passage',()=>materialUI.openQuestions(recentPassage,state.mode),null])}
   if(task)options.push(['작문 이어하기 · '+compositionLabel(task.mode),'composition',()=>{$('#open-wordbook').click();compositionMode=task.mode;$('#composition-open').textContent='작문 닫기';openCompositionTask(task,compose)},()=>clearDraft(compositionDraftKey)]);
   if(setup&&(setup.cardIds?.length||setup.english?.trim()||setup.korean?.trim()||setup.editingId))options.push(['작문 문제 만들기 이어하기','composition',()=>{$('#open-wordbook').click();openCompositionSetup(setup)},()=>clearDraft(compositionSetupKey)]);
   if(practice?.queue?.length)options.push(['카드 문제 이어 풀기 · 남은 '+practice.queue.length+'개','practice',()=>{$('#open-wordbook').click();resumePractice(practice)},()=>clearDraft(practiceDraftKey)]);
   if(learning?.mode&&(learning.step==='test'||learning.cardIds?.length))options.push([(learning.mode==='mini'?'Mini tasks':'Practice')+' 이어하기 · '+(PURPOSE_LABELS[learning.purpose]||''),'practice',()=>resumeLearningHub(learning),()=>clearDraft(learningDraftKey)]);
-  for(const passage of passages)options.push(['지문 문제 이어 풀기 · '+passage.title,'passage',()=>materialUI.openQuestions(passage),()=>{
+  for(const passage of passages.filter(item=>item.id!==recentPassage?.id))options.push(['지문 문제 이어 풀기 · '+passage.title,'passage',()=>materialUI.openQuestions(passage,'solve'),()=>{
     for(const group of passage.questionGroups||[])if(!group.submitted)group.responses={};
     passage.updatedAt=Date.now();localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave();renderContinuePanel();
   }]);
@@ -1433,9 +1462,8 @@ function renderContinuePanel(){
     const row=document.createElement('div'),button=document.createElement('button'),remove=document.createElement('button');
     row.className='continue-item';
     button.type='button';button.dataset.kind=kind;button.textContent=label;button.onclick=action;
-    remove.type='button';remove.className='continue-remove';remove.textContent='×';remove.setAttribute('aria-label',label+' 삭제');
-    remove.onclick=()=>{if(confirm('이 이어하기 기록을 지울까요?'))removeAction()};
-    row.append(button,remove);root.append(row);
+    if(removeAction){remove.type='button';remove.className='continue-remove';remove.textContent='×';remove.setAttribute('aria-label',label+' 삭제');remove.onclick=()=>{if(confirm('이 이어하기 기록을 지울까요?'))removeAction()}}
+    row.append(button);if(removeAction)row.append(remove);root.append(row);
   }
   panel.hidden=!options.length;
 }

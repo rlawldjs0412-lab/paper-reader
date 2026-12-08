@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,pickRandomCards,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages} from './practice-questions.js';
+import {groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,pickRandomCards,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages,passageStudyStatus} from './practice-questions.js';
+
+test('passage list action follows saved question progress',()=>{
+  const empty={questionGroups:[]};
+  assert.deepEqual(passageStudyStatus(empty),{total:0,answered:0,graded:false,label:'문제 없음',action:'이 지문의 IELTS 문제 추가',mode:'paste'});
+  const passage={questionGroups:[{items:[{id:'a'},{id:'b'}],responses:{a:'A'},submitted:false}]};
+  assert.equal(passageStudyStatus(passage).label,'1/2문제 풂');
+  assert.equal(passageStudyStatus(passage).action,'이어 풀기');
+  passage.questionGroups[0].submitted=true;
+  assert.equal(passageStudyStatus(passage).action,'결과 보기');
+});
 
 test('the same expression saved as a phrase and a sentence becomes one tagged card',()=>{
   const source=(kind,category)=>({item:{category},entry:{kind,purposes:['read']}});

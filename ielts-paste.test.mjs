@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseIeltsPaste} from './ielts-paste.js';
-import {gradeIeltsAnswer,parseIeltsAnswerPaste,locateIeltsEvidence,applyIeltsAnswerRows} from './ielts-questions.js';
+import {gradeIeltsAnswer,parseIeltsAnswerPaste,locateIeltsEvidence,applyIeltsAnswerRows,canGradeIelts,defaultIeltsInstructions} from './ielts-questions.js';
+
+test('saved answers allow direct grading and individual questions have instructions',()=>{
+  const groups=[{items:[{answer:'A'},{answer:'B'}]}];
+  assert.equal(canGradeIelts(groups),true);
+  groups[0].items[1].answer='';
+  assert.equal(canGradeIelts(groups),false);
+  assert.ok(defaultIeltsInstructions.mcq);
+  assert.ok(defaultIeltsInstructions.short);
+});
 
 const sample=`[GROUP: TFNG]
 INSTRUCTIONS: Write TRUE, FALSE or NOT GIVEN.

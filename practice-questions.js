@@ -158,6 +158,22 @@ export function unfinishedPassages(materials){
   )).sort((a,b)=>b.updatedAt-a.updatedAt);
 }
 
+export function passageStudyStatus(passage){
+  const groups=passage.questionGroups||[];
+  const entries=groups.length?groups.flatMap(group=>(group.items||[]).map(item=>({group,item}))):(passage.questions||[]).map(item=>({group:{responses:{}},item}));
+  const width=item=>Math.max(1,(Number(item.numberEnd)||Number(item.number)||1)-(Number(item.number)||1)+1);
+  const total=entries.reduce((count,{item})=>count+width(item),0);
+  const answered=entries.filter(({group,item})=>{
+    const value=group.responses?.[item.id]??item.response;
+    return Array.isArray(value)?value.length>0:Boolean(String(value||'').trim());
+  }).reduce((count,{item})=>count+width(item),0);
+  const graded=total>0&&groups.length>0&&groups.every(group=>group.submitted);
+  return {total,answered,graded,
+    label:!total?'문제 없음':graded?'채점 완료':`${answered}/${total}문제 풂`,
+    action:!total?'이 지문의 IELTS 문제 추가':graded?'결과 보기':answered?'이어 풀기':'문제 풀기',
+    mode:!total?'paste':graded?'summary':'solve'};
+}
+
 export function advancePracticeQueue(queue,correct){
   return correct?queue.slice(1):[...queue.slice(1),queue[0]];
 }

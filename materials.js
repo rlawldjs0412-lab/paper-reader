@@ -1,4 +1,5 @@
-import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261208-drag-words';
+import {createIeltsQuestionsUI} from './ielts-questions.js?v=20261208-study-flow';
+import {passageStudyStatus} from './practice-questions.js?v=20261208-study-flow';
 import {locateExpressionImport,studyEntryType,isSingleWord} from './expression-import.js?v=20261208-editable-import';
 import {createExpressionImportEditor} from './expression-import-editor.js?v=20261208-editable-import';
 import {entryPurposes,PURPOSES,PURPOSE_LABELS,mergePurposeTags} from './purpose-tags.js';
@@ -384,10 +385,17 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(category==='academic')return;
     const root=$('#cards');root.replaceChildren();
     for(const item of getItems().filter(value=>value.category===category&&!value.deletedAt)){
-      const card=button('',()=>open(item));
+      const card=document.createElement('div');
       card.className='card material-card';
-      const title=document.createElement('strong');title.textContent=item.title;
-      card.append(title);card.style.setProperty('--stack-order',root.children.length);root.append(card);
+      const title=button('',()=>open(item));title.className='material-card-main';
+      const name=document.createElement('strong');name.textContent=item.title;title.append(name);
+      card.append(title);
+      if(item.category==='news'){
+        const state=passageStudyStatus(item),badge=document.createElement('span'),action=button(state.action,()=>openQuestions(item,state.mode));
+        badge.className='material-card-status';badge.textContent=state.label;action.className='material-card-action';
+        title.append(badge);card.append(action);
+      }
+      card.style.setProperty('--stack-order',root.children.length);root.append(card);
     }
     if(!root.children.length){
       const empty=document.createElement('p');empty.className='library-empty';
@@ -429,8 +437,9 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     essayView='annotated';$('#material-view').dataset.essayView=essayView;
     for(const button of document.querySelectorAll('#essay-view-toggle button'))button.setAttribute('aria-pressed',String(button.dataset.essayView===essayView));
     $('#material-view').dataset.category=item.category;
-    $('#material-view').dataset.newsView='passage';
-    for(const control of document.querySelectorAll('#news-mobile-switch button'))control.setAttribute('aria-pressed',String(control.dataset.newsView==='passage'));
+    const hasQuestions=item.category==='news'&&passageStudyStatus(item).total>0;
+    $('#material-view').dataset.newsView=hasQuestions?'questions':'passage';
+    for(const control of document.querySelectorAll('#news-mobile-switch button'))control.setAttribute('aria-pressed',String(control.dataset.newsView===(hasQuestions?'questions':'passage')));
     $('#ielts-tab').hidden=item.category!=='news';
     $('#material-view').dataset.essayOrigin=item.essayOrigin||'reference';
     $('#material-heading').textContent=item.title;
@@ -455,7 +464,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     }
     $('#material-save-guide').textContent=saveGuides[item.category]||'';
     $('#material-selection-guide').textContent=saveGuides[item.category]||'';
-    setMaterialPanel(item.category==='news'?'study':'expressions');
+    setMaterialPanel(item.category==='news'?(hasQuestions?'ielts':'study'):'expressions');
     $('#expression-heading').textContent=item.category==='essays'?'Essay Expressions':item.category==='news'?'Passage Expressions':'Saved Expressions';
     $('#expression-hint').textContent=item.category==='essays'?'본문에서 표현을 선택해 메모와 더 세련된 표현을 남겨보세요.':item.category==='news'?'지문에서 배우고 싶은 단어나 표현을 선택해 저장하세요.':'스크립트에서 표현이나 따라하고 싶은 문장을 선택해 저장하세요.';
     renderBody();renderNotes();updateEssayCounts();
@@ -1057,5 +1066,10 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,status,a
     if(!current||!confirm('이 자료와 기록을 삭제할까요?'))return;
     const deleted=current;close();deleteItem(deleted.id);activate(null);setCategory(deleted.category);status('자료를 삭제했어요.');
   };
-  return {setCategory,showArchive,renderCards,open,close,getCategory:()=>category,openQuestions:item=>{open(item);setMaterialPanel('ielts');ieltsUI.render();$('#material-view').dataset.newsView='questions';document.querySelectorAll('#news-mobile-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.newsView==='questions')))},openEntry:(item,entry)=>{open(item);openExpression(entry.id);const mark=[...$('#material-body').querySelectorAll('mark')].find(element=>element.dataset.entryIds.split(',').includes(entry.id));mark?.scrollIntoView({block:'center',behavior:'smooth'});document.querySelector('[data-saved-id="'+entry.id+'"]')?.classList.add('selected')},refresh:()=>{if(current){const next=getItems().find(item=>item.id===current.id&&!item.deletedAt);if(next)open(next);else close()}renderCards()}};
+  function openQuestions(item,mode){
+    open(item);setMaterialPanel('ielts');if(mode)ieltsUI.openMode(mode);else ieltsUI.render();
+    $('#material-view').dataset.newsView='questions';
+    document.querySelectorAll('#news-mobile-switch button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.newsView==='questions')));
+  }
+  return {setCategory,showArchive,renderCards,open,close,getCategory:()=>category,openQuestions,openEntry:(item,entry)=>{open(item);openExpression(entry.id);const mark=[...$('#material-body').querySelectorAll('mark')].find(element=>element.dataset.entryIds.split(',').includes(entry.id));mark?.scrollIntoView({block:'center',behavior:'smooth'});document.querySelector('[data-saved-id="'+entry.id+'"]')?.classList.add('selected')},refresh:()=>{if(current){const next=getItems().find(item=>item.id===current.id&&!item.deletedAt);if(next)open(next);else close()}renderCards()}};
 }

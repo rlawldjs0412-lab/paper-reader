@@ -2,6 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,miniTaskPrompt} from './study-prompts.js';
 
+test('selected tag prompt excludes other missing tags on the same card',()=>{
+  const card={type:'expressions',form:'make a difference',sources:[{item:{category:'scripts'},entry:{purposes:['read','speak']}}]};
+  const prompt=bulkTaggedQuestionPrompt([card],'speak');
+  assert.match(prompt,/make a difference \(to speak\)/);
+  assert.doesNotMatch(prompt,/make a difference \(to read/);
+});
+
 const card=(form,purpose,{completions=0,writing=[],reading=[]}={})=>({type:'expressions',form,sources:[{item:{category:purpose==='read'?'news':'essays'},entry:{kind:'expression',form,context:`A sentence with ${form}.`,purposes:[purpose],practiceCompletions:completions,practiceQuestions:writing,readingQuestions:reading}}]});
 
 test('bulk writing requests include only to write cards',()=>{
