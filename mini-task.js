@@ -1,4 +1,4 @@
-import {cardPurposes} from './purpose-tags.js';
+import {cardPurposes,entryPurposes} from './purpose-tags.js';
 import {isSpeakingQuestion} from './study-prompts.js';
 
 const KOREA_OFFSET=9*60*60*1000;
@@ -33,6 +33,37 @@ export function purposeCompletionStats(card,tasks,purpose){
     &&(task.cardIds||task.cards?.map(item=>item.id)||[]).some(id=>ids.has(id)))
     .flatMap(task=>task.attempts||[]).filter(attempt=>Number(attempt.at)>0);
   return {count:direct+attempts.length,lastStudiedAt:Math.max(directLast,...attempts.map(attempt=>Number(attempt.at)||0))};
+}
+
+export function backfillLegacyPurposeCompletions(data){
+  let changed=0;
+  const tasks=data.miniTasks||[];
+  const questionField={read:'readingQuestions',write:'practiceQuestions',speak:'speakingQuestions'};
+  const restore=(entry,category)=>{
+    const total=Number(entry.practiceCompletions)||0;
+    if(total<1)return;
+    const purposes=entryPurposes(entry,category,entry.kind==='word'?'words':'expressions');
+    const withQuestions=purposes.filter(purpose=>(entry[questionField[purpose]]||[]).length>0);
+    const purpose=purposes.length===1?purposes[0]:withQuestions.length===1?withQuestions[0]:null;
+    if(!purpose||purpose==='write')return;
+    const form=entry.form||entry.quote;
+    const countedMini=tasks.filter(task=>task.cards?.some(card=>card.form===form))
+      .flatMap(task=>(task.attempts||[]).filter(attempt=>attempt.practiceCounted!==false||task.purpose==='write')).length;
+    const assigned=Object.values(entry.practiceCompletionsByPurpose||{}).reduce((sum,count)=>sum+(Number(count)||0),0);
+    const missing=Math.max(0,total-assigned-countedMini);
+    if(!missing)return;
+    entry.practiceCompletionsByPurpose??={};
+    entry.practiceCompletionsByPurpose[purpose]=(Number(entry.practiceCompletionsByPurpose[purpose])||0)+missing;
+    entry.practiceLastStudiedByPurpose??={};
+    entry.practiceLastStudiedByPurpose[purpose]=Math.max(Number(entry.practiceLastStudiedByPurpose[purpose])||0,Number(entry.practiceLastCompletedAt)||Number(entry.practiceLastStudiedAt)||0);
+    changed++;
+  };
+  for(const item of data.materials||[]){
+    if(item.deletedAt)continue;
+    for(const entry of item.expressions||[])restore(entry,item.category);
+  }
+  for(const notes of Object.values(data.notes||{}))for(const entry of notes||[])restore(entry,'academic');
+  return changed;
 }
 
 export function weeklyMiniCoverage(cards,tasks,purpose,now=Date.now()){

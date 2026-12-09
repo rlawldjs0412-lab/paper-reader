@@ -28,7 +28,7 @@ export function dailyReadingPrompt(cards){
 
 export function miniTaskTemplate(purpose){
   if(purpose==='read')return '양식 (본문에 맞춰 3~10문제): 제목 | 영어 본문(200~900단어, 여러 문단 가능, 각 문제 근거는 [[문제번호:본문 구절]]) | 질문1 | 답1 | … | 질문N | 답N\n표현: {표현}';
-  if(purpose==='write')return '선택한 표현을 모두 사용해 공백 포함 약 250자의 자연스러운 영어 에세이를 쓰고, 문장별 한국어 번역을 붙여 주세요.\n양식: 제목 | 영어 문단 | 한국어 문단\n표현: {표현}';
+  if(purpose==='write')return '선택한 표현을 모두 사용해 공백 포함 약 250자의 자연스러운 영어 에세이를 쓰고, 한국어 번역을 붙여 주세요. 두 본문의 문단 구분을 맞춰 주세요.\n양식: 제목 | 영어 문단 | 한국어 문단\n표현: {표현}';
   return '양식 (2분 스피치): 제목 | 영어 스피치 주제 | 핵심 아이디어\n표현: {표현}';
 }
 export function normalizeMiniTaskTemplate(purpose,template){
@@ -38,6 +38,8 @@ export function normalizeMiniTaskTemplate(purpose,template){
 표현: {표현}`;
   const oldPrefix='영어 문단을 먼저 작성하고 한국어 문단은 이를 문장별로 번역하세요.\n';
   if(source===oldDefault||source===oldPrefix+oldDefault)return miniTaskTemplate('write');
+  const previousEssayDefault='선택한 표현을 모두 사용해 공백 포함 약 250자의 자연스러운 영어 에세이를 쓰고, 문장별 한국어 번역을 붙여 주세요.\n양식: 제목 | 영어 문단 | 한국어 문단\n표현: {표현}';
+  if(source===previousEssayDefault)return miniTaskTemplate('write');
   if(source===miniTaskTemplate('write'))return source;
   const reordered=source.replace(/한국어\s*문단\s*\|\s*영어\s*문단/g,'영어 문단 | 한국어 문단').replace(/한국어[·∙/]영어\s*문장\s*수/g,'영어·한국어 문장 수');
   return /영어(?:\s*문단)?(?:을|를)?\s*먼저/.test(reordered)?reordered:'영어 문단을 먼저 작성하고 한국어 문단은 이를 문장별로 번역하세요.\n'+reordered;

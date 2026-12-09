@@ -6,8 +6,8 @@ import {studyEntryType,locateExpressionImport,isSingleWord} from './expression-i
 import {createExpressionImportEditor} from './expression-import-editor.js?v=20261208-editable-import';
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags,mergePurposeTags} from './purpose-tags.js';
-import {eligibleCards,legacyMiniAttemptCount,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress,pickWeeklyPracticeCards,purposeCompletionStats} from './mini-task.js?v=20261209-purpose-counts';
-import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt,miniTaskTemplate,normalizeMiniTaskTemplate} from './study-prompts.js?v=20261209-essay-model';
+import {eligibleCards,legacyMiniAttemptCount,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress,pickWeeklyPracticeCards,purposeCompletionStats,backfillLegacyPurposeCompletions} from './mini-task.js?v=20261209-read-history';
+import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt,miniTaskTemplate,normalizeMiniTaskTemplate} from './study-prompts.js?v=20261209-paragraph-translation';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 import {backfillUndatedCompletions} from './completion-backfill.js?v=20261208-completion-dates';
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
@@ -105,8 +105,8 @@ localStorage.setItem('reader:wordbook',JSON.stringify(wordbook));
 try{papers=JSON.parse(localStorage.getItem('reader:papers'))||[]}catch{papers=[]}
 try{materials=JSON.parse(localStorage.getItem('reader:materials'))||[]}catch{materials=[]}
 let studyCleanup={};try{studyCleanup=JSON.parse(localStorage.getItem('reader:study-cleanup'))||{}}catch{}
-const initialStudyData={materials,studyCleanup,readCompletionResetAt};
-const initialCleaned=clearOldReadCompletions(initialStudyData)+applyStudyCleanup(initialStudyData)+compactDeletedMaterials(initialStudyData)+backfillUndatedCompletions(initialStudyData);
+const initialStudyData={materials,miniTasks,studyCleanup,readCompletionResetAt};
+const initialCleaned=clearOldReadCompletions(initialStudyData)+applyStudyCleanup(initialStudyData)+compactDeletedMaterials(initialStudyData)+backfillUndatedCompletions(initialStudyData)+backfillLegacyPurposeCompletions(initialStudyData);
 materials=initialStudyData.materials;
 if(initialCleaned)localStorage.setItem('reader:materials',JSON.stringify(materials));
 if(!papers.some(p=>p.id===first.id))papers.unshift(first);
@@ -1468,6 +1468,7 @@ function openMiniTask(task,draft=null){
   if(task.purpose==='read'){body.classList.add('learning-mini-read');answersPanel.className='learning-mini-questions'}
   const forms=document.createElement('p');forms.className='learning-task-forms';forms.textContent=(task.purpose==='write'?'꼭 사용할 표현: ':'활용한 표현: ')+task.cards.map(card=>card.form).join(' · ');forms.hidden=task.purpose!=='write';
   const content=document.createElement('p');content.className='learning-task-text';content.textContent=task.purpose==='read'?task.paragraph:task.purpose==='write'?task.korean:task.prompt;
+  if(task.purpose==='write')content.classList.add('learning-writing-korean');
   let showEvidence=false,revealEvidence=()=>{},jumpToEvidence=()=>{};
   if(task.purpose==='read'){
     const passage=document.createElement('div'),hint=document.createElement('small');
@@ -1517,8 +1518,12 @@ function openMiniTask(task,draft=null){
     renderPassage();
     revealEvidence=()=>{showEvidence=true;renderPassage()};
     jumpToEvidence=number=>content.querySelector(`[data-mini-evidence-numbers~="${number}"]`)?.scrollIntoView({block:'center',behavior:'smooth'});
+  }else if(task.purpose==='write'){
+    const disclosure=document.createElement('details'),summary=document.createElement('summary');
+    disclosure.className='learning-writing-forms';summary.textContent=`사용할 표현 보기 · ${task.cards.length}개`;
+    disclosure.append(summary,forms);body.append(disclosure,content);
   }else body.append(content);
-  answersPanel.append(forms);
+  if(task.purpose!=='write')answersPanel.append(forms);
   if(task.purpose==='write'){renderParagraphWritingPractice(task,body,draft);saveLearningDraft();return}
   const inputs=[];
   if(task.purpose==='read')for(const [index,question] of task.questions.entries()){
@@ -2126,6 +2131,7 @@ function snapshot(){
   applyStudyCleanup(data);
   compactDeletedMaterials(data);
   backfillUndatedCompletions(data);
+  backfillLegacyPurposeCompletions(data);
   return data;
 }
 function mergeState(remote,local){
@@ -2159,6 +2165,7 @@ function mergeState(remote,local){
   clearOldReadCompletions(combined);
   applyStudyCleanup(combined);
   backfillUndatedCompletions(combined);
+  backfillLegacyPurposeCompletions(combined);
   return combined;
 }
 function applyState(data){
@@ -2167,6 +2174,7 @@ function applyState(data){
   applyStudyCleanup(data);
   compactDeletedMaterials(data);
   backfillUndatedCompletions(data);
+  backfillLegacyPurposeCompletions(data);
   studyCleanup=data.studyCleanup||{};localStorage.setItem('reader:study-cleanup',JSON.stringify(studyCleanup));
   readCompletionResetAt=Number(data.readCompletionResetAt)||0;
   localStorage.setItem('reader:read-completion-reset-at',String(readCompletionResetAt));

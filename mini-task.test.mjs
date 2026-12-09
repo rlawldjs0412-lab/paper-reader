@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {eligibleCards,koreaWeekStart,legacyMiniAttemptCount,miniTasksForCategory,parseMiniPassage,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress,pickWeeklyPracticeCards,purposeCompletionStats} from './mini-task.js';
+import {eligibleCards,koreaWeekStart,legacyMiniAttemptCount,miniTasksForCategory,parseMiniPassage,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress,pickWeeklyPracticeCards,purposeCompletionStats,backfillLegacyPurposeCompletions} from './mini-task.js';
 
 const card=(id,category,purposes,completions=0,date=0)=>({id,type:'expressions',form:id,sources:[{item:{category},entry:{purposes,practiceCompletions:completions,practiceLastStudiedAt:date,practiceCompletionsByPurpose:Object.fromEntries(purposes.map(purpose=>[purpose,completions])),practiceLastStudiedByPurpose:Object.fromEntries(purposes.map(purpose=>[purpose,date]))}}]});
 
@@ -13,6 +13,19 @@ test('completion counts stay separate for each tag and finished model essays cou
   const tasks=[{purpose:'write',cardIds:['shared'],attempts:[{at:200}]},{purpose:'write',cardIds:['shared'],attempts:[]}];
   assert.deepEqual(purposeCompletionStats(item,tasks,'write'),{count:1,lastStudiedAt:200});
   assert.deepEqual(eligibleCards([item],{purpose:'write',mode:'review',tasks}).map(value=>value.id),['shared']);
+});
+
+test('old reading completions are restored without marking writing practice done',()=>{
+  const read={kind:'expression',form:'read only',purposes:['read'],practiceCompletions:1,practiceLastCompletedAt:200,readingQuestions:[{id:'q'}]};
+  const mixed={kind:'expression',form:'mixed',purposes:['read','write'],practiceCompletions:1,practiceLastCompletedAt:210,readingQuestions:[{id:'q'}]};
+  const write={kind:'expression',form:'write only',purposes:['write'],practiceCompletions:1,practiceLastCompletedAt:220};
+  const data={materials:[{category:'news',expressions:[read,mixed,write]}],miniTasks:[]};
+  assert.equal(backfillLegacyPurposeCompletions(data),2);
+  assert.deepEqual(read.practiceCompletionsByPurpose,{read:1});
+  assert.deepEqual(mixed.practiceCompletionsByPurpose,{read:1});
+  assert.equal(write.practiceCompletionsByPurpose,undefined);
+  assert.equal(backfillLegacyPurposeCompletions(data),0);
+  assert.equal(purposeCompletionStats({id:'read',sources:[{entry:read}]},[],'read').count,1);
 });
 test('purpose filtering keeps overlapping tags and new/review card order',()=>{
   const cards=[card('a','news',['read','write']),card('b','essays',['write'],2,100),card('c','scripts',['speak'],1,50),card('d','news',['read'],1,10)];

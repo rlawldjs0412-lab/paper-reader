@@ -592,6 +592,9 @@ header button:not(#brand-home):hover{background:#3b4050}
 .weekly-essay-topic-form{display:flex;gap:8px;flex-wrap:wrap}
 .weekly-essay-topic-form input{flex:1;min-width:220px}
 .learning-writing-paragraph{display:block;width:100%;min-height:160px;box-sizing:border-box;padding:20px;border:1px solid #d9d6ce;border-radius:14px;background:#fff;color:#252933;font-size:17px;line-height:2.25;white-space:pre-wrap;overflow-wrap:anywhere}
+.learning-writing-korean{margin:0;white-space:pre-wrap}
+.learning-writing-forms summary{cursor:pointer;font-weight:700;color:#5e5137}
+.learning-writing-forms .learning-task-forms{margin:10px 0 0}
 .learning-writing-word{display:inline-block;min-width:0;max-width:100%;box-sizing:content-box;padding:2px;border:0;border-bottom:2px solid #7d8c83;border-radius:0;background:transparent;color:inherit;font:inherit;line-height:1.4;vertical-align:baseline;text-align:center}
 .learning-writing-word:focus{outline:2px solid #376bd8;outline-offset:2px;background:#eef3ff}
 .learning-writing-word.correct{border-bottom-color:#76a578;background:#e5f3e4;color:#24582f;font-weight:700}
