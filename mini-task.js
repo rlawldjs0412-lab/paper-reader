@@ -1,4 +1,3 @@
-import {cardMetric,cardLastStudiedAt} from './study-sort.js';
 import {cardPurposes} from './purpose-tags.js';
 import {isSpeakingQuestion} from './study-prompts.js';
 
@@ -25,6 +24,17 @@ export function legacyMiniAttemptCount(tasks,cardIds){
   },0);
 }
 
+export function purposeCompletionStats(card,tasks,purpose){
+  const entries=card.sources.map(source=>source.note||source.entry);
+  const direct=entries.reduce((count,entry)=>count+(Number(entry.practiceCompletionsByPurpose?.[purpose])||0),0);
+  const directLast=Math.max(0,...entries.map(entry=>Number(entry.practiceLastStudiedByPurpose?.[purpose])||0));
+  const ids=new Set([card.id,...(card.legacyIds||[])]);
+  const attempts=tasks.filter(task=>task.purpose===purpose&&!task.deletedAt
+    &&(task.cardIds||task.cards?.map(item=>item.id)||[]).some(id=>ids.has(id)))
+    .flatMap(task=>task.attempts||[]).filter(attempt=>Number(attempt.at)>0);
+  return {count:direct+attempts.length,lastStudiedAt:Math.max(directLast,...attempts.map(attempt=>Number(attempt.at)||0))};
+}
+
 export function weeklyMiniCoverage(cards,tasks,purpose,now=Date.now()){
   const weekStart=koreaWeekStart(now),completedAt=new Map(),coveredBeforeWeek=new Map();
   for(const task of tasks){
@@ -46,7 +56,7 @@ export function weeklyMiniCoverage(cards,tasks,purpose,now=Date.now()){
   const pendingIds=new Set(),carryoverIds=new Set(),unpracticedIds=new Set();let practiced=0,covered=0;
   for(const card of relevant){
     const addedAt=cardAddedAt(card);
-    if(cardMetric(card,'practiceCompletions')>0)practiced++;else unpracticedIds.add(card.id);
+    if(purposeCompletionStats(card,tasks,purpose).count>0)practiced++;else unpracticedIds.add(card.id);
     const done=[card.id,...(card.legacyIds||[])].some(id=>(completedAt.get(id)||0)>=addedAt&&(completedAt.get(id)||0)>0);
     if(done)covered++;
     else pendingIds.add(card.id);
@@ -55,27 +65,21 @@ export function weeklyMiniCoverage(cards,tasks,purpose,now=Date.now()){
   return {weekStart,total:relevant.length,practiced,covered,remaining:pendingIds.size,pendingIds,carryoverIds,unpracticedIds,activeIds:new Set(relevant.map(card=>card.id)),relevantIds:new Set(selectable.map(card=>card.id)),readyForMini:practiced===relevant.length};
 }
 
-export function weeklyPracticeProgress(cards,purpose,now=Date.now()){
+export function weeklyPracticeProgress(cards,purpose,now=Date.now(),tasks=[]){
   const weekStart=koreaWeekStart(now);
   const relevant=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes(purpose));
-  const completedThisWeek=card=>card.sources.some(source=>{
-    const entry=source.note||source.entry;
-    if(cardMetric(card,'practiceCompletions')<1)return false;
-    // Some older completions have only a study date. A card added this week
-    // cannot have been completed before this week, even if both dates are absent.
-    return (Number(entry.practiceLastCompletedAt)||Number(entry.practiceLastStudiedAt)||0)>=weekStart||cardAddedAt(card)>=weekStart;
-  });
+  const completedThisWeek=card=>{const stats=purposeCompletionStats(card,tasks,purpose);return stats.count>0&&stats.lastStudiedAt>=weekStart};
   const scheduled=relevant.filter(card=>card.sources.some(source=>(Number((source.note||source.entry)?.createdAt||source.item?.createdAt)||0)>=weekStart)
-    ||cardMetric(card,'practiceCompletions')===0||completedThisWeek(card));
+    ||purposeCompletionStats(card,tasks,purpose).count===0||completedThisWeek(card));
   const ready=scheduled.filter(card=>card.sources.some(source=>((source.note||source.entry)?.[{read:'readingQuestions',write:'practiceQuestions',speak:'speakingQuestions'}[purpose]]||[]).some(question=>purpose!=='speak'||isSpeakingQuestion(question))));
   return {total:scheduled.length,ready:ready.length,completed:scheduled.filter(completedThisWeek).length};
 }
 
-export function eligibleCards(cards,{purpose,source='all',mode='all'}={}){
+export function eligibleCards(cards,{purpose,source='all',mode='all',tasks=[]}={}){
   const pool=cards.filter(card=>card.type!=='words'&&cardPurposes(card).includes(purpose)&&
     (source==='all'||card.sources.some(item=>(item.item?.category||'academic')===source))&&
-    (mode==='new'?cardMetric(card,'practiceCompletions')===0:mode==='review'?cardMetric(card,'practiceCompletions')>0:true));
-  return mode==='review'?pool.sort((a,b)=>cardLastStudiedAt(a)-cardLastStudiedAt(b)):pool;
+    (mode==='new'?purposeCompletionStats(card,tasks,purpose).count===0:mode==='review'?purposeCompletionStats(card,tasks,purpose).count>0:true));
+  return mode==='review'?pool.sort((a,b)=>purposeCompletionStats(a,tasks,purpose).lastStudiedAt-purposeCompletionStats(b,tasks,purpose).lastStudiedAt):pool;
 }
 
 export function pickWeeklyPracticeCards(cards,pendingIds,count,shuffle){

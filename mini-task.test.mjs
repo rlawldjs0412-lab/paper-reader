@@ -1,8 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {eligibleCards,koreaWeekStart,legacyMiniAttemptCount,miniTasksForCategory,parseMiniPassage,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress,pickWeeklyPracticeCards} from './mini-task.js';
+import {eligibleCards,koreaWeekStart,legacyMiniAttemptCount,miniTasksForCategory,parseMiniPassage,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress,pickWeeklyPracticeCards,purposeCompletionStats} from './mini-task.js';
 
-const card=(id,category,purposes,completions=0,date=0)=>({id,type:'expressions',form:id,sources:[{item:{category},entry:{purposes,practiceCompletions:completions,practiceLastStudiedAt:date}}]});
+const card=(id,category,purposes,completions=0,date=0)=>({id,type:'expressions',form:id,sources:[{item:{category},entry:{purposes,practiceCompletions:completions,practiceLastStudiedAt:date,practiceCompletionsByPurpose:Object.fromEntries(purposes.map(purpose=>[purpose,completions])),practiceLastStudiedByPurpose:Object.fromEntries(purposes.map(purpose=>[purpose,date]))}}]});
+
+test('completion counts stay separate for each tag and finished model essays count once',()=>{
+  const item=card('shared','news',['read','write'],1,100);
+  item.sources[0].entry.practiceCompletionsByPurpose={read:1,write:0};
+  item.sources[0].entry.practiceLastStudiedByPurpose={read:100,write:0};
+  assert.deepEqual(purposeCompletionStats(item,[],'write'),{count:0,lastStudiedAt:0});
+  assert.deepEqual(purposeCompletionStats(item,[],'read'),{count:1,lastStudiedAt:100});
+  const tasks=[{purpose:'write',cardIds:['shared'],attempts:[{at:200}]},{purpose:'write',cardIds:['shared'],attempts:[]}];
+  assert.deepEqual(purposeCompletionStats(item,tasks,'write'),{count:1,lastStudiedAt:200});
+  assert.deepEqual(eligibleCards([item],{purpose:'write',mode:'review',tasks}).map(value=>value.id),['shared']);
+});
 test('purpose filtering keeps overlapping tags and new/review card order',()=>{
   const cards=[card('a','news',['read','write']),card('b','essays',['write'],2,100),card('c','scripts',['speak'],1,50),card('d','news',['read'],1,10)];
   assert.deepEqual(eligibleCards(cards,{purpose:'write',mode:'new'}).map(item=>item.id),['a']);
@@ -47,7 +58,7 @@ test('mini tasks cover this week and unfinished carryovers without consuming pra
   fresh.sources[0].entry.createdAt=monday+1000;
   done.sources[0].entry.createdAt=monday+2000;
   other.sources[0].entry.createdAt=monday+3000;
-  for(const item of [older,fresh,done])item.sources[0].entry.practiceCompletions=1;
+  for(const item of [older,fresh,done])item.sources[0].entry.practiceCompletionsByPurpose.read=1;
   const task={purpose:'read',cardIds:['done','older'],attempts:[{at:monday+4000}]};
   const coverage=weeklyMiniCoverage([older,fresh,done,other],[task],'read',monday+5000);
   assert.equal(coverage.total,3);
@@ -93,11 +104,13 @@ test('weekly practice progress updates from current cards and question availabil
   const old=card('old','news',['read'],1),done=card('done','news',['read'],1),missing=card('missing','news',['read']);
   old.sources[0].entry.readingQuestions=[{id:'q1'}];old.sources[0].entry.practiceLastCompletedAt=monday-1000;
   done.sources[0].entry.readingQuestions=[{id:'q2'}];done.sources[0].entry.practiceLastCompletedAt=monday+1000;
+  old.sources[0].entry.practiceLastStudiedByPurpose.read=monday-1000;
+  done.sources[0].entry.practiceLastStudiedByPurpose.read=monday+1000;
   assert.deepEqual(weeklyPracticeProgress([old,done,missing],'read',monday+2000),{total:2,ready:1,completed:1});
   assert.deepEqual(weeklyPracticeProgress([done,missing],'read',monday+2000),{total:2,ready:1,completed:1});
 });
 
-test('weekly progress includes legacy completions with only a study date',()=>{
+test('weekly progress uses the selected tag study date',()=>{
   const monday=Date.parse('2026-12-06T15:00:00Z');
   const legacy=card('legacy','essays',['write'],1,monday+1000);
   legacy.sources[0].entry.practiceQuestions=[{id:'q1'}];
@@ -119,12 +132,12 @@ test('weekly progress counts only new cards, carryovers, and cards completed thi
   assert.deepEqual(weeklyPracticeProgress([oldDone,oldUndated,carried,newMissing,justDone],'write',monday+3000),{total:3,ready:2,completed:1});
 });
 
-test('an undated legacy completion on a card added this week counts this week',()=>{
+test('an undated completion does not claim this week without a tag study date',()=>{
   const monday=Date.parse('2026-12-06T15:00:00Z');
   const cardAddedNow=card('added-now','essays',['write'],1);
   cardAddedNow.sources[0].entry.createdAt=monday+1000;
   cardAddedNow.sources[0].entry.practiceQuestions=[{id:'q'}];
-  assert.deepEqual(weeklyPracticeProgress([cardAddedNow],'write',monday+2000),{total:1,ready:1,completed:1});
+  assert.deepEqual(weeklyPracticeProgress([cardAddedNow],'write',monday+2000),{total:1,ready:1,completed:0});
 });
 
 test('weekly practice prioritizes unfinished cards but keeps completed cards selectable',()=>{

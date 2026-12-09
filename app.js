@@ -1,12 +1,12 @@
 import * as pdfjs from './pdf.min.mjs';
 import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261209-essay-archive';
 import {practiceKey,groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,parseTaggedQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages,passageStudyStatus} from './practice-questions.js?v=20261209-english-first';
-import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
+import {cardMetric,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
 import {studyEntryType,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261208-editable-import';
 import {createExpressionImportEditor} from './expression-import-editor.js?v=20261208-editable-import';
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags,mergePurposeTags} from './purpose-tags.js';
-import {eligibleCards,legacyMiniAttemptCount,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress,pickWeeklyPracticeCards} from './mini-task.js?v=20261209-english-first';
+import {eligibleCards,legacyMiniAttemptCount,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress,pickWeeklyPracticeCards,purposeCompletionStats} from './mini-task.js?v=20261209-purpose-counts';
 import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt,miniTaskTemplate,normalizeMiniTaskTemplate} from './study-prompts.js?v=20261209-essay-model';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 import {backfillUndatedCompletions} from './completion-backfill.js?v=20261208-completion-dates';
@@ -427,6 +427,18 @@ function compareStudyCards(a,b){
     }
     return (mode==='oldest'?1:-1)*(created(a)-created(b))||a.form.localeCompare(b.form,'en');
   }
+  if(PURPOSES.includes(collectionPurpose)){
+    const mode=$('#practice-sort').value;
+    if(mode==='priority'||mode==='review-first'){
+      const first=purposeCompletionStats(a,miniTasks,collectionPurpose),second=purposeCompletionStats(b,miniTasks,collectionPurpose);
+      if(mode==='priority'&&Boolean(first.count)!==Boolean(second.count))return first.count?1:-1;
+      if(mode==='review-first'&&Boolean(first.count)!==Boolean(second.count))return first.count?-1:1;
+      const age=first.lastStudiedAt-second.lastStudiedAt;
+      if(first.count&&second.count&&age)return age;
+      if(first.count!==second.count)return first.count-second.count;
+      return compareSavedCards(a,b,mode==='priority'&&!first.count?'oldest':'newest');
+    }
+  }
   return compareSavedCards(a,b,$('#practice-sort').value);
 }
 function sortCards(cards){return cards.sort(compareStudyCards)}
@@ -442,8 +454,10 @@ function addPracticeControls(card,model){
     card.onclick=event=>{if(!event.target.closest('button,a,input,textarea,select,label'))toggle()};
     card.onkeydown=event=>{if(event.target===card&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggle()}};
   }
-  const studiedAt=model.type==='words'?Number(wordMemoryMastery[model.id]?.updatedAt)||0:cardLastStudiedAt(model);
-  footer.className='practice-count';footer.textContent=model.type==='words'?'최종 학습 '+(studiedAt?new Date(studiedAt).toLocaleDateString('ko-KR'):'기록 없음'):'완료 '+cardMetric(model,'practiceCompletions')+'회 · 최종 학습 '+(studiedAt?new Date(studiedAt).toLocaleDateString('ko-KR'):'기록 없음');card.append(footer);
+  const active=purposeCompletionStats(model,miniTasks,collectionPurpose);
+  const studiedAt=model.type==='words'?Number(wordMemoryMastery[model.id]?.updatedAt)||0:active.lastStudiedAt;
+  const counts=cardPurposes(model).map(purpose=>`${PURPOSE_LABELS[purpose]} ${purposeCompletionStats(model,miniTasks,purpose).count}회`).join(' · ');
+  footer.className='practice-count';footer.textContent=model.type==='words'?'최종 학습 '+(studiedAt?new Date(studiedAt).toLocaleDateString('ko-KR'):'기록 없음'):counts+' · 최종 학습 '+(studiedAt?new Date(studiedAt).toLocaleDateString('ko-KR'):'기록 없음');card.append(footer);
 }
 function updatePracticeStart(){
   const count=selectedCards.size;$('#practice-start').textContent='선택한 카드 풀기 ('+count+')';$('#practice-start').disabled=!count;
@@ -536,8 +550,8 @@ function collectionListCards(){
   const stateFilter=collectionPurpose==='words'?'all':$('#practice-state-filter').value;
   const stateMatches=card=>{
     if(stateFilter==='all')return true;
-    if(stateFilter==='unpracticed')return cardMetric(card,'practiceCompletions')===0;
-    if(stateFilter==='practiced')return cardMetric(card,'practiceCompletions')>0;
+    if(stateFilter==='unpracticed')return purposeCompletionStats(card,miniTasks,collectionPurpose).count===0;
+    if(stateFilter==='practiced')return purposeCompletionStats(card,miniTasks,collectionPurpose).count>0;
     return true;
   };
   const all=collection.filter(card=>(collectionPurpose==='words'?card.type==='words':card.type!=='words')&&
@@ -838,7 +852,7 @@ function renderPracticeQuestion(){
   savePracticeDraft();$('#practice-answer').focus();
 }
 function savePracticeCard(card){
-  if(card.paper)updateStoredNote(card.sources[0],{practiceQuestions:card.entry.practiceQuestions,readingQuestions:card.entry.readingQuestions,speakingQuestions:card.entry.speakingQuestions,practiceMistakes:card.entry.practiceMistakes,practiceCompletions:card.entry.practiceCompletions,practiceLastCompletedAt:card.entry.practiceLastCompletedAt,practiceLastStudiedAt:card.entry.practiceLastStudiedAt});
+  if(card.paper)updateStoredNote(card.sources[0],{practiceQuestions:card.entry.practiceQuestions,readingQuestions:card.entry.readingQuestions,speakingQuestions:card.entry.speakingQuestions,practiceMistakes:card.entry.practiceMistakes,practiceCompletions:card.entry.practiceCompletions,practiceLastCompletedAt:card.entry.practiceLastCompletedAt,practiceLastStudiedAt:card.entry.practiceLastStudiedAt,practiceCompletionsByPurpose:card.entry.practiceCompletionsByPurpose,practiceLastStudiedByPurpose:card.entry.practiceLastStudiedByPurpose});
   else{card.sources[0].item.updatedAt=Date.now();localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()}
 }
 function startSelectedPractice(){
@@ -872,7 +886,7 @@ function finishPractice(){
   stopPracticeRecognition();$('#practice-speak').hidden=true;$('#practice-speech-status').textContent='';
   $('#practice-listen-answer').hidden=true;
   const completedAt=Date.now();
-  for(const card of practiceSessionCards){card.entry.practiceCompletions=(card.entry.practiceCompletions||0)+1;card.entry.practiceLastCompletedAt=completedAt;card.entry.practiceLastStudiedAt=completedAt;savePracticeCard(card)}
+  for(const card of practiceSessionCards)recordCardCompletion(card,collectionPurpose,completedAt);
   selectedCards.clear();selectingCards=false;
   clearDraft(practiceDraftKey);
   $('#practice-progress').textContent=practiceTotal+' / '+practiceTotal+'개 완료';
@@ -1123,10 +1137,10 @@ function renderLearningHub(){
   learningEl('learning-setup').hidden=learningStep!=='setup';learningEl('learning-test').hidden=learningStep!=='test';
   if(learningStep!=='setup')return;
   const mode=learningEl('learning-pick-mode').value,source=$('#source-filter').value,allCards=allCollectionCards();
-  const progress=learningMode==='practice'?weeklyPracticeProgress(allCards,collectionPurpose):null;
+  const progress=learningMode==='practice'?weeklyPracticeProgress(allCards,collectionPurpose,Date.now(),miniTasks):null;
   const coverage=learningMode==='mini'&&collectionPurpose==='write'?weeklyMiniCoverage(allCards,miniTasks,'write'):null;
-  const cards=eligibleCards(allCards,{purpose:collectionPurpose,source,mode});
-  const readyCards=eligibleCards(allCards,{purpose:collectionPurpose,source,mode:'all'}).filter(card=>(collectionPurpose==='read'?cardReadingQuestions(card):collectionPurpose==='write'?cardQuestions(card):cardSpeakingQuestions(card)).length);
+  const cards=eligibleCards(allCards,{purpose:collectionPurpose,source,mode,tasks:miniTasks});
+  const readyCards=eligibleCards(allCards,{purpose:collectionPurpose,source,mode:'all',tasks:miniTasks}).filter(card=>(collectionPurpose==='read'?cardReadingQuestions(card):collectionPurpose==='write'?cardQuestions(card):cardSpeakingQuestions(card)).length);
   learningEl('learning-quick-start').hidden=learningMode!=='practice';
   learningEl('learning-quick-start').disabled=!readyCards.length;
   weeklyProgress.hidden=!progress&&!coverage;
@@ -1271,9 +1285,9 @@ function updateMiniPasteCount(){
 learningEl('learning-close').onclick=closeLearningHub;
 learningEl('learning-add-questions').onclick=()=>openTaggedQuestionImport(selectedLearningCards(),collectionPurpose);
 learningEl('learning-quick-start').onclick=()=>{
-  const cards=eligibleCards(allCollectionCards(),{purpose:collectionPurpose,source:$('#source-filter').value,mode:'all'})
+  const cards=eligibleCards(allCollectionCards(),{purpose:collectionPurpose,source:$('#source-filter').value,mode:'all',tasks:miniTasks})
     .filter(card=>(collectionPurpose==='read'?cardReadingQuestions(card):collectionPurpose==='write'?cardQuestions(card):cardSpeakingQuestions(card)).length)
-    .sort((a,b)=>cardMetric(a,'practiceCompletions')-cardMetric(b,'practiceCompletions')||cardLastStudiedAt(a)-cardLastStudiedAt(b))
+    .sort((a,b)=>purposeCompletionStats(a,miniTasks,collectionPurpose).count-purposeCompletionStats(b,miniTasks,collectionPurpose).count||purposeCompletionStats(a,miniTasks,collectionPurpose).lastStudiedAt-purposeCompletionStats(b,miniTasks,collectionPurpose).lastStudiedAt)
     .slice(0,3);
   if(!cards.length){status('연습할 문제가 없습니다. 카드에 문제를 추가해 주세요.');return}
   selectedCards=new Set(cards.map(card=>card.id));renderWordbook();saveLearningDraft();learningEl('learning-start').click();
@@ -1286,7 +1300,7 @@ learningEl('learning-count').oninput=renderLearningHub;
 learningEl('learning-random').onclick=()=>{
   const allCards=allCollectionCards(),mode=learningEl('learning-pick-mode').value;
   const coverage=mode==='weekly'?weeklyMiniCoverage(allCards,miniTasks,collectionPurpose):null;
-  const pool=eligibleCards(allCards,{purpose:collectionPurpose,source:$('#source-filter').value,mode});
+  const pool=eligibleCards(allCards,{purpose:collectionPurpose,source:$('#source-filter').value,mode,tasks:miniTasks});
   const count=Number(learningEl('learning-count').value);
   if(!Number.isInteger(count)||count<1){status('카드 개수는 1개 이상 적어 주세요.');return}
   if(!pool.length){status('현재 조건에 맞는 카드가 없어요.');return}
@@ -1319,9 +1333,20 @@ learningEl('learning-save-mini').onclick=()=>{
   const now=Date.now();miniTasks.push({id:crypto.randomUUID(),purpose:collectionPurpose,cardIds:cards.map(card=>card.id),cards:cards.map(card=>({id:card.id,form:card.form})),...parsed,createdAt:now,updatedAt:now,attempts:[]});
   saveMiniTasks();learningEl('learning-paste').value='';selectedCards.clear();renderWordbook();materialUI.renderCards();clearDraft(learningDraftKey);status('문단 연습 문제를 저장했어요.');
 };
-function markLearningComplete(cards){
+function recordCardCompletion(card,purpose,at,{countPurpose=true}={}){
+  card.entry.practiceCompletions=(card.entry.practiceCompletions||0)+1;
+  card.entry.practiceLastCompletedAt=at;card.entry.practiceLastStudiedAt=at;
+  if(countPurpose&&PURPOSES.includes(purpose)){
+    card.entry.practiceCompletionsByPurpose??={};
+    card.entry.practiceCompletionsByPurpose[purpose]=(card.entry.practiceCompletionsByPurpose[purpose]||0)+1;
+    card.entry.practiceLastStudiedByPurpose??={};
+    card.entry.practiceLastStudiedByPurpose[purpose]=at;
+  }
+  savePracticeCard(card);
+}
+function markLearningComplete(cards,{countPurpose=true}={}){
   const now=Date.now();
-  for(const card of cards){card.entry.practiceCompletions=(card.entry.practiceCompletions||0)+1;card.entry.practiceLastCompletedAt=now;card.entry.practiceLastStudiedAt=now;savePracticeCard(card)}
+  for(const card of cards)recordCardCompletion(card,collectionPurpose,now,{countPurpose});
 }
 function learningTestShell(title){
   learningStep='test';renderLearningHub();
@@ -1640,7 +1665,7 @@ function renderParagraphWritingPractice(task,body,draft){
   };
   retry.onclick=()=>{
     if(writingCorrectWordIndices.size===slots.length){
-      const now=Date.now();task.attempts??=[];task.attempts.push({at:now,answers:inputs.map(input=>input.value),practiceCounted:false});task.updatedAt=now;saveMiniTasks();markLearningComplete(learningSessionCards);finishLearningSession();return;
+      const now=Date.now();task.attempts??=[];task.attempts.push({at:now,answers:inputs.map(input=>input.value),practiceCounted:false});task.updatedAt=now;saveMiniTasks();markLearningComplete(learningSessionCards,{countPurpose:false});finishLearningSession();return;
     }
     inputs.forEach((input,index)=>{
       if(writingCorrectWordIndices.has(index))return;
