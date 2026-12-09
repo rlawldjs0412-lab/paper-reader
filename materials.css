@@ -517,8 +517,12 @@ header button:not(#brand-home):hover{background:#3b4050}
 #learning-weekly-progress p{margin:10px 0 7px;font-size:13px}
 #learning-weekly-progress button{border:1px solid #a67b48;border-radius:18px;background:#fffdf7;color:#654827;padding:8px 13px;font-weight:700}
 .question-word-edit{margin:8px 0;padding:8px 12px;border:1px solid #cbbfa8;border-radius:18px;background:#fff9e9;color:#5b4930;font:inherit;cursor:pointer}
-.question-word-popover{position:fixed;z-index:1000;padding:8px 12px;border:1px solid #b5a787;border-radius:18px;background:#fff9e9;color:#4b3b24;box-shadow:0 5px 18px #28211d35;font:700 13px/1.2 system-ui,sans-serif;cursor:pointer}
+.question-word-popover{position:fixed;z-index:1000;display:flex;align-items:center;gap:7px;flex-wrap:wrap;max-width:min(360px,calc(100vw - 16px));padding:7px;border:1px solid #b5a787;border-radius:16px;background:#fff9e9;color:#4b3b24;box-shadow:0 5px 18px #28211d35;font:700 13px/1.2 system-ui,sans-serif}
 .question-word-popover[hidden]{display:none}
+.question-word-popover button{padding:7px 10px;border:1px solid #cbbfa8;border-radius:10px;background:#fff;color:inherit;font:inherit;cursor:pointer}
+.question-word-popover button:hover{background:#fff1b8}
+.question-word-meaning{flex-basis:100%;padding:4px 6px;line-height:1.4}
+.question-word-meaning[hidden]{display:none}
 #question-word-dialog{width:min(440px,calc(100vw - 30px));border:1px solid #d6cab3;border-radius:20px;background:#fffdf7;color:#292a32;padding:22px;box-shadow:0 20px 55px #1c1b1b55}
 #question-word-dialog::backdrop{background:#1d233b70}
 #question-word-dialog form{display:grid;gap:12px}
@@ -566,6 +570,7 @@ header button:not(#brand-home):hover{background:#3b4050}
 .learning-hub button.quick-meaning-word:hover,.learning-hub button.quick-meaning-word:focus-visible{background:#fff1b8;color:#332c18;outline:2px solid #d7b640;outline-offset:1px}
 .quick-meaning-result{display:block;width:max-content;max-width:100%;margin-top:7px;padding:5px 9px;border-radius:8px;background:#fff1b8;color:#332c18;font-size:14px;font-weight:700;line-height:1.5}
 .quick-meaning-result[hidden]{display:none!important}
+.quick-meaning-save{margin-left:9px;padding:3px 7px;border:1px solid #d7b640;border-radius:8px;background:#fff;color:#4b3b24;font:inherit;cursor:pointer}
 @media(max-width:640px){.learning-options{grid-template-columns:1fr}.learning-pick{align-items:stretch}.learning-pick label{width:100%;justify-content:space-between}.learning-head{flex-direction:column}.learning-mini-row{flex-wrap:wrap}}
 
 #learning-template-editor[hidden]{display:none!important}

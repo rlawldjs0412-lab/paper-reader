@@ -367,7 +367,7 @@ function collectedWords(){
     const id=entry.form.trim().toLocaleLowerCase('en');
     if(!found.has(id))found.set(id,{word:id,meaning:'',sources:[]});
     const item=found.get(id);item.meaning=item.meaning||entry.meaning||wordbook[id]||'';
-    item.sources.push({item:{category:'practice',title:'문제에서 저장'},entry});
+    item.sources.push({item:{category:'practice',title:'선택해서 저장'},entry});
   }
   return [...found.values()].sort((a,b)=>a.word.localeCompare(b.word,'en'));
 }
@@ -726,14 +726,18 @@ function quickMeaningAnswer(container,answer,prefix=''){
       if(activeWord===part&&!meaning.hidden){meaning.hidden=true;return}
       activeWord=part;const current=++request;meaning.hidden=false;meaning.textContent=part+' · 뜻 찾는 중…';
       const translated=wordbook[part.toLocaleLowerCase('en')]||await translateWord(part);
-      if(current===request&&container.isConnected)meaning.textContent=part+' · '+(translated||'뜻을 찾지 못했어요.');
+      if(current===request&&container.isConnected){
+        const save=document.createElement('button');save.type='button';save.className='quick-meaning-save';save.textContent='원형으로 저장';
+        save.onclick=()=>openQuestionWordDialog(String(answer||''),null,part);
+        meaning.replaceChildren(document.createTextNode(part+' · '+(translated||'뜻을 찾지 못했어요.')),save);
+      }
     };
     container.append(word);
   }
   container.append(meaning);
 }
 const questionWordDialog=document.createElement('dialog');questionWordDialog.id='question-word-dialog';
-questionWordDialog.innerHTML='<form><h2>모르는 단어 저장</h2><p>문제를 푼 뒤 나온 단어를 원형으로 모아둘게요.</p><label>문제에 나온 형태<input name="quote" required placeholder="예: went"></label><label>원형<input name="form" required placeholder="예: go"></label><label>뜻 · 자동 입력 후 수정 가능<input name="meaning" placeholder="자동으로 뜻을 찾는 중…"></label><p class="question-word-context"></p><div><button type="button" data-translate>뜻 다시 찾기</button><button type="button" data-cancel>취소</button><button type="submit">저장</button></div></form>';
+questionWordDialog.innerHTML='<form><h2>단어 원형으로 저장</h2><p>본문형을 남기고 원형을 확인해 저장해요. 예: went → go</p><label>본문에서 선택한 형태<input name="quote" required placeholder="예: went"></label><label>원형<input name="form" required placeholder="예: go"></label><label>뜻 · 자동 입력 후 수정 가능<input name="meaning" placeholder="자동으로 뜻을 찾는 중…"></label><p class="question-word-context"></p><div><button type="button" data-translate>뜻 다시 찾기</button><button type="button" data-cancel>취소</button><button type="submit">저장</button></div></form>';
 document.body.append(questionWordDialog);
 const questionWordForm=questionWordDialog.querySelector('form'),questionQuote=questionWordForm.elements.quote,questionLemma=questionWordForm.elements.form,questionMeaning=questionWordForm.elements.meaning;
 let questionWordContext='',editingQuestionWord=null,meaningLookup=0,autoQuestionMeaning='';
@@ -769,31 +773,61 @@ questionWordForm.onsubmit=async event=>{
     questionWordDialog.close();if(!$('#wordbook-view').hidden)renderWordbook();status(entry.meaning?'단어를 원형으로 저장했어요.':'단어를 저장했어요. 뜻은 나중에 수정할 수 있어요.');
   }catch(error){status(error.message)}finally{saveButton.disabled=false}
 };
-const questionWordPopover=document.createElement('button');questionWordPopover.type='button';questionWordPopover.className='question-word-popover';questionWordPopover.textContent='＋ 단어 저장';questionWordPopover.hidden=true;document.body.append(questionWordPopover);
-let selectedQuestionWord=null,selectionTimer=null;
-function hideQuestionWordPopover(){questionWordPopover.hidden=true;selectedQuestionWord=null}
+const questionWordPopover=document.createElement('div'),questionWordMeaningButton=document.createElement('button'),questionWordSaveButton=document.createElement('button'),questionWordMeaningResult=document.createElement('span');
+questionWordPopover.className='question-word-popover';questionWordPopover.hidden=true;questionWordMeaningButton.type='button';questionWordMeaningButton.textContent='뜻만 보기';questionWordSaveButton.type='button';questionWordSaveButton.textContent='원형으로 저장';questionWordMeaningResult.className='question-word-meaning';questionWordMeaningResult.hidden=true;
+questionWordPopover.append(questionWordMeaningButton,questionWordSaveButton,questionWordMeaningResult);document.body.append(questionWordPopover);
+let selectedQuestionWord=null,selectionTimer=null,selectionPoint=null,questionMeaningRequest=0;
+function hideQuestionWordPopover(){questionWordPopover.hidden=true;questionWordMeaningResult.hidden=true;selectedQuestionWord=null;questionMeaningRequest++}
 function showQuestionWordPopover(){
+  if(document.querySelector('dialog[open]')){hideQuestionWordPopover();return}
+  const editor=document.activeElement;
+  let word='',context='',rect=null,source='';
+  if(editor?.matches('textarea,input[type="text"],input[type="search"]')&&!editor.closest('dialog,#editor')&&editor.selectionStart!==editor.selectionEnd){
+    const start=editor.selectionStart,end=editor.selectionEnd;
+    word=editor.value.slice(start,end).trim().replace(/^[^A-Za-z]+|[^A-Za-z]+$/g,'');
+    context=sentenceAround(editor.value,start,end);
+    rect=selectionPoint?.target===editor?{left:selectionPoint.x,top:selectionPoint.y,bottom:selectionPoint.y,width:1,height:1}:editor.getBoundingClientRect();
+  }
   const selection=window.getSelection();
-  if(!selection||selection.isCollapsed||questionWordDialog.open){hideQuestionWordPopover();return}
-  const word=selection.toString().trim().replace(/^[^A-Za-z]+|[^A-Za-z]+$/g,'');
-  const anchor=selection.anchorNode?.nodeType===Node.ELEMENT_NODE?selection.anchorNode:selection.anchorNode?.parentElement;
-  const focus=selection.focusNode?.nodeType===Node.ELEMENT_NODE?selection.focusNode:selection.focusNode?.parentElement;
-  if(anchor?.closest('.quick-meaning-answer')||focus?.closest('.quick-meaning-answer')){hideQuestionWordPopover();return}
-  const scope=anchor?.closest('[data-word-save-ready="true"]');
-  if(!isEnglishWord(word)||!scope||!scope.contains(focus)){hideQuestionWordPopover();return}
-  const range=selection.getRangeAt(0),rect=range.getBoundingClientRect();
-  if(!rect.width&&!rect.height){hideQuestionWordPopover();return}
-  const line=anchor.closest('.learning-reading-context,.ielts-summary-prompt,.ielts-summary-answer,.ielts-summary-evidence,p,strong,button');
-  selectedQuestionWord={word,context:line?.textContent?.trim()||scope.textContent.trim()};
-  questionWordPopover.style.left=Math.max(8,Math.min(innerWidth-150,rect.left))+'px';
-  questionWordPopover.style.top=(rect.top>55?rect.top-43:rect.bottom+8)+'px';
+  if(!word&&selection&&!selection.isCollapsed&&selection.rangeCount){
+    const range=selection.getRangeAt(0),anchor=range.startContainer.nodeType===Node.ELEMENT_NODE?range.startContainer:range.startContainer.parentElement,focus=range.endContainer.nodeType===Node.ELEMENT_NODE?range.endContainer:range.endContainer.parentElement;
+    if(anchor&&focus&&document.body.contains(anchor)&&!anchor.closest('dialog,#editor,.question-word-popover,[contenteditable="true"]')&&!focus.closest('dialog,#editor,.question-word-popover,[contenteditable="true"]')){
+      word=selection.toString().trim().replace(/^[^A-Za-z]+|[^A-Za-z]+$/g,'');
+      rect=range.getBoundingClientRect();source=anchor.closest('#material-body')&&anchor.closest('#material-body')===focus.closest('#material-body')?'material':'';
+      const line=anchor.closest('p,.learning-reading-context,.ielts-summary-prompt,.ielts-summary-answer,.ielts-summary-evidence,#material-body')||anchor;
+      if(line.contains(range.startContainer)&&line.contains(range.endContainer)){
+        const before=document.createRange();before.selectNodeContents(line);before.setEnd(range.startContainer,range.startOffset);
+        const start=before.toString().length;context=sentenceAround(line.textContent,start,start+word.length);
+      }
+      context||=line.textContent.trim().slice(0,500);
+    }
+  }
+  if(!isEnglishWord(word)||!rect||(!rect.width&&!rect.height)){hideQuestionWordPopover();return}
+  if(selectedQuestionWord?.word!==word||selectedQuestionWord?.context!==context)questionWordMeaningResult.hidden=true;
+  selectedQuestionWord={word,context,source};
+  questionWordPopover.style.left=Math.max(8,Math.min(innerWidth-240,rect.left))+'px';
+  questionWordPopover.style.top=(rect.top>80?rect.top-62:rect.bottom+8)+'px';
   questionWordPopover.hidden=false;
 }
-document.addEventListener('pointerup',()=>setTimeout(showQuestionWordPopover,0));
+document.addEventListener('pointerup',event=>{if(questionWordPopover.contains(event.target))return;selectionPoint={target:event.target,x:event.clientX,y:event.clientY};setTimeout(showQuestionWordPopover,0)});
+document.addEventListener('pointerdown',event=>{if(!questionWordPopover.contains(event.target))hideQuestionWordPopover()});
 document.addEventListener('keyup',showQuestionWordPopover);
 document.addEventListener('selectionchange',()=>{clearTimeout(selectionTimer);selectionTimer=setTimeout(showQuestionWordPopover,180)});
 questionWordPopover.onpointerdown=event=>event.preventDefault();
-questionWordPopover.onclick=()=>{const selected=selectedQuestionWord;if(!selected)return;hideQuestionWordPopover();openQuestionWordDialog(selected.context,null,selected.word);window.getSelection()?.removeAllRanges()};
+questionWordMeaningButton.onclick=async()=>{
+  const selected=selectedQuestionWord;if(!selected)return;
+  const request=++questionMeaningRequest;questionWordMeaningResult.hidden=false;questionWordMeaningResult.textContent=selected.word+' · 뜻 찾는 중…';
+  const meaning=wordbook[selected.word.toLocaleLowerCase('en')]||await translateWord(selected.word);
+  if(request===questionMeaningRequest&&!questionWordPopover.hidden)questionWordMeaningResult.textContent=selected.word+' · '+(meaning||'뜻을 찾지 못했어요.');
+};
+questionWordSaveButton.onclick=()=>{
+  const selected=selectedQuestionWord;if(!selected)return;
+  if(selected.source==='material'){
+    $('#material-body').dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));
+    if(!$('#save-word').disabled){hideQuestionWordPopover();$('#save-word').click();return}
+  }
+  hideQuestionWordPopover();openQuestionWordDialog(selected.context,null,selected.word);window.getSelection()?.removeAllRanges();
+};
 async function fillMissingWordMeanings(){
   if(fillingWords)return;
   fillingWords=true;
