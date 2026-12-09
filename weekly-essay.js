@@ -132,26 +132,34 @@ export function essayTopicsWithChanges(changes=[]){
 }
 
 export function weeklyEssayCandidates(cards,tasks,now=Date.now()){
-  const weekStart=koreaWeekStart(now),used=new Set(tasks.filter(task=>task.kind==='weekly-essay'&&task.completedAt&&!task.deletedAt).flatMap(task=>task.cardIds||[]));
-  const eligible=cards.filter(card=>card.type!=='words'&&card.sources?.length);
-  const addedAt=card=>Math.min(...card.sources.map(source=>Number((source.note||source.entry)?.createdAt||source.item?.createdAt)||0).filter(Boolean));
-  const fresh=[],carryover=[];
+  const weekStart=koreaWeekStart(now);
+  const practiced=new Set(tasks.filter(task=>task.purpose==='write'&&!task.deletedAt&&(task.attempts||[]).length>0)
+    .flatMap(task=>task.cardIds||task.cards?.map(card=>card.id)||[]));
+  const used=new Set(tasks.filter(task=>task.kind==='weekly-essay'&&task.completedAt&&!task.deletedAt)
+    .flatMap(task=>task.cardIds||[]));
+  const eligible=cards.filter(card=>card.type!=='words'&&card.sources?.length
+    &&[card.id,...(card.legacyIds||[])].some(id=>practiced.has(id)));
+  const addedAt=card=>{
+    const dates=card.sources.map(source=>Number((source.note||source.entry)?.createdAt||source.item?.createdAt)||0).filter(Boolean);
+    return dates.length?Math.min(...dates):0;
+  };
+  const fresh=[],carryover=[],repeated=[];
   for(const card of eligible){
-    const date=addedAt(card);
-    if(used.has(card.id)||(card.legacyIds||[]).some(id=>used.has(id)))continue;
-    if(date>=weekStart)fresh.push(card);
+    if([card.id,...(card.legacyIds||[])].some(id=>used.has(id))){repeated.push(card);continue}
+    if(addedAt(card)>=weekStart)fresh.push(card);
     else carryover.push(card);
   }
-  return {weekStart,fresh,carryover};
+  return {weekStart,fresh,carryover,repeated};
 }
 
 export function pickWeeklyEssayCards(candidates,limit=30,random=Math.random){
   const shuffle=items=>{const copy=[...items];for(let i=copy.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]]}return copy};
-  const fresh=shuffle(candidates.fresh),carryover=shuffle(candidates.carryover),picked=[];
+  const fresh=shuffle(candidates.fresh),carryover=shuffle(candidates.carryover),repeated=shuffle(candidates.repeated||[]),picked=[];
   while(picked.length<limit&&(fresh.length||carryover.length)){
     if(fresh.length)picked.push(fresh.pop());
-    if(picked.length<limit&&carryover.length)picked.push(carryover.pop());
+    if(picked.length<limit&&carryover.length) picked.push(carryover.pop());
   }
+  while(picked.length<limit&&repeated.length)picked.push(repeated.pop());
   return picked;
 }
 

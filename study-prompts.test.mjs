@@ -9,6 +9,16 @@ test('selected tag prompt excludes other missing tags on the same card',()=>{
   assert.doesNotMatch(prompt,/make a difference \(to read/);
 });
 
+test('writing model request stays short and migrates the previous default',()=>{
+  const current=miniTaskPrompt('write',[card('make a difference','write')]);
+  assert.match(current,/약 250자/);
+  assert.match(current,/양식: 제목 \| 영어 문단 \| 한국어 문단/);
+  assert.doesNotMatch(current,/영어 문단을 먼저 작성/);
+  const previous=`양식: 제목 | 영어 문단 | 한국어 문단 (영어를 먼저 쓰고 한국어로 문장별 번역, 문장 수 동일)
+표현: {표현}`;
+  assert.equal(normalizeMiniTaskTemplate('write',previous),miniTaskTemplate('write'));
+});
+
 const card=(form,purpose,{completions=0,writing=[],reading=[]}={})=>({type:'expressions',form,sources:[{item:{category:purpose==='read'?'news':'essays'},entry:{kind:'expression',form,context:`A sentence with ${form}.`,purposes:[purpose],practiceCompletions:completions,practiceQuestions:writing,readingQuestions:reading}}]});
 
 test('bulk writing requests include only to write cards',()=>{

@@ -10,7 +10,7 @@ const folders={
   academic:['ACADEMIC FILES','Academic Articles','PDF로 논문을 읽고 질문, 방법, 결과를 기록하세요.'],
   news:['READING FILES','Passages','본문을 붙여넣어 지문을 읽고, 필요하면 출처 링크와 문제를 추가하세요.'],
   scripts:['SPOKEN FILES','Scripts','유튜브 스크립트에서 표현과 따라할 문장을 모으세요.'],
-  essays:['WRITING FILES','Essays','내 에세이를 쓰거나 다른 에세이를 가져와 표현을 공부하세요.']
+  essays:['WRITING FILES','Essays','태스크에서 쓴 글을 첨삭하고, 다른 에세이도 가져와 표현을 공부하세요.']
 };
 const saveGuides={
   news:'핵심 원인·변화를 설명하는 개념과 다시 쓸 어휘 조합을 저장해요. 예: drive up energy demand',
@@ -358,7 +358,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniT
     $('#pdf-upload').hidden=category!=='academic';
     $('#material-url-label').hidden=category==='essays';
     $('#material-text-label').hidden=!['news','essays'].includes(category);
-    $('#essay-source-choice').hidden=category!=='essays';
+    $('#essay-source-choice').hidden=true;
     $('#material-url').required=category==='scripts';
     $('#material-text').required=category==='news'||category==='essays';
     $('#material-title-label').firstChild.textContent=category==='essays'?'제목':'제목 (선택)';
@@ -387,7 +387,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniT
     if(category==='academic')return;
     const root=$('#cards');root.replaceChildren();
     const taskPurpose=category==='news'?'read':category==='essays'?'write':null;
-    const taskTitle=category==='news'?'문제 지문 컬렉션':'영작 문제 컬렉션';
+    const taskTitle=category==='news'?'문제 지문 컬렉션':'연습 에세이들';
     if(taskCollectionOpen&&taskPurpose){
       const back=button('← '+folders[category][1]+' 목록',()=>{taskCollectionOpen=false;renderCards()});
       back.className='material-collection-back';root.append(back);
@@ -424,7 +424,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniT
     }
     if(root.children.length===(taskPurpose?1:0)){
       const empty=document.createElement('p');empty.className='library-empty';
-      empty.textContent=category==='news'?'지문 본문을 붙여넣어 추가해 보세요.':category==='scripts'?'유튜브 영상을 추가해 보세요.':'내 에세이를 쓰거나 다른 에세이를 가져와 보세요.';
+      empty.textContent=category==='news'?'지문 본문을 붙여넣어 추가해 보세요.':category==='scripts'?'유튜브 영상을 추가해 보세요.':'태스크에서 쓴 에세이를 첨삭하거나 다른 에세이를 가져와 보세요.';
       root.append(empty);
     }
   }

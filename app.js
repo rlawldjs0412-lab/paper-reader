@@ -1,5 +1,5 @@
 import * as pdfjs from './pdf.min.mjs';
-import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261209-practice-collections';
+import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261209-essay-archive';
 import {practiceKey,groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,parseTaggedQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages,passageStudyStatus} from './practice-questions.js?v=20261209-english-first';
 import {cardMetric,cardLastStudiedAt,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
 import {studyEntryType,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261208-editable-import';
@@ -7,14 +7,14 @@ import {createExpressionImportEditor} from './expression-import-editor.js?v=2026
 import {recognitionTranscript} from './speech-dictation.js?v=20261207-continuous-dictation';
 import {PURPOSES,PURPOSE_LABELS,cardPurposes,entryPurposes,setCardPurposes,migratePurposeTags,mergePurposeTags} from './purpose-tags.js';
 import {eligibleCards,legacyMiniAttemptCount,parseMiniTask,weeklyMiniCoverage,weeklyPracticeProgress,pickWeeklyPracticeCards} from './mini-task.js?v=20261209-english-first';
-import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt,miniTaskTemplate,normalizeMiniTaskTemplate} from './study-prompts.js?v=20261209-template-migration';
+import {dailyWritingPrompt,dailyReadingPrompt,missingQuestionTags,bulkTaggedQuestionPrompt,isSpeakingQuestion,miniTaskPrompt,miniTaskTemplate,normalizeMiniTaskTemplate} from './study-prompts.js?v=20261209-essay-model';
 import {clearOldReadCompletions} from './completion-reset.js?v=20261207-read-reset';
 import {backfillUndatedCompletions} from './completion-backfill.js?v=20261208-completion-dates';
 import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './study-cleanup.js?v=20261207-tombstones';
 import {isEnglishWord,saveQuestionWord} from './question-words.js?v=20261208-answer-words';
 import {koreaDateKey,cardAddedInRange} from './added-date-filter.js?v=20261208-added-dates';
 import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,gradeWordMemoryRound,retryWrongWordRound,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,mergeWordMastery,restoreWrongWordColors} from './word-memory.js?v=20261208-shuffled-retry';
-import {ESSAY_DOMAINS,essayTopicsWithChanges,weeklyEssayCandidates,pickWeeklyEssayCards,expressionUsedInEssay} from './weekly-essay.js?v=20261209-weekly-essay';
+import {ESSAY_DOMAINS,essayTopicsWithChanges,weeklyEssayCandidates,pickWeeklyEssayCards,expressionUsedInEssay} from './weekly-essay.js?v=20261209-practiced-forms';
 import {paragraphWordParts,gradeParagraphWords} from './paragraph-practice.js?v=20261209-word-slots';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
@@ -1146,7 +1146,7 @@ function renderLearningHub(){
   learningEl('learning-prompt').hidden=!learningEl('learning-prompt').value;
   learningEl('learning-copy').hidden=!learningEl('learning-prompt').value;
   learningEl('learning-edit-template').hidden=learningMode!=='mini';
-  learningEl('learning-paste-guide').textContent=collectionPurpose==='read'?'제목 | 영어 본문(여러 문단 가능, 근거는 [[1:본문 구절]]) | 질문1 | 답1 | … | 질문N | 답N (3~10문제)':collectionPurpose==='write'?'제목 | 영어 문단 | 한국어 문단':'제목 | 영어 스피치 주제 | 핵심 아이디어';
+  learningEl('learning-paste-guide').textContent=collectionPurpose==='read'?'제목 | 영어 본문(여러 문단 가능, 근거는 [[1:본문 구절]]) | 질문1 | 답1 | … | 질문N | 답N (3~10문제)':collectionPurpose==='write'?'제목 | 영어 에세이(약 250자) | 한국어 번역':'제목 | 영어 스피치 주제 | 핵심 아이디어';
   updateMiniPasteCount();
   learningEl('learning-save-mini').disabled=false;
   renderMiniTaskList();
@@ -1166,6 +1166,19 @@ const weeklyEssayPanel=document.createElement('section');weeklyEssayPanel.id='we
 let weeklyEssayOpen=false;
 const weeklyEssayTasks=()=>miniTasks.filter(task=>task.kind==='weekly-essay'&&!task.deletedAt);
 const weeklyEssayTopics=()=>essayTopicsWithChanges(miniTasks.filter(task=>task.kind==='essay-topic'));
+function saveWeeklyEssayToMaterials(task){
+  if(!task.completedAt||!task.draft?.trim())return;
+  const id='weekly-essay:'+task.id;
+  if(materials.some(item=>item.id===id||item.sourceTaskId===task.id))return;
+  materials.push({
+    id,category:'essays',essayOrigin:'mine',sourceTaskId:task.id,
+    title:task.prompt,body:task.draft.trim(),url:'',summary:'',
+    questions:[],expressions:[],revisions:[],essayReview:'',
+    createdAt:task.completedAt,updatedAt:task.completedAt
+  });
+  localStorage.setItem('reader:materials',JSON.stringify(materials));
+  queueCloudSave();
+}
 function closeWeeklyEssay(){weeklyEssayOpen=false;weeklyEssayPanel.hidden=true;$('#word-list').hidden=false;$('#word-filters').hidden=false;renderWordbook()}
 function openWeeklyEssay(){
   if(compositionMode)closeComposition();
@@ -1177,12 +1190,13 @@ function renderWeeklyEssay(){
   weeklyEssayPanel.hidden=false;weeklyEssayPanel.replaceChildren();
   const head=document.createElement('div'),title=document.createElement('h2'),close=document.createElement('button');
   head.className='weekly-essay-head';title.textContent='이번 주 에세이 태스크';close.type='button';close.textContent='← 목록으로';close.onclick=closeWeeklyEssay;head.append(title,close);weeklyEssayPanel.append(head);
-  const candidates=weeklyEssayCandidates(allCollectionCards(),weeklyEssayTasks()),week=candidates.weekStart;
+  for(const completedTask of weeklyEssayTasks())saveWeeklyEssayToMaterials(completedTask);
+  const candidates=weeklyEssayCandidates(allCollectionCards(),miniTasks),week=candidates.weekStart;
   const task=weeklyEssayTasks().filter(item=>!item.completedAt).sort((a,b)=>b.createdAt-a.createdAt)[0];
   if(!task){
     const info=document.createElement('p'),start=document.createElement('button');
-    const available=candidates.fresh.length+candidates.carryover.length;
-    info.textContent=`이번 주 표현 ${candidates.fresh.length}개 · 이월 표현 ${candidates.carryover.length}개. 시작하면 최대 30개와 에세이 주제 하나가 정해져요.`;
+    const available=candidates.fresh.length+candidates.carryover.length+candidates.repeated.length;
+    info.textContent=`영작 연습을 완료한 표현 ${available}개 · 아직 태스크에 쓰지 않은 표현 ${candidates.fresh.length+candidates.carryover.length}개. 시작하면 최대 30개와 에세이 주제 하나가 정해져요.`;
     start.type='button';start.textContent='이번 주 태스크 시작';start.disabled=!available;
     start.onclick=()=>{
       const topics=weeklyEssayTopics(),recent=new Set(weeklyEssayTasks().sort((a,b)=>b.createdAt-a.createdAt).slice(0,10).map(item=>item.topicId));
@@ -1215,14 +1229,14 @@ function renderWeeklyEssay(){
       if(!task.draft){status('에세이를 먼저 작성해 주세요.');return}
       if(missing.length){formDisclosure.open=true;status(`아직 사용을 확인하지 않은 표현이 ${missing.length}개예요. 펼쳐진 목록에서 확인해 주세요.`);return}
       if(!confirm('필수 표현을 모두 사용한 에세이로 이번 주 태스크를 완료할까요?'))return;
-      task.completedAt=Date.now();task.updatedAt=task.completedAt;saveMiniTasks();renderWeeklyEssay();status('이번 주 에세이 태스크를 완료했어요.');
+      task.completedAt=Date.now();task.updatedAt=task.completedAt;saveMiniTasks();saveWeeklyEssayToMaterials(task);renderWeeklyEssay();status('태스크를 완료하고 내 에세이 목록에 저장했어요. Essays에서 첨삭할 수 있어요.');
     };
     formDisclosure.append(formSummary,forms);updateCount();weeklyEssayPanel.append(topic,count,formDisclosure,answer,submit);
   }
   const completed=weeklyEssayTasks().filter(item=>item.completedAt).sort((a,b)=>b.completedAt-a.completedAt);
   if(completed.length){
     const history=document.createElement('details'),heading=document.createElement('summary');
-    history.className='weekly-essay-history';heading.textContent=`완료한 에세이 ${completed.length}개`;history.append(heading);
+    history.className='weekly-essay-history';heading.textContent=`완료한 에세이 ${completed.length}개 · Essays에서 첨삭 가능`;history.append(heading);
     for(const item of completed){
       const entry=document.createElement('details'),label=document.createElement('summary'),essay=document.createElement('p');
       label.textContent=`${new Date(item.completedAt).toLocaleDateString('ko-KR')} · ${item.prompt}`;

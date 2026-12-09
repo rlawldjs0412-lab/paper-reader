@@ -14,10 +14,14 @@ test('preloaded essay topics span ten domains and can be extended',()=>{
 test('weekly candidates include current cards and unfinished carryovers',()=>{
   const now=Date.UTC(2026,11,9,6),week=koreaWeekStart(now);
   const cards=[makeCard('fresh',week+1000),makeCard('carry',week-1000),makeCard('used',week-2000)];
-  const tasks=[{kind:'weekly-essay',completedAt:week-3000,cardIds:['used']}];
+  const tasks=[
+    ...cards.map(card=>({purpose:'write',cardIds:[card.id],attempts:[{at:week+100}]})),
+    {kind:'weekly-essay',completedAt:week-3000,cardIds:['used']}
+  ];
   const result=weeklyEssayCandidates(cards,tasks,now);
   assert.deepEqual(result.fresh.map(card=>card.id),['fresh']);
   assert.deepEqual(result.carryover.map(card=>card.id),['carry']);
+  assert.deepEqual(result.repeated.map(card=>card.id),['used']);
 });
 
 test('selection alternates fresh and carryover, using all when fewer than thirty',()=>{
@@ -35,6 +39,23 @@ test('literal expressions are detected but placeholder patterns need manual conf
 test('completed fresh expressions leave the next weekly task pool',()=>{
   const now=Date.UTC(2026,11,9,6),week=koreaWeekStart(now);
   const cards=[makeCard('done',week+1000),makeCard('next',week+2000)];
-  const tasks=[{kind:'weekly-essay',completedAt:week+3000,cardIds:['done']}];
+  const tasks=[
+    ...cards.map(card=>({purpose:'write',cardIds:[card.id],attempts:[{at:week+100}]})),
+    {kind:'weekly-essay',completedAt:week+3000,cardIds:['done']}
+  ];
   assert.deepEqual(weeklyEssayCandidates(cards,tasks,now).fresh.map(card=>card.id),['next']);
+});
+
+test('only completed writing practice qualifies and used cards return after pending cards',()=>{
+  const now=Date.UTC(2026,11,9,6),week=koreaWeekStart(now);
+  const cards=[makeCard('done',week+1000),makeCard('pending',week+2000),makeCard('incomplete',week+3000)];
+  const tasks=[
+    {purpose:'write',cardIds:['done','pending'],attempts:[{at:week+100}]},
+    {purpose:'write',cardIds:['incomplete'],attempts:[]},
+    {kind:'weekly-essay',completedAt:week+4000,cardIds:['done']}
+  ];
+  const candidates=weeklyEssayCandidates(cards,tasks,now);
+  assert.deepEqual(candidates.fresh.map(card=>card.id),['pending']);
+  assert.deepEqual(candidates.repeated.map(card=>card.id),['done']);
+  assert.deepEqual(pickWeeklyEssayCards(candidates,30,()=>0).map(card=>card.id),['pending','done']);
 });
