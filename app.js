@@ -15,7 +15,7 @@ import {isEnglishWord,saveQuestionWord} from './question-words.js?v=20261208-ans
 import {koreaDateKey,cardAddedInRange} from './added-date-filter.js?v=20261208-added-dates';
 import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,gradeWordMemoryRound,retryWrongWordRound,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,mergeWordMastery,restoreWrongWordColors} from './word-memory.js?v=20261208-shuffled-retry';
 import {ESSAY_DOMAINS,essayTopicsWithChanges,weeklyEssayCandidates,pickWeeklyEssayCards,expressionUsedInEssay} from './weekly-essay.js?v=20261209-weekly-essay';
-import {paragraphSentencePairs,splitParagraphSentences,gradeParagraphSentences,paragraphRetryText} from './paragraph-practice.js?v=20261209-one-paragraph';
+import {paragraphSentencePairs,splitParagraphSentences,gradeParagraphSentences,paragraphRetryText} from './paragraph-practice.js?v=20261209-phrase-retry';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>category==='all'?'← Saved Expressions':'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -1522,19 +1522,21 @@ function openMiniTask(task,draft=null){
 }
 function renderParagraphWritingPractice(task,body,draft){
   const pairs=paragraphSentencePairs(task.korean,task.english),input=document.createElement('textarea'),feedback=document.createElement('div'),progress=document.createElement('p'),check=document.createElement('button'),retry=document.createElement('button');
+  let latestAnswers=[];
   input.className='learning-writing-paragraph';input.setAttribute('aria-label','영어 문단 답안');
   input.placeholder='영어 문단을 한 번에 쓰세요. 문장은 마침표로 구분해 주세요.';
   input.value=draft?.answers?.length===1?draft.answers[0]:draft?.answers?.join(' ')||'';
   input.oninput=saveLearningDraft;
   feedback.className='learning-writing-feedback';feedback.hidden=true;progress.className='learning-writing-progress';
   if(pairs.some(pair=>pair.combined)){const note=document.createElement('p');note.textContent='저장된 한국어와 영어 문장 수가 달라 문단 전체를 한 문장으로 채점해요.';body.append(note)}
-  const updateProgress=()=>{progress.textContent=`맞힌 문장 ${writingCorrectIndices.size}/${pairs.length}개 · 맞힌 문장은 다음 답안에 그대로 남아요.`;retry.textContent=writingCorrectIndices.size===pairs.length?'연습 완료':'틀린 문장 다시 풀기'};
+  const updateProgress=()=>{progress.textContent=`맞힌 문장 ${writingCorrectIndices.size}/${pairs.length}개 · 맞힌 구절도 다음 답안에 남아요.`;retry.textContent=writingCorrectIndices.size===pairs.length?'연습 완료':'틀린 부분 다시 풀기'};
   check.type='button';check.textContent='문장별 채점';retry.type='button';retry.hidden=true;
   check.onclick=()=>{
     const answers=splitParagraphSentences(input.value);
     if(answers.length!==pairs.length){status(`문장을 마침표로 구분해 ${pairs.length}개 적어 주세요. 현재 ${answers.length}개로 읽혔어요.`);input.focus();return}
     const graded=gradeParagraphSentences(pairs,answers,writingCorrectIndices);
     if(graded.missingIndices.length){status('빈 문장을 채워 주세요.');input.focus();return}
+    latestAnswers=answers;
     writingCorrectIndices=new Set(graded.correctIndices);
     for(const index of graded.correctIndices)writingCorrectAnswers[index]??=answers[index];
     feedback.replaceChildren();feedback.hidden=!graded.wrongIndices.length;
@@ -1551,7 +1553,7 @@ function renderParagraphWritingPractice(task,body,draft){
     if(writingCorrectIndices.size===pairs.length){
       const now=Date.now();task.attempts??=[];task.attempts.push({at:now,answers:pairs.map((pair,index)=>writingCorrectAnswers[index]||pair.english),practiceCounted:false});task.updatedAt=now;saveMiniTasks();markLearningComplete(learningSessionCards);finishLearningSession();return;
     }
-    input.value=paragraphRetryText(pairs,writingCorrectAnswers,writingCorrectIndices);input.readOnly=false;
+    input.value=paragraphRetryText(pairs,writingCorrectAnswers,writingCorrectIndices,latestAnswers);input.readOnly=false;
     feedback.replaceChildren();feedback.hidden=true;retry.hidden=true;check.hidden=false;input.focus();updateProgress();saveLearningDraft();
   };
   updateProgress();body.append(input,feedback,progress,check,retry);
