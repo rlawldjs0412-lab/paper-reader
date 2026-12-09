@@ -1,6 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {paragraphWordParts,gradeParagraphWords} from './paragraph-practice.js';
+import {parallelWritingParagraphs,paragraphWordParts,gradeParagraphWords} from './paragraph-practice.js';
+
+test('Korean and English paragraphs stay paired in source order',()=>{
+  const english='First one.\n\nSecond two.',korean='첫째.\n\n둘째.';
+  const pairs=parallelWritingParagraphs(english,korean);
+  assert.deepEqual(pairs,[
+    {english:'First one.',korean:'첫째.'},
+    {english:'Second two.',korean:'둘째.'}
+  ]);
+  assert.deepEqual(pairs.flatMap(pair=>paragraphWordParts(pair.english).slots.map(slot=>slot.word)),paragraphWordParts(english).slots.map(slot=>slot.word));
+});
+
+test('unequal paragraph counts stay together instead of pairing the wrong text',()=>{
+  assert.deepEqual(parallelWritingParagraphs('First.\n\nSecond.','한 문단.'),[
+    {english:'First.\n\nSecond.',korean:'한 문단.'}
+  ]);
+});
 
 test('reference text creates one word slot per word and preserves punctuation',()=>{
   const {slots,after}=paragraphWordParts('A rise in costs. It helped.');

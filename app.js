@@ -15,7 +15,7 @@ import {isEnglishWord,saveQuestionWord} from './question-words.js?v=20261208-ans
 import {koreaDateKey,cardAddedInRange} from './added-date-filter.js?v=20261208-added-dates';
 import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,gradeWordMemoryRound,retryWrongWordRound,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,mergeWordMastery,restoreWrongWordColors} from './word-memory.js?v=20261208-shuffled-retry';
 import {ESSAY_DOMAINS,essayTopicsWithChanges,weeklyEssayCandidates,pickWeeklyEssayCards,expressionUsedInEssay} from './weekly-essay.js?v=20261209-practiced-forms';
-import {paragraphWordParts,gradeParagraphWords} from './paragraph-practice.js?v=20261209-word-slots';
+import {parallelWritingParagraphs,paragraphWordParts,gradeParagraphWords} from './paragraph-practice.js?v=20261209-paragraph-pairs';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>category==='all'?'← Saved Expressions':'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -1467,8 +1467,7 @@ function openMiniTask(task,draft=null){
   const answersPanel=task.purpose==='read'?document.createElement('div'):body;
   if(task.purpose==='read'){body.classList.add('learning-mini-read');answersPanel.className='learning-mini-questions'}
   const forms=document.createElement('p');forms.className='learning-task-forms';forms.textContent=(task.purpose==='write'?'꼭 사용할 표현: ':'활용한 표현: ')+task.cards.map(card=>card.form).join(' · ');forms.hidden=task.purpose!=='write';
-  const content=document.createElement('p');content.className='learning-task-text';content.textContent=task.purpose==='read'?task.paragraph:task.purpose==='write'?task.korean:task.prompt;
-  if(task.purpose==='write')content.classList.add('learning-writing-korean');
+  const content=document.createElement('p');content.className='learning-task-text';content.textContent=task.purpose==='read'?task.paragraph:task.prompt;
   let showEvidence=false,revealEvidence=()=>{},jumpToEvidence=()=>{};
   if(task.purpose==='read'){
     const passage=document.createElement('div'),hint=document.createElement('small');
@@ -1521,7 +1520,7 @@ function openMiniTask(task,draft=null){
   }else if(task.purpose==='write'){
     const disclosure=document.createElement('details'),summary=document.createElement('summary');
     disclosure.className='learning-writing-forms';summary.textContent=`사용할 표현 보기 · ${task.cards.length}개`;
-    disclosure.append(summary,forms);body.append(disclosure,content);
+    disclosure.append(summary,forms);body.append(disclosure);
   }else body.append(content);
   if(task.purpose!=='write')answersPanel.append(forms);
   if(task.purpose==='write'){renderParagraphWritingPractice(task,body,draft);saveLearningDraft();return}
@@ -1565,8 +1564,9 @@ function openMiniTask(task,draft=null){
   answersPanel.append(check,result);saveLearningDraft();
 }
 function renderParagraphWritingPractice(task,body,draft){
-  const {slots,after}=paragraphWordParts(task.english),paragraph=document.createElement('div'),feedback=document.createElement('div'),progress=document.createElement('p'),check=document.createElement('button'),retry=document.createElement('button'),inputs=[];
-  paragraph.className='learning-writing-paragraph';paragraph.setAttribute('role','group');paragraph.setAttribute('aria-label','영어 문단의 단어별 빈칸');
+  const blocks=parallelWritingParagraphs(task.english,task.korean).map(pair=>({...pair,...paragraphWordParts(pair.english)}));
+  const slots=blocks.flatMap(block=>block.slots),paragraph=document.createElement('div'),feedback=document.createElement('div'),progress=document.createElement('p'),check=document.createElement('button'),retry=document.createElement('button'),inputs=[];
+  paragraph.className='learning-writing-pairs';paragraph.setAttribute('role','group');paragraph.setAttribute('aria-label','한국어 문단과 영어 문단의 단어별 빈칸');
   feedback.className='learning-writing-feedback';feedback.hidden=true;progress.className='learning-writing-progress';
   let answers=draft?.answers||[];
   if(draft&&!draft.correctWordIndices){
@@ -1595,33 +1595,41 @@ function renderParagraphWritingPractice(task,body,draft){
     }
     inputs.slice(cursor).find(input=>!input.readOnly)?.focus();saveLearningDraft();
   };
-  slots.forEach((slot,index)=>{
-    paragraph.append(document.createTextNode(slot.before));
-    const input=document.createElement('input');input.type='text';input.className='learning-writing-word';input.value=answers[index]||'';
-    input.autocomplete='off';input.spellcheck=false;input.setAttribute('aria-label',`${index+1}번째 단어`);
-    input.readOnly=writingCorrectWordIndices.has(index);input.classList.toggle('correct',input.readOnly);
-    input.onkeydown=event=>{
-      if(event.key===' '||event.key==='.'||event.key==='Enter'){
-        event.preventDefault();focusNext(index);
-      }
-    };
-    input.oninput=()=>{
-      if(/\s/.test(input.value)){
-        const words=input.value.trim().split(/\s+/).filter(Boolean);input.value=words.shift()||'';resize(input);
-        if(words.length)fillWords(index+1,words);else focusNext(index);
-      }else{resize(input);saveLearningDraft()}
-    };
-    input.onpaste=event=>{
-      const words=paragraphWordParts(event.clipboardData?.getData('text/plain')||'').slots.map(part=>part.word);
-      if(selected.size>1){
-        event.preventDefault();const indices=[...selected].sort((a,b)=>a-b);
-        indices.forEach(index=>{inputs[index].value='';resize(inputs[index])});clearSelection();fillWords(indices[0],words);return;
-      }
-      if(words.length>1){event.preventDefault();fillWords(index,words)}
-    };
-    paragraph.append(input);inputs.push(input);resize(input);
+  let index=0;
+  blocks.forEach((block,blockIndex)=>{
+    const pair=document.createElement('section'),korean=document.createElement('p'),english=document.createElement('div');
+    pair.className='learning-writing-pair';korean.className='learning-task-text learning-writing-korean';korean.textContent=block.korean;
+    english.className='learning-writing-paragraph';english.setAttribute('role','group');english.setAttribute('aria-label',`영어 ${blockIndex+1}문단의 단어별 빈칸`);
+    pair.append(korean,english);paragraph.append(pair);
+    block.slots.forEach(slot=>{
+      const slotIndex=index++;
+      english.append(document.createTextNode(slot.before));
+      const input=document.createElement('input');input.type='text';input.className='learning-writing-word';input.value=answers[slotIndex]||'';
+      input.autocomplete='off';input.spellcheck=false;input.setAttribute('aria-label',`${slotIndex+1}번째 단어`);
+      input.readOnly=writingCorrectWordIndices.has(slotIndex);input.classList.toggle('correct',input.readOnly);
+      input.onkeydown=event=>{
+        if(event.key===' '||event.key==='.'||event.key==='Enter'){
+          event.preventDefault();focusNext(slotIndex);
+        }
+      };
+      input.oninput=()=>{
+        if(/\s/.test(input.value)){
+          const words=input.value.trim().split(/\s+/).filter(Boolean);input.value=words.shift()||'';resize(input);
+          if(words.length)fillWords(slotIndex+1,words);else focusNext(slotIndex);
+        }else{resize(input);saveLearningDraft()}
+      };
+      input.onpaste=event=>{
+        const words=paragraphWordParts(event.clipboardData?.getData('text/plain')||'').slots.map(part=>part.word);
+        if(selected.size>1){
+          event.preventDefault();const indices=[...selected].sort((a,b)=>a-b);
+          indices.forEach(index=>{inputs[index].value='';resize(inputs[index])});clearSelection();fillWords(indices[0],words);return;
+        }
+        if(words.length>1){event.preventDefault();fillWords(slotIndex,words)}
+      };
+      english.append(input);inputs.push(input);resize(input);
+    });
+    english.append(document.createTextNode(block.after));
   });
-  paragraph.append(document.createTextNode(after));
   const selected=new Set(),clearSelection=()=>{selected.clear();inputs.forEach(input=>input.classList.remove('selected'))};
   const selectRange=(start,end)=>{
     clearSelection();

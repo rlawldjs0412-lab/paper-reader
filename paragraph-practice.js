@@ -1,5 +1,12 @@
 const wordPattern=/[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*/g;
 
+export function parallelWritingParagraphs(english,korean){
+  const split=text=>String(text||'').trim().split(/\n\s*\n+/).map(part=>part.trim()).filter(Boolean);
+  const englishParts=split(english),koreanParts=split(korean);
+  if(englishParts.length!==koreanParts.length)return [{english:String(english||'').trim(),korean:String(korean||'').trim()}];
+  return englishParts.map((part,index)=>({english:part,korean:koreanParts[index]}));
+}
+
 export function paragraphWordParts(text){
   const source=String(text||''),slots=[];let cursor=0;
   for(const match of source.matchAll(wordPattern)){
