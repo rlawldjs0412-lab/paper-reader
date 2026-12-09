@@ -1565,7 +1565,7 @@ function openMiniTask(task,draft=null){
 }
 function renderParagraphWritingPractice(task,body,draft){
   const blocks=parallelWritingParagraphs(task.english,task.korean).map(pair=>({...pair,...paragraphWordParts(pair.english)}));
-  const slots=blocks.flatMap(block=>block.slots),paragraph=document.createElement('div'),feedback=document.createElement('div'),progress=document.createElement('p'),check=document.createElement('button'),retry=document.createElement('button'),inputs=[];
+  const slots=blocks.flatMap(block=>block.slots),paragraph=document.createElement('div'),feedback=document.createElement('div'),progress=document.createElement('p'),check=document.createElement('button'),retry=document.createElement('button'),inputs=[],references=[];
   paragraph.className='learning-writing-pairs';paragraph.setAttribute('role','group');paragraph.setAttribute('aria-label','한국어 문단과 영어 문단의 단어별 빈칸');
   feedback.className='learning-writing-feedback';feedback.hidden=true;progress.className='learning-writing-progress';
   let answers=draft?.answers||[];
@@ -1597,10 +1597,12 @@ function renderParagraphWritingPractice(task,body,draft){
   };
   let index=0;
   blocks.forEach((block,blockIndex)=>{
-    const pair=document.createElement('section'),korean=document.createElement('p'),english=document.createElement('div');
+    const pair=document.createElement('section'),korean=document.createElement('p'),english=document.createElement('div'),reference=document.createElement('div'),referenceLabel=document.createElement('strong'),referenceText=document.createElement('p');
     pair.className='learning-writing-pair';korean.className='learning-task-text learning-writing-korean';korean.textContent=block.korean;
     english.className='learning-writing-paragraph';english.setAttribute('role','group');english.setAttribute('aria-label',`영어 ${blockIndex+1}문단의 단어별 빈칸`);
-    pair.append(korean,english);paragraph.append(pair);
+    reference.className='learning-writing-reference';reference.hidden=true;referenceLabel.textContent='정답 · 단어를 누르면 뜻을 볼 수 있어요';
+    quickMeaningAnswer(referenceText,block.english);reference.append(referenceLabel,referenceText);
+    pair.append(korean,english,reference);paragraph.append(pair);references.push(reference);
     block.slots.forEach(slot=>{
       const slotIndex=index++;
       english.append(document.createTextNode(slot.before));
@@ -1668,11 +1670,12 @@ function renderParagraphWritingPractice(task,body,draft){
       input.readOnly=true;input.classList.toggle('correct',writingCorrectWordIndices.has(index));input.classList.toggle('wrong',!writingCorrectWordIndices.has(index));
       resize(input);
     }
+    references.forEach(reference=>reference.hidden=false);
     feedback.replaceChildren();feedback.hidden=!unresolved.length;
     if(unresolved.length){
-      const heading=document.createElement('strong'),reference=document.createElement('p');
-      heading.textContent=`틀리거나 비운 단어 ${unresolved.length}개 · 모범 답안의 단어를 눌러 뜻 확인`;
-      quickMeaningAnswer(reference,task.english);feedback.append(heading,reference);
+      const heading=document.createElement('strong');
+      heading.textContent=`틀리거나 비운 단어 ${unresolved.length}개 · 각 문단 아래 정답을 확인해 보세요`;
+      feedback.append(heading);
     }
     check.hidden=true;retry.hidden=false;body.dataset.wordSaveReady='true';updateProgress();saveLearningDraft();
   };
@@ -1685,6 +1688,7 @@ function renderParagraphWritingPractice(task,body,draft){
       input.value='';resize(input);input.readOnly=false;input.classList.remove('wrong');
     });
     clearSelection();
+    references.forEach(reference=>reference.hidden=true);
     feedback.replaceChildren();feedback.hidden=true;retry.hidden=true;check.hidden=false;
     inputs.find(input=>!input.readOnly)?.focus();updateProgress();saveLearningDraft();
   };
