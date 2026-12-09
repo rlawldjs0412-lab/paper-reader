@@ -591,7 +591,14 @@ header button:not(#brand-home):hover{background:#3b4050}
 .weekly-essay-topic-manage summary{cursor:pointer;font-weight:700}
 .weekly-essay-topic-form{display:flex;gap:8px;flex-wrap:wrap}
 .weekly-essay-topic-form input{flex:1;min-width:220px}
-.learning-writing-paragraph{display:block;width:100%;min-height:210px;box-sizing:border-box;padding:20px;border:1px solid #d9d6ce;border-radius:14px;background:#fff;color:#252933;font:inherit;font-size:17px;line-height:1.9;resize:vertical}
+.learning-writing-paragraph{display:block;width:100%;min-height:160px;box-sizing:border-box;padding:20px;border:1px solid #d9d6ce;border-radius:14px;background:#fff;color:#252933;font-size:17px;line-height:2.25;overflow-wrap:anywhere}
+.learning-writing-segment{display:inline}
+.learning-writing-segment.correct{padding:3px 2px;border-radius:5px;background:#e5f3e4;color:#24582f}
+.learning-writing-fixed{white-space:pre-wrap}
+.learning-writing-blank{display:inline;padding:2px 3px;border-bottom:2px solid #7d8c83;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;cursor:text}
+.learning-writing-blank:empty::before{content:'　　　　　';white-space:pre}
+.learning-writing-blank:focus{border-bottom-color:#376bd8;background:#eef3ff}
+.learning-writing-segment.wrong .learning-writing-blank{border-bottom-color:#bf6f53;background:#fff1e8}
 .learning-writing-feedback{padding:14px 17px;border:1px solid #e4c8a7;border-radius:12px;background:#fff7e9}
 .learning-writing-feedback[hidden]{display:none!important}
 .learning-writing-feedback-item{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #e9d7be}

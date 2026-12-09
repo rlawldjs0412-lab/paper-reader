@@ -19,7 +19,7 @@ export function gradeParagraphSentences(pairs,answers,alreadyCorrect=[]){
   const correct=new Set(alreadyCorrect),wrong=[],missing=[];
   pairs.forEach((pair,index)=>{
     if(correct.has(index))return;
-    if(!String(answers[index]||'').trim()||/_{3,}/.test(answers[index])){missing.push(index);return}
+    if(!normalizedWritingAnswer(answers[index])||/_{3,}/.test(answers[index])){missing.push(index);return}
     if(normalizedWritingAnswer(answers[index])===normalizedWritingAnswer(pair.english))correct.add(index);
     else wrong.push(index);
   });

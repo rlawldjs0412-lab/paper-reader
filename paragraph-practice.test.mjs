@@ -47,3 +47,8 @@ test('retry keeps matching phrases inside a wrong sentence',()=>{
   assert.equal(retry,'There was a rise in ________. It ________.');
   assert.deepEqual(gradeParagraphSentences(pairs,splitParagraphSentences(retry)).missingIndices,[0,1]);
 });
+
+test('an empty underlined sentence is still missing despite fixed punctuation',()=>{
+  const pairs=paragraphSentencePairs('한 문장.','One sentence.');
+  assert.deepEqual(gradeParagraphSentences(pairs,['.']).missingIndices,[0]);
+});
