@@ -7,6 +7,13 @@ export function parallelWritingParagraphs(english,korean){
   return englishParts.map((part,index)=>({english:part,korean:koreanParts[index]}));
 }
 
+export function parallelWritingSentences(english,korean){
+  const split=(text,locale)=>typeof Intl.Segmenter==='function'?[...new Intl.Segmenter(locale,{granularity:'sentence'}).segment(String(text||''))].map(part=>part.segment.trim()).filter(Boolean):[];
+  const englishParts=split(english,'en'),koreanParts=split(korean,'ko');
+  if(!englishParts.length||englishParts.length!==koreanParts.length)return [{english:String(english||'').trim(),korean:String(korean||'').trim()}];
+  return englishParts.map((part,index)=>({english:part,korean:koreanParts[index]}));
+}
+
 export function paragraphWordParts(text){
   const source=String(text||''),slots=[];let cursor=0;
   for(const match of source.matchAll(wordPattern)){

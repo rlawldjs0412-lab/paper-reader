@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parallelWritingParagraphs,paragraphWordParts,gradeParagraphWords} from './paragraph-practice.js';
+import {parallelWritingParagraphs,parallelWritingSentences,paragraphWordParts,gradeParagraphWords} from './paragraph-practice.js';
+
+test('answer review pairs English and Korean sentences inside one paragraph',()=>{
+  assert.deepEqual(parallelWritingSentences('First sentence. Second sentence.','첫 문장이다. 두 번째 문장이다.'),[
+    {english:'First sentence.',korean:'첫 문장이다.'},
+    {english:'Second sentence.',korean:'두 번째 문장이다.'}
+  ]);
+});
+
+test('answer review keeps a paragraph together when sentence counts differ',()=>{
+  assert.deepEqual(parallelWritingSentences('First. Second.','한 문장으로 번역했다.'),[
+    {english:'First. Second.',korean:'한 문장으로 번역했다.'}
+  ]);
+});
 
 test('Korean and English paragraphs stay paired in source order',()=>{
   const english='First one.\n\nSecond two.',korean='첫째.\n\n둘째.';

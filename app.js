@@ -15,7 +15,7 @@ import {isEnglishWord,saveQuestionWord} from './question-words.js?v=20261208-ans
 import {koreaDateKey,cardAddedInRange} from './added-date-filter.js?v=20261208-added-dates';
 import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,gradeWordMemoryRound,retryWrongWordRound,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,mergeWordMastery,restoreWrongWordColors} from './word-memory.js?v=20261208-shuffled-retry';
 import {ESSAY_DOMAINS,essayTopicsWithChanges,weeklyEssayCandidates,pickWeeklyEssayCards,expressionUsedInEssay} from './weekly-essay.js?v=20261209-practiced-forms';
-import {parallelWritingParagraphs,paragraphWordParts,gradeParagraphWords} from './paragraph-practice.js?v=20261209-paragraph-pairs';
+import {parallelWritingParagraphs,parallelWritingSentences,paragraphWordParts,gradeParagraphWords} from './paragraph-practice.js?v=20261209-answer-in-prompt';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>category==='all'?'← Saved Expressions':'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -1599,7 +1599,7 @@ function openMiniTask(task,draft=null){
 }
 function renderParagraphWritingPractice(task,body,draft){
   const blocks=parallelWritingParagraphs(task.english,task.korean).map(pair=>({...pair,...paragraphWordParts(pair.english)}));
-  const slots=blocks.flatMap(block=>block.slots),paragraph=document.createElement('div'),feedback=document.createElement('div'),progress=document.createElement('p'),check=document.createElement('button'),retry=document.createElement('button'),inputs=[],references=[];
+  const slots=blocks.flatMap(block=>block.slots),paragraph=document.createElement('div'),feedback=document.createElement('div'),progress=document.createElement('p'),check=document.createElement('button'),retry=document.createElement('button'),inputs=[],prompts=[];
   paragraph.className='learning-writing-pairs';paragraph.setAttribute('role','group');paragraph.setAttribute('aria-label','한국어 문단과 영어 문단의 단어별 빈칸');
   feedback.className='learning-writing-feedback';feedback.hidden=true;progress.className='learning-writing-progress';
   let answers=draft?.answers||[];
@@ -1631,12 +1631,10 @@ function renderParagraphWritingPractice(task,body,draft){
   };
   let index=0;
   blocks.forEach((block,blockIndex)=>{
-    const pair=document.createElement('section'),korean=document.createElement('p'),english=document.createElement('div'),reference=document.createElement('div'),referenceLabel=document.createElement('strong'),referenceText=document.createElement('p');
+    const pair=document.createElement('section'),korean=document.createElement('div'),english=document.createElement('div');
     pair.className='learning-writing-pair';korean.className='learning-task-text learning-writing-korean';korean.textContent=block.korean;
     english.className='learning-writing-paragraph';english.setAttribute('role','group');english.setAttribute('aria-label',`영어 ${blockIndex+1}문단의 단어별 빈칸`);
-    reference.className='learning-writing-reference';reference.hidden=true;referenceLabel.textContent='정답 · 단어를 누르면 뜻을 볼 수 있어요';
-    quickMeaningAnswer(referenceText,block.english);reference.append(referenceLabel,referenceText);
-    pair.append(korean,english,reference);paragraph.append(pair);references.push(reference);
+    pair.append(korean,english);paragraph.append(pair);prompts.push({korean,block});
     block.slots.forEach(slot=>{
       const slotIndex=index++;
       english.append(document.createTextNode(slot.before));
@@ -1704,11 +1702,18 @@ function renderParagraphWritingPractice(task,body,draft){
       input.readOnly=true;input.classList.toggle('correct',writingCorrectWordIndices.has(index));input.classList.toggle('wrong',!writingCorrectWordIndices.has(index));
       resize(input);
     }
-    references.forEach(reference=>reference.hidden=false);
+    prompts.forEach(({korean,block})=>{
+      korean.replaceChildren();korean.classList.add('learning-writing-comparison');
+      for(const sentence of parallelWritingSentences(block.english,block.korean)){
+        const comparison=document.createElement('div'),answer=document.createElement('p'),translation=document.createElement('p');
+        comparison.className='learning-writing-sentence';translation.className='learning-writing-translation';translation.textContent=sentence.korean;
+        quickMeaningAnswer(answer,sentence.english);comparison.append(answer,translation);korean.append(comparison);
+      }
+    });
     feedback.replaceChildren();feedback.hidden=!unresolved.length;
     if(unresolved.length){
       const heading=document.createElement('strong');
-      heading.textContent=`틀리거나 비운 단어 ${unresolved.length}개 · 각 문단 아래 정답을 확인해 보세요`;
+      heading.textContent=`틀리거나 비운 단어 ${unresolved.length}개 · 위에서 정답을 확인해 보세요`;
       feedback.append(heading);
     }
     check.hidden=true;retry.hidden=false;body.dataset.wordSaveReady='true';updateProgress();saveLearningDraft();
@@ -1722,7 +1727,7 @@ function renderParagraphWritingPractice(task,body,draft){
       input.value='';resize(input);input.readOnly=false;input.classList.remove('wrong');
     });
     clearSelection();
-    references.forEach(reference=>reference.hidden=true);
+    prompts.forEach(({korean,block})=>{korean.classList.remove('learning-writing-comparison');korean.textContent=block.korean});
     feedback.replaceChildren();feedback.hidden=true;retry.hidden=true;check.hidden=false;
     inputs.find(input=>!input.readOnly)?.focus();updateProgress();saveLearningDraft();
   };

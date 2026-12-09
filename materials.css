@@ -600,9 +600,11 @@ header button:not(#brand-home):hover{background:#3b4050}
 .learning-writing-pair{display:grid;gap:10px}
 .learning-writing-paragraph{display:block;width:100%;min-height:96px;box-sizing:border-box;padding:20px;border:1px solid #d9d6ce;border-radius:14px;background:#fff;color:#252933;font-size:17px;line-height:2.25;white-space:pre-wrap;overflow-wrap:anywhere}
 .learning-writing-korean{margin:0;white-space:pre-wrap}
-.learning-writing-reference{padding:16px 20px;border:1px solid #e4c8a7;border-radius:14px;background:#fff7e9;color:#332c18}
-.learning-writing-reference[hidden]{display:none!important}
-.learning-writing-reference p{margin:8px 0 0;font-size:17px;line-height:1.8;white-space:pre-wrap}
+.learning-writing-comparison{background:#fff9eb;border-color:#e4c8a7}
+.learning-writing-sentence+.learning-writing-sentence{margin-top:15px}
+.learning-writing-sentence p{margin:0;line-height:1.8}
+.learning-writing-sentence .quick-meaning-answer{font-weight:700;color:#3e3525}
+.learning-writing-translation{color:#59605b}
 .learning-writing-forms summary{cursor:pointer;font-weight:700;color:#5e5137}
 .learning-writing-forms .learning-task-forms{margin:10px 0 0}
 .learning-writing-word{display:inline-block;min-width:0;max-width:100%;box-sizing:content-box;padding:2px;border:0;border-bottom:2px solid #7d8c83;border-radius:0;background:transparent;color:inherit;font:inherit;line-height:1.4;vertical-align:baseline;text-align:center}
