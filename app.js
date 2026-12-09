@@ -1569,25 +1569,57 @@ function renderParagraphWritingPractice(task,body,draft){
     };
     input.onpaste=event=>{
       const words=paragraphWordParts(event.clipboardData?.getData('text/plain')||'').slots.map(part=>part.word);
+      if(selected.size>1){
+        event.preventDefault();const indices=[...selected].sort((a,b)=>a-b);
+        indices.forEach(index=>{inputs[index].value='';resize(inputs[index])});clearSelection();fillWords(indices[0],words);return;
+      }
       if(words.length>1){event.preventDefault();fillWords(index,words)}
     };
     paragraph.append(input);inputs.push(input);resize(input);
   });
   paragraph.append(document.createTextNode(after));
-  const updateProgress=()=>{progress.textContent=`맞힌 단어 ${writingCorrectWordIndices.size}/${slots.length}개 · 맞힌 단어는 그대로 남아요.`;retry.textContent=writingCorrectWordIndices.size===slots.length?'연습 완료':'틀린 단어 다시 풀기'};
+  const selected=new Set(),clearSelection=()=>{selected.clear();inputs.forEach(input=>input.classList.remove('selected'))};
+  const selectRange=(start,end)=>{
+    clearSelection();
+    for(let index=Math.min(start,end);index<=Math.max(start,end);index++)if(!inputs[index].readOnly){selected.add(index);inputs[index].classList.add('selected')}
+  };
+  paragraph.onpointerdown=event=>{
+    const input=event.target.closest?.('.learning-writing-word');clearSelection();
+    if(!input||input.readOnly)return;
+    const start=inputs.indexOf(input),pointerId=event.pointerId;
+    const move=moveEvent=>{
+      if(moveEvent.pointerId!==pointerId)return;
+      const hovered=document.elementFromPoint(moveEvent.clientX,moveEvent.clientY)?.closest('.learning-writing-word');
+      if(hovered&&paragraph.contains(hovered)&&inputs.indexOf(hovered)!==start){selectRange(start,inputs.indexOf(hovered));window.getSelection()?.removeAllRanges()}
+    };
+    const end=endEvent=>{if(endEvent.pointerId!==pointerId)return;document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',end);document.removeEventListener('pointercancel',end)};
+    document.addEventListener('pointermove',move);document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
+  };
+  paragraph.addEventListener('keydown',event=>{
+    if(selected.size<2)return;
+    const indices=[...selected].sort((a,b)=>a-b),first=inputs[indices[0]];
+    if(event.key==='Backspace'||event.key==='Delete'||event.key.length===1&&!event.metaKey&&!event.ctrlKey&&!event.altKey){
+      event.preventDefault();indices.forEach(index=>{inputs[index].value='';resize(inputs[index])});
+      if(event.key.length===1&&event.key!==' ')first.value=event.key;
+      resize(first);clearSelection();first.focus();first.setSelectionRange(first.value.length,first.value.length);saveLearningDraft();
+    }
+  },true);
+  paragraph.addEventListener('focusout',event=>{if(!paragraph.contains(event.relatedTarget))clearSelection()});
+  const updateProgress=()=>{progress.textContent=`맞힌 단어 ${writingCorrectWordIndices.size}/${slots.length}개 · 여러 칸은 드래그해 한 번에 지울 수 있어요.`;retry.textContent=writingCorrectWordIndices.size===slots.length?'연습 완료':'틀린 단어 다시 풀기'};
   check.type='button';check.textContent='단어별 채점';retry.type='button';retry.hidden=true;
   check.onclick=()=>{
+    clearSelection();
     const graded=gradeParagraphWords(slots,inputs.map(input=>input.value),writingCorrectWordIndices);
-    if(graded.missingIndices.length){status('밑줄 칸을 모두 채워 주세요.');inputs[graded.missingIndices[0]].focus();return}
+    const unresolved=[...graded.wrongIndices,...graded.missingIndices];
     writingCorrectWordIndices=new Set(graded.correctIndices);
     for(const [index,input] of inputs.entries()){
       input.readOnly=true;input.classList.toggle('correct',writingCorrectWordIndices.has(index));input.classList.toggle('wrong',!writingCorrectWordIndices.has(index));
       resize(input);
     }
-    feedback.replaceChildren();feedback.hidden=!graded.wrongIndices.length;
-    if(graded.wrongIndices.length){
+    feedback.replaceChildren();feedback.hidden=!unresolved.length;
+    if(unresolved.length){
       const heading=document.createElement('strong'),reference=document.createElement('p');
-      heading.textContent=`틀린 단어 ${graded.wrongIndices.length}개 · 모범 답안의 단어를 눌러 뜻 확인`;
+      heading.textContent=`틀리거나 비운 단어 ${unresolved.length}개 · 모범 답안의 단어를 눌러 뜻 확인`;
       quickMeaningAnswer(reference,task.english);feedback.append(heading,reference);
     }
     check.hidden=true;retry.hidden=false;body.dataset.wordSaveReady='true';updateProgress();saveLearningDraft();
@@ -1600,6 +1632,7 @@ function renderParagraphWritingPractice(task,body,draft){
       if(writingCorrectWordIndices.has(index))return;
       input.value='';resize(input);input.readOnly=false;input.classList.remove('wrong');
     });
+    clearSelection();
     feedback.replaceChildren();feedback.hidden=true;retry.hidden=true;check.hidden=false;
     inputs.find(input=>!input.readOnly)?.focus();updateProgress();saveLearningDraft();
   };
