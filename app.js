@@ -1108,6 +1108,52 @@ learningHub.innerHTML=`<div class="learning-head"><div><small>YOUR LITTLE STUDY 
 let learningMode=null,learningStep='setup',learningQueue=[],learningSessionCards=[],learningActiveTask=null,learningRecognition=null,learningTimer=null,learningSeconds=120,writingCorrectWordIndices=new Set();
 const learningDraftKey='reader:learning-draft';
 const miniTaskDraftKey=id=>'mini-task-draft:'+id;
+const taskDraftOwnerKey='mini-task-draft-owner';
+let draftSyncTimer=null,draftSyncInFlight=false,draftSyncPending=false,draftSyncDone=Promise.resolve();
+function taskDraftsForCurrentAccount(){
+  const owner=localStorage.getItem(taskDraftOwnerKey)||localStorage.getItem('reader:cloud-owner');
+  if(signedIn&&owner&&owner!==signedIn.id)return [];
+  const drafts=[];
+  for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key.startsWith('mini-task-draft:')){const draft=readDraft(key);if(draft?.taskId)drafts.push(draft)}}
+  return drafts;
+}
+function queueTaskDraftSync(){
+  if(!signedIn)return;
+  const indicator=learningEl('learning-test').querySelector('.learning-draft-status');if(indicator)indicator.textContent='저장 중…';
+  draftSyncPending=true;clearTimeout(draftSyncTimer);draftSyncTimer=setTimeout(syncTaskDrafts,1000);
+}
+async function syncTaskDrafts(){
+  if(!signedIn)return;
+  if(draftSyncInFlight){draftSyncPending=true;await draftSyncDone;return}
+  let resolveSync;draftSyncDone=new Promise(resolve=>resolveSync=resolve);
+  const userId=signedIn.id;draftSyncInFlight=true;draftSyncPending=false;
+  try{
+    const {data,error}=await cloud.from('learning_task_drafts').select('task_id,draft').eq('user_id',userId);
+    if(error)throw error;
+    if(signedIn?.id!==userId)return;
+    const remote=new Map((data||[]).map(row=>[row.task_id,row.draft]));
+    for(const draft of taskDraftsForCurrentAccount()){
+      const other=remote.get(draft.taskId);
+      if(!other||(draft.updatedAt||0)>(other.updatedAt||0)){
+        const result=await cloud.from('learning_task_drafts').upsert({user_id:userId,task_id:draft.taskId,draft,updated_at:new Date(draft.updatedAt).toISOString()});
+        if(result.error)throw result.error;
+      }
+    }
+    for(const [taskId,draft] of remote){
+      const key=miniTaskDraftKey(taskId),local=readDraft(key);
+      if((draft.updatedAt||0)>(local?.updatedAt||0)){
+        localStorage.setItem(key,JSON.stringify(draft));
+        const current=readDraft(learningDraftKey);
+        if(current?.taskId===taskId&&learningStep!=='test'){
+          if(draft.deleted)localStorage.removeItem(learningDraftKey);else localStorage.setItem(learningDraftKey,JSON.stringify(draft));
+        }
+      }
+    }
+    localStorage.setItem(taskDraftOwnerKey,userId);renderContinuePanel();
+    const indicator=learningEl('learning-test').querySelector('.learning-draft-status');if(indicator)indicator.textContent=draftSyncPending?'저장 중…':'계정에 저장됨';
+  }catch(error){console.error(error);const indicator=learningEl('learning-test').querySelector('.learning-draft-status');if(indicator)indicator.textContent='기기에 저장됨 · 연결 후 동기화';status('풀이를 기기에 저장했어요. 연결되면 다시 동기화해요.');}
+  finally{draftSyncInFlight=false;resolveSync();if(draftSyncPending){clearTimeout(draftSyncTimer);draftSyncTimer=setTimeout(syncTaskDrafts,1000)}}
+}
 const learningEl=id=>learningHub.querySelector('#'+id);
 learningEl('learning-pick-mode').prepend(new Option('이번 주·이월 미완료 우선','weekly'));
 const weeklyProgress=document.createElement('div');weeklyProgress.id='learning-weekly-progress';weeklyProgress.hidden=true;learningEl('learning-setup').prepend(weeklyProgress);
@@ -1119,7 +1165,7 @@ function saveLearningDraft(){
   if(learningStep==='setup'&&!selectedCards.size&&!learningActiveTask){clearDraft(learningDraftKey);return}
   const wordInputs=[...learningEl('learning-test').querySelectorAll('.learning-writing-word')];
   const draft={mode:learningMode,purpose:collectionPurpose,step:learningStep,cardIds:[...selectedCards],sessionIds:learningSessionCards.map(card=>card.id),queueIds:learningQueue.map(item=>item.card?.id||item.id),queueQuestionIds:learningQueue.map(item=>item.question?.id||null),taskId:learningActiveTask?.id||null,answers:wordInputs.length?wordInputs.map(input=>input.value):[...learningEl('learning-test').querySelectorAll('textarea')].map(input=>input.value),correctWordIndices:[...writingCorrectWordIndices],seconds:learningSeconds,updatedAt:Date.now()};
-  if(draft.taskId&&draft.step==='test')localStorage.setItem(miniTaskDraftKey(draft.taskId),JSON.stringify(draft));
+  if(draft.taskId&&draft.step==='test'){localStorage.setItem(miniTaskDraftKey(draft.taskId),JSON.stringify(draft));queueTaskDraftSync()}
   writeDraft(learningDraftKey,draft);
 }
 function stopLearningRecognition(){
@@ -1390,13 +1436,14 @@ function learningTestShell(title){
   learningStep='test';renderLearningHub();
   $('#word-list').hidden=true;$('#word-filters').hidden=true;
   const root=learningEl('learning-test');root.replaceChildren();
-  const heading=document.createElement('h3'),back=document.createElement('button'),body=document.createElement('div');
+  const heading=document.createElement('h3'),back=document.createElement('button'),body=document.createElement('div'),draftStatus=document.createElement('small');
   heading.textContent=title;back.type='button';back.textContent='← 목록으로';back.onclick=()=>{saveLearningDraft();stopLearningRecognition();clearInterval(learningTimer);learningTimer=null;learningStep='setup';learningActiveTask=null;$('#word-list').hidden=false;$('#word-filters').hidden=false;renderLearningHub()};
-  body.className='learning-test-body';root.append(heading,back,body);return body;
+  draftStatus.className='learning-draft-status';draftStatus.setAttribute('role','status');draftStatus.textContent=signedIn?'계정에 자동 저장':'이 기기에 자동 저장';
+  body.className='learning-test-body';root.append(heading,back,draftStatus,body);return body;
 }
 function finishLearningSession(){
   stopLearningRecognition();clearInterval(learningTimer);learningTimer=null;
-  if(learningActiveTask?.id)localStorage.removeItem(miniTaskDraftKey(learningActiveTask.id));
+  if(learningActiveTask?.id){const taskId=learningActiveTask.id;localStorage.setItem(miniTaskDraftKey(taskId),JSON.stringify({taskId,deleted:true,updatedAt:Date.now()}));queueTaskDraftSync()}
   if(learningMode==='practice')markLearningComplete(learningSessionCards);
   selectedCards.clear();selectingCards=true;learningQueue=[];learningSessionCards=[];learningActiveTask=null;
   learningStep='setup';$('#word-list').hidden=false;$('#word-filters').hidden=false;clearDraft(learningDraftKey);renderWordbook();status(learningMode==='mini'?'문단 연습 결과를 저장했어요.':'선택한 카드의 완료 횟수를 기록했어요.');
@@ -1499,9 +1546,12 @@ learningEl('learning-start').onclick=()=>{
   learningSessionCards=cards;learningQueue=shufflePracticeQuestions(collectionPurpose==='read'?cards.flatMap(card=>cardReadingQuestions(card).map(question=>({card,question}))):collectionPurpose==='speak'?cards.flatMap(card=>cardSpeakingQuestions(card).map(question=>({card,question}))):cards);selectedCards.clear();selectingCards=false;
   if(collectionPurpose==='read')renderDailyRead();else renderDailySpeak();
 };
-function openMiniTask(task,draft=null){
+async function openMiniTask(task,draft=null){
   if(learningStep==='test'&&learningActiveTask&&learningActiveTask.id!==task.id)saveLearningDraft();
-  draft??=readDraft(miniTaskDraftKey(task.id));
+  if(signedIn)await syncTaskDrafts();
+  const saved=readDraft(miniTaskDraftKey(task.id));
+  if(saved&&(saved.updatedAt||0)>=(draft?.updatedAt||0))draft=saved;
+  if(draft?.deleted)draft=null;
   learningMode='mini';collectionPurpose=task.purpose;learningActiveTask=task;learningSessionCards=allCollectionCards().filter(card=>[card.id,...(card.legacyIds||[])].some(id=>task.cardIds.includes(id)));selectingCards=false;
   writingCorrectWordIndices=new Set(task.purpose==='write'?(draft?.correctWordIndices||[]):[]);
   const body=learningTestShell(PURPOSE_LABELS[task.purpose]+' · '+task.title);
@@ -2268,6 +2318,8 @@ async function syncCloud(user){
   const {data,error}=await cloud.from('reader_state').select('data').eq('user_id',user.id).maybeSingle();
   if(error){syncing=false;status('온라인 기록을 불러오지 못했어요.');return}
   const owner=localStorage.getItem('reader:cloud-owner');
+  const draftOwner=localStorage.getItem(taskDraftOwnerKey)||owner;
+  if(draftOwner&&draftOwner!==user.id){for(const key of Object.keys(localStorage))if(key.startsWith('mini-task-draft:'))localStorage.removeItem(key);localStorage.removeItem(learningDraftKey)}
   const local=owner&&owner!==user.id?{papers:[first],materials:[],wordbook:{},favorites:{},reviewContexts:[],compositionTasks:[],miniTasks:[],notes:{},summaries:{}}:snapshot();
   applyState(data?mergeState(data.data,local):local);
   localStorage.setItem('reader:cloud-owner',user.id);
@@ -2275,7 +2327,7 @@ async function syncCloud(user){
     const file=await readFile(paper.id).catch(()=>null);
     if(file)try{await uploadPDF(paper.id,file)}catch(error){console.error(error);status('PDF 파일의 온라인 저장에 실패했어요.')}
   }
-  syncing=false;await pushCloud();$('#account').textContent='계정';$('#sign-out').hidden=false;
+  syncing=false;await pushCloud();await syncTaskDrafts();$('#account').textContent='계정';$('#sign-out').hidden=false;
   status('온라인 DB에 기록을 저장했어요.');
 }
 $('#account').onclick=()=>{
@@ -2301,8 +2353,14 @@ $('#sign-up').onclick=async()=>{
   if(data.session){$('#auth-dialog').close();await syncCloud(data.user)}
 };
 $('#sign-out').onclick=async()=>{
-  clearTimeout(cloudTimer);await pushCloud();await cloud.auth.signOut();signedIn=null;
+  clearTimeout(cloudTimer);clearTimeout(draftSyncTimer);await syncTaskDrafts();await pushCloud();await cloud.auth.signOut();signedIn=null;
   $('#account').textContent='로그인';$('#sign-out').hidden=true;$('#auth-dialog').close();
   status('로그아웃했어요. 이 기기에는 이전 기록이 남아 있어요.');
 };
 cloud.auth.getSession().then(({data})=>{if(data.session)syncCloud(data.session.user)});
+window.addEventListener('online',()=>{if(signedIn)queueTaskDraftSync()});
+document.addEventListener('visibilitychange',()=>{
+  if(!signedIn)return;
+  if(document.visibilityState==='hidden'&&learningStep==='test'&&learningActiveTask){saveLearningDraft();clearTimeout(draftSyncTimer);syncTaskDrafts()}
+  else if(document.visibilityState==='visible'&&learningStep!=='test')syncTaskDrafts();
+});
