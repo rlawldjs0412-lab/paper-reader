@@ -1508,7 +1508,8 @@ function renderDailySpeak(){
   const prompt=document.createElement('p'),expression=document.createElement('p'),answer=document.createElement('textarea'),mic=document.createElement('button'),message=document.createElement('p'),reference=document.createElement('p'),gradeActions=document.createElement('div'),markCorrect=document.createElement('button'),markWrong=document.createElement('button'),done=document.createElement('button');
   prompt.className='speaking-question';prompt.textContent=question.question;
   const guidance=document.createElement('p');guidance.className='speaking-guidance';guidance.textContent=question.guidance;
-  expression.className='speaking-expression';expression.textContent='사용한 표현: '+card.form;expression.hidden=true;
+  const hint=document.createElement('details'),hintLabel=document.createElement('summary');
+  hint.className='learning-writing-forms';hintLabel.textContent='사용할 표현 보기';expression.className='speaking-expression';expression.textContent=card.form;hint.append(hintLabel,expression);
   answer.placeholder='말한 내용이 여기에 적혀요. 직접 입력해도 돼요.';
   mic.textContent='🎙️ 영어로 말하기';mic.onclick=()=>startLearningRecognition(answer,mic,message);
   reference.className='speaking-reference';quickMeaningAnswer(reference,question.answer,'모범 답안 · 단어를 눌러 뜻 확인: ');reference.hidden=true;
@@ -1525,11 +1526,11 @@ function renderDailySpeak(){
   done.textContent='내 문장 확인';done.onclick=()=>{
     if(!answer.value.trim()){message.textContent='먼저 한 문장을 말하거나 적어 주세요.';return}
     stopLearningRecognition();answer.readOnly=true;mic.disabled=true;
-    setGrade(spokenTranscriptMatches(answer.value,question.answer));expression.hidden=false;reference.hidden=false;gradeActions.hidden=false;
+    setGrade(spokenTranscriptMatches(answer.value,question.answer));reference.hidden=false;gradeActions.hidden=false;
     body.dataset.wordSaveReady='true';
     done.onclick=()=>{learningQueue=advancePracticeQueue(learningQueue,correct);renderDailySpeak()};
   };
-  answer.oninput=saveLearningDraft;body.append(prompt,guidance,expression,answer,mic,message,reference,gradeActions,done);
+  answer.oninput=saveLearningDraft;body.append(prompt,guidance,hint,answer,mic,message,reference,gradeActions,done);
   saveLearningDraft();
 }
 learningEl('learning-start').onclick=()=>{
@@ -1557,7 +1558,7 @@ async function openMiniTask(task,draft=null){
   const body=learningTestShell(PURPOSE_LABELS[task.purpose]+' · '+task.title);
   const answersPanel=task.purpose==='read'?document.createElement('div'):body;
   if(task.purpose==='read'){body.classList.add('learning-mini-read');answersPanel.className='learning-mini-questions'}
-  const forms=document.createElement('p');forms.className='learning-task-forms';forms.textContent=(task.purpose==='write'?'꼭 사용할 표현: ':'활용한 표현: ')+task.cards.map(card=>card.form).join(' · ');forms.hidden=task.purpose!=='write';
+  const forms=document.createElement('p');forms.className='learning-task-forms';forms.textContent=(task.purpose==='read'?'활용한 표현: ':'꼭 사용할 표현: ')+task.cards.map(card=>card.form).join(' · ');forms.hidden=task.purpose==='read';
   const content=document.createElement('p');content.className='learning-task-text';content.textContent=task.purpose==='read'?task.paragraph:task.prompt;
   let showEvidence=false,revealEvidence=()=>{},jumpToEvidence=()=>{};
   if(task.purpose==='read'){
@@ -1612,8 +1613,10 @@ async function openMiniTask(task,draft=null){
     const disclosure=document.createElement('details'),summary=document.createElement('summary');
     disclosure.className='learning-writing-forms';summary.textContent=`사용할 표현 보기 · ${task.cards.length}개`;
     disclosure.append(summary,forms);body.append(disclosure);
-  }else body.append(content);
-  if(task.purpose!=='write')answersPanel.append(forms);
+  }else{
+    const disclosure=document.createElement('details'),summary=document.createElement('summary');disclosure.className='learning-writing-forms';summary.textContent=`사용할 표현 보기 · ${task.cards.length}개`;disclosure.append(summary,forms);body.append(content,disclosure);
+  }
+  if(task.purpose==='read')answersPanel.append(forms);
   if(task.purpose==='write'){renderParagraphWritingPractice(task,body,draft);saveLearningDraft();return}
   const inputs=[];
   if(task.purpose==='read')for(const [index,question] of task.questions.entries()){
