@@ -759,6 +759,11 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniT
     const root=$('#revision-list');root.replaceChildren();
     if(current.category!=='essays'||current.essayOrigin!=='mine')return;
     $('#essay-overall-review').value=current.essayReview||'';
+    if(current.weeklyExpressions?.length){
+      const section=document.createElement('details'),heading=document.createElement('summary');heading.textContent='이번 주 표현 · 첨삭에 활용할 표현 체크';section.append(heading);
+      for(const form of current.weeklyExpressions){const label=document.createElement('label'),check=document.createElement('input');label.className='weekly-correction-expression';check.type='checkbox';check.checked=(current.weeklyExpressionChecks||[]).includes(form);check.onchange=()=>{const selected=new Set(current.weeklyExpressionChecks||[]);if(check.checked)selected.add(form);else selected.delete(form);current.weeklyExpressionChecks=[...selected];save()};label.append(check,document.createTextNode(' '+form));section.append(label)}
+      root.append(section);
+    }
     const legend=document.createElement('p');legend.className='revision-legend';
     for(const [type,label] of Object.entries(revisionTypes)){
       const key=document.createElement('span');key.dataset.revisionType=type;key.textContent=label;legend.append(key);

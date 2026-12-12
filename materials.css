@@ -580,6 +580,16 @@ header button:not(#brand-home):hover{background:#3b4050}
 
 #weekly-essay-panel{margin:22px auto;padding:26px;max-width:1120px;border:1px solid #d7d4cc;border-radius:20px;background:#fffdf7;box-sizing:border-box}
 #weekly-essay-panel[hidden]{display:none!important}
+.weekly-task-tabs{display:flex;gap:8px;margin:20px 0;flex-wrap:wrap}
+.weekly-task-tabs button{padding:10px 18px;border:1px solid #d5cdbf;border-radius:999px;background:#fff;cursor:pointer}
+.weekly-task-tabs button[aria-pressed=true]{background:#30384a;color:white;border-color:#30384a}
+.weekly-task-paste{display:block;width:100%;box-sizing:border-box;min-height:120px;margin:12px 0;padding:12px;font:inherit;border:1px solid #d2cabc;border-radius:10px;resize:vertical}
+.weekly-task-passage{white-space:pre-wrap}
+.weekly-task-question{display:block;margin:14px 0;line-height:1.6}
+.weekly-task-question input,.weekly-task-question select{margin-left:8px;padding:7px;border:1px solid #c8c9c5;border-radius:7px}
+#weekly-essay-panel details{margin:18px 0;padding:14px;border:1px solid #ddd7c8;border-radius:12px}
+#weekly-essay-panel details summary{cursor:pointer;font-weight:700}
+.weekly-correction-expression{display:block;margin:8px 0;line-height:1.4}
 .weekly-essay-head{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
 .weekly-essay-head h2{margin:0;font-size:clamp(25px,3vw,38px)}
 .weekly-essay-topic{margin:24px 0 12px;padding:20px;border:1px solid #decfac;border-radius:14px;background:#fff7e4}

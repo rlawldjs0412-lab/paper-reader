@@ -5,10 +5,9 @@ import {koreaWeekStart} from './mini-task.js';
 
 const makeCard=(id,createdAt)=>({id,type:'expressions',sources:[{entry:{createdAt}}]});
 
-test('preloaded essay topics span ten domains and can be extended',()=>{
-  assert.equal(DEFAULT_ESSAY_TOPICS.length,100);
-  assert.equal(new Set(DEFAULT_ESSAY_TOPICS.map(topic=>topic.domain)).size,10);
-  assert.equal(essayTopicsWithChanges([{id:'custom',domain:'Education',prompt:'Should libraries stay open longer?'}]).length,101);
+test('essay topics start empty and accept user-created topics',()=>{
+  assert.equal(DEFAULT_ESSAY_TOPICS.length,0);
+  assert.equal(essayTopicsWithChanges([{id:'custom',domain:'Education',prompt:'Should libraries stay open longer?'}]).length,1);
 });
 
 test('weekly candidates include current cards and unfinished carryovers',()=>{
