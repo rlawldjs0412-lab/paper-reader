@@ -1,5 +1,5 @@
 import * as pdfjs from './pdf.min.mjs';
-import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261213-weekly-correction';
+import {createMaterialUI,sentenceAround,groupExpressionSources,expressionFormKey,appendExpressionExample,spokenTranscriptMatches} from './materials.js?v=20261213-weekly-essay-edit';
 import {practiceKey,groupCollectionCards,parsePracticeQuestions,parseReadingQuestions,parseTaggedQuestions,matchPracticeQuestions,shufflePracticeQuestions,advancePracticeQueue,compositionCardPool,pickCompositionCards,validateCompositionTask,restorePracticeQueue,unfinishedPassages,passageStudyStatus} from './practice-questions.js?v=20261209-english-first';
 import {cardMetric,compareStudyCards as compareSavedCards} from './study-sort.js?v=20261204-study-date';
 import {studyEntryType,locateExpressionImport,isSingleWord} from './expression-import.js?v=20261208-editable-import';
@@ -14,9 +14,9 @@ import {applyStudyCleanup,compactDeletedMaterials,mergeStudyCleanup} from './stu
 import {isEnglishWord,saveQuestionWord} from './question-words.js?v=20261208-answer-words';
 import {koreaDateKey,cardAddedInRange} from './added-date-filter.js?v=20261208-added-dates';
 import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,gradeWordMemoryRound,retryWrongWordRound,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,mergeWordMastery,restoreWrongWordColors} from './word-memory.js?v=20261208-shuffled-retry';
-import {ESSAY_DOMAINS,weeklyEssayCandidates,expressionUsedInEssay} from './weekly-essay.js?v=20261213-user-topics';
+import {ESSAY_DOMAINS,weeklyEssayCandidates} from './weekly-essay.js?v=20261213-user-topics';
 import {parallelWritingParagraphs,parallelWritingSentences,paragraphWordParts,gradeParagraphWords} from './paragraph-practice.js?v=20261209-answer-in-prompt';
-import {parseWeeklyReading} from './weekly-reading.js?v=20261213-weekly-tasks';
+import {parseWeeklyReading,weeklyReadingToPassage} from './weekly-reading.js?v=20261213-passages';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>category==='all'?'← Saved Expressions':'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -142,6 +142,7 @@ const status=s=>{$('#status').textContent=s};
 materialUI=createMaterialUI({
   getItems:()=>materials,
   getMiniTasks:()=>miniTasks,
+  onWeeklyEssaySave:item=>{const task=miniTasks.find(entry=>entry.id===item.sourceTaskId&&entry.kind==='weekly-essay');if(task){task.draft=item.body;task.completedAt=Date.now();task.updatedAt=task.completedAt;saveMiniTasks()}},
   openMiniTask:task=>{$('#open-wordbook').click();openMiniTask(task)},
   addItem:item=>{materials.push(item);localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()},
   saveItems:()=>{localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave();renderContinuePanel()},
@@ -1267,22 +1268,27 @@ let weeklyEssayOpen=false,weeklyTaskTab='read',weeklyEssayDomain='all';
 const weeklyEssayTasks=()=>miniTasks.filter(task=>task.kind==='weekly-essay'&&!task.deletedAt);
 const weeklyEssayTopics=()=>miniTasks.filter(task=>task.kind==='essay-topic'&&!task.deletedAt);
 function saveWeeklyEssayToMaterials(task){
-  if(!task.completedAt||!task.draft?.trim())return;
   const id='weekly-essay:'+task.id;
-  if(materials.some(item=>item.id===id||item.sourceTaskId===task.id))return;
-  materials.push({
+  const existing=materials.find(item=>item.id===id||item.sourceTaskId===task.id);if(existing)return existing;
+  const item={
     id,category:'essays',essayOrigin:'mine',sourceTaskId:task.id,
-    title:task.prompt,body:task.draft.trim(),url:'',summary:'',
+    title:task.prompt,body:(task.draft||'').trim(),url:'',summary:'',
     questions:[],expressions:[],revisions:[],essayReview:'',weeklyExpressions:(task.cards||[]).map(card=>card.form),
-    createdAt:task.completedAt,updatedAt:task.completedAt
-  });
+    createdAt:task.completedAt||task.createdAt,updatedAt:task.updatedAt||task.createdAt
+  };materials.push(item);
   localStorage.setItem('reader:materials',JSON.stringify(materials));
-  queueCloudSave();
+  queueCloudSave();return item;
 }
 function closeWeeklyEssay(){weeklyEssayOpen=false;weeklyEssayPanel.hidden=true;$('#word-list').hidden=false;$('#word-filters').hidden=false;renderWordbook()}
 function weeklyTaskCards(purpose){
   const week=koreaWeekStart();
   return allCollectionCards().filter(card=>card.type!=='words'&&cardPurposes(card).includes(purpose)&&card.sources.some(source=>{const entry=source.note||source.entry||{};return Number(entry.createdAt||source.item?.createdAt||0)>=week||Number(entry.practiceLastStudiedByPurpose?.[purpose]||0)>=week}));
+}
+function ensureWeeklyReadingPassage(task){
+  const id='weekly-reading:'+task.id,existing=materials.find(item=>item.id===id||item.sourceTaskId===task.id);
+  if(existing)return existing;
+  const passage=weeklyReadingToPassage(task);materials.push(passage);
+  localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave();return passage;
 }
 function renderWeeklyReading(){
   const cards=weeklyTaskCards('read'),info=document.createElement('p'),request=document.createElement('textarea'),copy=document.createElement('button'),paste=document.createElement('textarea'),save=document.createElement('button');
@@ -1299,26 +1305,11 @@ function renderWeeklyReading(){
   };
   weeklyEssayPanel.append(info,request,copy,paste,save);
   for(const task of miniTasks.filter(item=>item.kind==='weekly-reading'&&!item.deletedAt).sort((a,b)=>b.createdAt-a.createdAt)){
-    const section=document.createElement('details'),heading=document.createElement('summary'),passage=document.createElement('p'),questions=document.createElement('div'),grade=document.createElement('button'),result=document.createElement('div');
-    heading.textContent=task.title+(task.completedAt?' · 완료':' · 풀기');passage.className='learning-task-text weekly-task-passage';passage.textContent=task.passage;section.append(heading,passage);task.answers??=Array(12).fill('');task.summaryAnswers??=Array(task.summary.answers.length).fill('');
-    const persist=()=>{task.updatedAt=Date.now();saveMiniTasks()};
-    task.questions.forEach((question,index)=>{
-      const label=document.createElement('label'),field=document.createElement(question.type==='ox'?'select':'input');label.className='weekly-task-question';label.append(document.createTextNode(`${index+1}. ${question.question} `));
-      if(question.type==='ox'){for(const value of ['', 'O','X']){const option=document.createElement('option');option.value=value;option.textContent=value||'선택';field.append(option)}}else{field.placeholder='영어 3단어 이하';field.setAttribute('aria-label',`${index+1}번 답`)}
-      field.value=task.answers[index]||'';field.oninput=()=>{task.answers[index]=field.value;persist()};label.append(field);questions.append(label);
-    });
-    const summaryHeading=document.createElement('strong'),summaryText=document.createElement('p');summaryHeading.textContent='요약 빈칸 채우기';summaryText.textContent=task.summary.question;questions.append(summaryHeading,summaryText);
-    task.summary.answers.forEach((_,index)=>{const label=document.createElement('label'),input=document.createElement('input');label.className='weekly-task-question';label.textContent=`빈칸 ${index+1} `;input.value=task.summaryAnswers[index]||'';input.oninput=()=>{task.summaryAnswers[index]=input.value;persist()};label.append(input);questions.append(label)});
-    grade.type='button';grade.textContent='정답 확인';grade.onclick=()=>{
-      if(task.questions.some((q,i)=>q.type==='short'&&task.answers[i].trim().split(/\s+/).filter(Boolean).length>3)){status('주관식 답은 영어 3단어 이하로 적어 주세요.');return}
-      result.replaceChildren();const normalize=value=>String(value||'').trim().toLowerCase().replace(/[.!?]+$/,'');
-      task.questions.forEach((q,i)=>{const p=document.createElement('p');p.textContent=`${i+1}. ${normalize(task.answers[i])===normalize(q.answer)?'맞음':'확인'} · 정답: ${q.answer} · 근거: ${q.evidence}`;result.append(p)});
-      task.summary.answers.forEach((answer,i)=>{const p=document.createElement('p');p.textContent=`요약 ${i+1}. ${normalize(task.summaryAnswers[i])===normalize(answer)?'맞음':'확인'} · 정답: ${answer}`;result.append(p)});
-      const complete=task.questions.every((_,i)=>task.answers[i]?.trim())&&task.summary.answers.every((_,i)=>task.summaryAnswers[i]?.trim());
-      if(complete)task.completedAt=Date.now();persist();status(complete?'읽기 태스크 결과를 저장했어요.':'정답을 확인했어요. 빈 답을 채우면 완료돼요.');
-    };
-    const remove=document.createElement('button');remove.type='button';remove.textContent='삭제';remove.onclick=()=>{if(confirm('이 읽기 태스크를 삭제할까요?')){task.deletedAt=Date.now();persist();renderWeeklyEssay()}};
-    section.append(questions,grade,result,remove);weeklyEssayPanel.append(section);
+    const passage=ensureWeeklyReadingPassage(task),row=document.createElement('div'),title=document.createElement('strong'),play=document.createElement('button');
+    row.className='weekly-reading-row';title.textContent=task.title;play.type='button';
+    if(passage&&!passage.deletedAt){const state=passageStudyStatus(passage);play.textContent=state.graded?'결과 보기':state.answered?'이어 풀기':'풀기';play.onclick=()=>{weeklyEssayOpen=false;weeklyEssayPanel.hidden=true;materialUI.openQuestions(passage,state.graded?'summary':'solve')}}
+    else{play.textContent='지문이 삭제됨';play.disabled=true}
+    row.append(title,play);weeklyEssayPanel.append(row);
   }
 }
 function renderWeeklySpeaking(){
@@ -1363,27 +1354,10 @@ function renderWeeklyEssay(){
     };
     weeklyEssayPanel.append(info,domainFilter,start);
   }else{
-    const topic=document.createElement('div'),domain=document.createElement('small'),prompt=document.createElement('h3'),count=document.createElement('p'),formDisclosure=document.createElement('details'),formSummary=document.createElement('summary'),forms=document.createElement('div'),answer=document.createElement('textarea'),submit=document.createElement('button');
+    const topic=document.createElement('div'),domain=document.createElement('small'),prompt=document.createElement('h3'),write=document.createElement('button');
     topic.className='weekly-essay-topic';domain.textContent=task.domain+(task.weekStart<week?' · 이월 태스크':'');prompt.textContent=task.prompt;topic.append(domain,prompt);
-    count.className='weekly-essay-count';formDisclosure.className='weekly-essay-form-disclosure';formSummary.textContent='이번 주 표현 확인';forms.className='weekly-essay-forms';answer.className='weekly-essay-answer';
-    const formChecks=[],usedIds=()=>new Set([...(task.usedForms||[]),...task.cards.filter(card=>expressionUsedInEssay(card.form,task.draft)).map(card=>card.id)]);
-    const updateCount=()=>{const used=usedIds();for(const {id,input} of formChecks)input.checked=used.has(id);count.textContent=`표현 ${used.size}/${task.cards.length}개 확인 · 에세이 ${task.draft.trim()?task.draft.trim().split(/\s+/).length:0}단어`};
-    for(const card of task.cards){
-      const label=document.createElement('label'),input=document.createElement('input'),name=document.createElement('span');
-      input.type='checkbox';input.checked=(task.usedForms||[]).includes(card.id);input.disabled=!!task.completedAt;
-      input.onchange=()=>{const used=new Set(task.usedForms||[]);if(input.checked)used.add(card.id);else used.delete(card.id);task.usedForms=[...used];task.updatedAt=Date.now();saveMiniTasks();updateCount()};
-      name.textContent=card.form;label.append(input,name);forms.append(label);formChecks.push({id:card.id,input});
-    }
-    answer.placeholder='주제에 관한 에세이를 영어로 작성해 보세요.';answer.value=task.draft||'';answer.readOnly=!!task.completedAt;
-    answer.oninput=()=>{task.draft=answer.value;task.updatedAt=Date.now();saveMiniTasks();updateCount()};
-    submit.type='button';submit.textContent=task.completedAt?'완료한 태스크':'에세이 제출';submit.disabled=!!task.completedAt;
-    submit.onclick=()=>{
-      task.draft=answer.value.trim();
-      if(!task.draft){status('에세이를 먼저 작성해 주세요.');return}
-      if(!confirm('이 에세이를 제출하고 첨삭할까요?'))return;
-      task.completedAt=Date.now();task.updatedAt=task.completedAt;saveMiniTasks();saveWeeklyEssayToMaterials(task);renderWeeklyEssay();status('태스크를 완료하고 내 에세이 목록에 저장했어요. Essays에서 첨삭할 수 있어요.');
-    };
-    formDisclosure.append(formSummary,forms);updateCount();weeklyEssayPanel.append(topic,count,formDisclosure,answer,submit);
+    write.type='button';write.textContent='에세이 작성하기';write.onclick=()=>{const item=saveWeeklyEssayToMaterials(task);if(item.deletedAt){status('에세이 목록에서 삭제된 자료예요.');return}weeklyEssayOpen=false;weeklyEssayPanel.hidden=true;materialUI.open(item);$('#material-edit').click();$('#material-edit-text').focus()};
+    weeklyEssayPanel.append(topic,write);
   }
   const completed=weeklyEssayTasks().filter(item=>item.completedAt).sort((a,b)=>b.completedAt-a.completedAt);
   if(completed.length){
@@ -2283,7 +2257,7 @@ $('#home').onclick=()=>{
 $('#brand-home').onclick=()=>returnToLibrary(null);
 $('#add-form').onsubmit=e=>{e.preventDefault();const raw=$('#pdf-url').value.trim();let url;try{url=new URL(raw);if(!['https:','http:'].includes(url.protocol))throw Error()}catch{status('올바른 PDF 링크를 넣어 주세요.');return}const source=url.href;if(source.includes('10.1073/pnas.2422633122')){$('#pdf-url').value='';openPaper(first).then(()=>status('학술지 PDF 링크가 차단되어 저자가 공개한 PDF로 열었어요.'));return}if(papers.some(p=>p.source===source)){status('이미 추가된 링크예요.');return}const title=decodeURIComponent(url.pathname.split('/').pop()||'새 논문');papers.push({id:crypto.randomUUID(),title,kind:'url',source});savePapers();renderCards();$('#pdf-url').value='';status('논문 카드가 추가됐어요.')};
 $('#upload').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.type!=='application/pdf'&&!f.name.toLowerCase().endsWith('.pdf')){status('PDF를 선택해 주세요.');return}try{const id=crypto.randomUUID();await storeFile(id,f);papers.push({id,title:f.name,kind:'file'});savePapers();if(signedIn)await uploadPDF(id,f);renderCards();status('PDF 카드가 저장됐어요.')}catch(error){console.error(error);status('PDF 저장에 실패했어요.')}e.target.value=''};
-savePapers();renderCards();
+miniTasks.filter(task=>task.kind==='weekly-reading'&&!task.deletedAt).forEach(ensureWeeklyReadingPassage);savePapers();renderCards();
 function snapshot(){
   const data={papers,materials,wordbook,favorites,reviewContexts,compositionTasks,miniTasks,miniPromptTemplates,wordMemorySession,wordMemoryMastery,readCompletionResetAt,studyCleanup,notes:{},summaries:{}};
   for(let i=0;i<localStorage.length;i++){
@@ -2360,6 +2334,7 @@ function applyState(data){
   for(const [id,items] of Object.entries(data.notes||{}))localStorage.setItem('reader:'+id,JSON.stringify(items));
   questionWords=data.notes?.['question-words']||[];
   for(const [id,fields] of Object.entries(data.summaries||{}))localStorage.setItem('reader:summary:'+id,JSON.stringify(fields));
+  miniTasks.filter(task=>task.kind==='weekly-reading'&&!task.deletedAt).forEach(ensureWeeklyReadingPassage);
   materialUI.refresh();renderCards();if(!$('#wordbook-view').hidden)renderWordbook();if(pdf){load();loadSummary();draw()}
 }
 async function uploadPDF(id,file){
