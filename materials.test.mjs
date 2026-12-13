@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {groupExpressionSources,expressionFormKey,sameFormAtSelection,sentenceAround,spokenTranscriptMatches,passageParagraphStarts} from './materials.js';
+import {evidenceVisible,groupExpressionSources,expressionFormKey,sameFormAtSelection,sentenceAround,spokenTranscriptMatches,passageParagraphStarts} from './materials.js';
+
+test('answer evidence appears after grading while learner underlines remain visible',()=>{
+  const answer={source:'answer-paste'},learner={phase:'draft'};
+  assert.equal(evidenceVisible(answer,{submitted:false}),false);
+  assert.equal(evidenceVisible(answer,{submitted:true}),true);
+  assert.equal(evidenceVisible(answer,{submitted:false,everGraded:true}),false);
+  assert.equal(evidenceVisible(learner,{submitted:false}),true);
+});
 
 test('passage numbers start at each nonempty paragraph without changing text offsets',()=>{
   const body='  First paragraph.\nStill first.\n\nSecond paragraph.\n \n  Third paragraph.';

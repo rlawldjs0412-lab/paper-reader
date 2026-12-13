@@ -5,6 +5,7 @@ import {locateExpressionImport,studyEntryType,isSingleWord} from './expression-i
 import {createExpressionImportEditor} from './expression-import-editor.js?v=20261208-editable-import';
 import {entryPurposes,PURPOSES,PURPOSE_LABELS,mergePurposeTags} from './purpose-tags.js';
 const $=selector=>document.querySelector(selector);
+export const evidenceVisible=(entry,group)=>entry.source!=='answer-paste'||!!group?.submitted;
 const labels={news:'Passages · 읽기 지문',scripts:'Scripts · 유튜브',essays:'Essays · 모범 에세이'};
 const folders={
   academic:['ACADEMIC FILES','Academic Articles','PDF로 논문을 읽고 질문, 방법, 결과를 기록하세요.'],
@@ -149,7 +150,7 @@ async function fetchArticle(url){
 }
 
 export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniTasks=()=>[],openMiniTask=()=>{},onWeeklyEssaySave=()=>{},status,activate,translate,speak,findSaved,openSaved,renderAcademicCards}){
-  let category='academic',current=null,pending=null,loadingId=0,materialPanel='study',selectedDuplicate=null,selectedTerm=null,essayView='annotated',lastCleanText='',taskCollectionOpen=false;
+  let category='academic',current=null,pending=null,loadingId=0,materialPanel='study',selectedDuplicate=null,selectedTerm=null,essayView='annotated',lastCleanText='',taskCollectionOpen=false,weeklyCollectionOpen=false;
   let activeRecognition=null,activeSpeechEntry=null;
   const speechDialog=document.createElement('dialog');speechDialog.id='script-speech-dialog';
   speechDialog.innerHTML='<div class="script-speech-head"><h2>영어로 말하고 확인</h2><button type="button" data-close aria-label="연습 닫기">×</button></div><p class="script-speech-guide">마이크를 누르면 영어로 인식해요. 인식된 글을 고친 뒤 원문과 비교할 수 있어요.</p><p class="script-speech-prompt"></p><label for="script-speech-transcript">내가 말한 내용</label><textarea id="script-speech-transcript" placeholder="마이크를 누르거나 영어 문장을 직접 적어보세요"></textarea><p class="script-speech-status" role="status"></p><div class="script-speech-actions"><button type="button" data-mic>🎙️ 영어로 말하기</button><button type="button" data-check>정답 확인</button></div><div class="script-speech-result" hidden><p class="script-speech-feedback"></p><p class="script-speech-answer"></p><button type="button" data-listen>🔊 정답 듣기</button></div>';
@@ -307,6 +308,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniT
   const evidenceColor=id=>{const index=evidenceGroups().findIndex(group=>group.id===id);return index<0?'#787d87':evidenceColors[index%evidenceColors.length]};
   const evidenceLabel=entry=>{const found=resolveEvidenceQuestion(entry);return found?`${found.number}번 · ${evidenceTypes[found.group.type]||found.group.type}`:'번호 미지정'};
   const evidenceFaded=entry=>{const group=resolveEvidenceQuestion(entry)?.group;return !!(group?.everGraded||group?.submitted)&&entry.phase!=='corrected'};
+  const visibleEvidence=entry=>evidenceVisible(entry,resolveEvidenceQuestion(entry)?.group);
   const evidenceInk=entry=>evidenceColor(resolveEvidenceQuestion(entry)?.group.id||entry.groupId)+(evidenceFaded(entry)?'66':'');
   const input=(label,value,change,tag='textarea')=>{
     const wrapper=document.createElement('label'),caption=document.createElement('span'),field=document.createElement(tag);
@@ -341,7 +343,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniT
     document.querySelectorAll('#category-actions button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.categoryView===view)));
   }
   function setCategory(next,view='list'){
-    taskCollectionOpen=false;
+    taskCollectionOpen=false;weeklyCollectionOpen=false;
     category=next;
     $('#library').dataset.category=category;
     $('#archive-home').hidden=true;$('#category-shell').hidden=false;
@@ -388,6 +390,16 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniT
     const root=$('#cards');root.replaceChildren();
     const taskPurpose=category==='news'?'read':category==='essays'?'write':null;
     const taskTitle=category==='news'?'문제 지문 컬렉션':'연습 에세이들';
+    const weeklyItems=category==='news'?getItems().filter(item=>item.category==='news'&&!item.deletedAt&&item.id?.startsWith('weekly-reading:')):[];
+    if(weeklyCollectionOpen&&category==='news'){
+      const back=button('← Passages 목록',()=>{weeklyCollectionOpen=false;renderCards()});back.className='material-collection-back';root.append(back);
+      for(const item of weeklyItems){
+        const card=document.createElement('div'),title=button('',()=>openQuestions(item,passageStudyStatus(item).mode)),name=document.createElement('strong'),detail=document.createElement('span'),state=passageStudyStatus(item);
+        card.className='card material-card';title.className='material-card-main';name.textContent=item.title;detail.className='material-card-status';detail.textContent=state.label;title.append(name,detail);card.append(title,button(state.action,()=>openQuestions(item,state.mode)));card.lastChild.className='material-card-action';root.append(card);
+      }
+      if(!weeklyItems.length){const empty=document.createElement('p');empty.className='library-empty';empty.textContent='저장한 주간 읽기 태스크가 없어요.';root.append(empty)}
+      return;
+    }
     if(taskCollectionOpen&&taskPurpose){
       const back=button('← '+folders[category][1]+' 목록',()=>{taskCollectionOpen=false;renderCards()});
       back.className='material-collection-back';root.append(back);
@@ -409,7 +421,11 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniT
       detail.className='material-card-status';detail.textContent=`저장된 연습 문제 ${tasks.length}개`;
       open.append(name,detail);collection.append(open);collection.style.setProperty('--stack-order',root.children.length);root.append(collection);
     }
-    for(const item of getItems().filter(value=>value.category===category&&!value.deletedAt)){
+    if(category==='news'){
+      const collection=document.createElement('div'),open=button('',()=>{weeklyCollectionOpen=true;renderCards()}),name=document.createElement('strong'),detail=document.createElement('span');
+      collection.className='card material-card material-task-folder';open.className='material-card-main';name.textContent='📁 주간 태스크 지문';detail.className='material-card-status';detail.textContent=`저장된 지문 ${weeklyItems.length}개`;open.append(name,detail);collection.append(open);collection.style.setProperty('--stack-order',root.children.length);root.append(collection);
+    }
+    for(const item of getItems().filter(value=>value.category===category&&!value.deletedAt&&!(category==='news'&&value.id?.startsWith('weekly-reading:')))){
       const card=document.createElement('div');
       card.className='card material-card';
       const title=button('',()=>open(item));title.className='material-card-main';
@@ -422,7 +438,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniT
       }
       card.style.setProperty('--stack-order',root.children.length);root.append(card);
     }
-    if(root.children.length===(taskPurpose?1:0)){
+    if(root.children.length===(taskPurpose?1:0)+(category==='news'?1:0)){
       const empty=document.createElement('p');empty.className='library-empty';
       empty.textContent=category==='news'?'지문 본문을 붙여넣어 추가해 보세요.':category==='scripts'?'유튜브 영상을 추가해 보세요.':'태스크에서 쓴 에세이를 첨삭하거나 다른 에세이를 가져와 보세요.';
       root.append(empty);
@@ -445,7 +461,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniT
     }
     $('#news-record').hidden=panel!=='study'||current?.category!=='news';
     $('#ielts-record').hidden=panel!=='ielts'||current?.category!=='news';
-    evidenceRecord.hidden=panel!=='ielts'||current?.category!=='news'||!(current?.evidenceMarks||[]).some(entry=>!resolveEvidenceQuestion(entry));
+    evidenceRecord.hidden=panel!=='ielts'||current?.category!=='news'||!(current?.evidenceMarks||[]).some(entry=>visibleEvidence(entry)&&!resolveEvidenceQuestion(entry));
     $('#study-record').hidden=panel!=='study'||current?.category==='news';
     $('#expression-record').hidden=panel!=='expressions';
     $('#revision-record').hidden=panel!=='revisions';
@@ -554,7 +570,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniT
     if(!current)return;
     const root=$('#material-body'),text=current.body||'',revisions=current.category==='essays'&&current.essayOrigin==='mine'?(current.revisions||[]):[],marks=[...(current.expressions||[]).filter(entry=>entry.view!=='clean'),...revisions]
       .filter(entry=>Number.isInteger(entry.start)&&Number.isInteger(entry.end)&&entry.end>entry.start&&text.slice(entry.start,entry.end)===entry.quote);
-    const evidence=current.category==='news'?(current.evidenceMarks||[]).filter(entry=>Number.isInteger(entry.start)&&Number.isInteger(entry.end)&&entry.end>entry.start&&text.slice(entry.start,entry.end)===entry.quote):[];
+    const evidence=current.category==='news'?(current.evidenceMarks||[]).filter(entry=>visibleEvidence(entry)&&Number.isInteger(entry.start)&&Number.isInteger(entry.end)&&entry.end>entry.start&&text.slice(entry.start,entry.end)===entry.quote):[];
     const paragraphNumbers=new Map((current.category==='news'?passageParagraphStarts(text):[]).map((start,index)=>[start,index+1]));
     root.replaceChildren();
     const insertions=revisions.filter(entry=>entry.kind==='insertion'&&Number.isInteger(entry.start)&&entry.start>=0&&entry.start<=text.length);
@@ -679,7 +695,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniT
     row.append(detail);return row;
   }
   function renderQuestionEvidence(group,item){
-    const entries=(current?.evidenceMarks||[]).filter(entry=>resolveEvidenceQuestion(entry)?.item.id===item.id);
+    const entries=(current?.evidenceMarks||[]).filter(entry=>visibleEvidence(entry)&&resolveEvidenceQuestion(entry)?.item.id===item.id);
     if(!entries.length)return null;
     const list=document.createElement('div');list.className='question-evidence-list';list.dataset.questionId=item.id;
     for(const entry of entries)list.append(evidenceRow(entry));
@@ -687,7 +703,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniT
   }
   function renderEvidence(){
     if(!current||current.category!=='news')return;
-    const unresolved=(current.evidenceMarks||[]).filter(entry=>!resolveEvidenceQuestion(entry)),root=$('#evidence-list');
+    const unresolved=(current.evidenceMarks||[]).filter(entry=>visibleEvidence(entry)&&!resolveEvidenceQuestion(entry)),root=$('#evidence-list');
     $('#evidence-count').textContent=unresolved.length;root.replaceChildren();
     evidenceRecord.hidden=materialPanel!=='ielts'||!unresolved.length;
     for(const entry of unresolved)root.append(evidenceRow(entry));
@@ -715,6 +731,7 @@ export function createMaterialUI({getItems,addItem,saveItems,deleteItem,getMiniT
     current.evidenceMarks??=[];
     const corrected=!!(found.group.everGraded||found.group.submitted);
     const existing=current.evidenceMarks.find(entry=>{
+      if(!visibleEvidence(entry))return false;
       const linked=resolveEvidenceQuestion(entry);
       return linked?.item.id===found.item.id&&linked.number===found.number&&entry.start===pending.start&&entry.end===pending.end&&entry.quote===pending.quote;
     });
