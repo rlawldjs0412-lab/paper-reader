@@ -1,9 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DEFAULT_ESSAY_TOPICS,essayTopicsWithChanges,weeklyEssayCandidates,pickWeeklyEssayCards,expressionUsedInEssay} from './weekly-essay.js';
+import {DEFAULT_ESSAY_TOPICS,essayTopicDomains,parseEssayTopics,essayTopicsWithChanges,weeklyEssayCandidates,pickWeeklyEssayCards,expressionUsedInEssay} from './weekly-essay.js';
 import {koreaWeekStart} from './mini-task.js';
 
 const makeCard=(id,createdAt)=>({id,type:'expressions',sources:[{entry:{createdAt}}]});
+
+test('topic lines support multiple tags and old single-tag topics',()=>{
+  const parsed=parseEssayTopics('Education, Technology | Should schools use AI?\nHealth | Is sleep important?');
+  assert.deepEqual(parsed.errors,[]);assert.deepEqual(parsed.topics[0].domains,['Education','Technology']);
+  assert.deepEqual(essayTopicDomains({domain:'Education'}),['Education']);
+  assert.ok(essayTopicDomains(parsed.topics[0]).includes('Technology'));
+});
+test('topic paste permits new tags and rejects malformed rows',()=>{
+  assert.deepEqual(parseEssayTopics('Education, Culture | Question?').topics[0].domains,['Education','Culture']);
+  assert.equal(parseEssayTopics('Question without tags').errors.length,1);
+});
 
 test('essay topics start empty and accept user-created topics',()=>{
   assert.equal(DEFAULT_ESSAY_TOPICS.length,0);

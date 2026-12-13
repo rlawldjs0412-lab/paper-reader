@@ -3,6 +3,21 @@ import {koreaWeekStart} from './mini-task.js';
 export const ESSAY_DOMAINS=['Education','Technology','Environment','Health','Work','Society','Cities','Economy','Media','Government'];
 export const DEFAULT_ESSAY_TOPICS=[];
 export function essayTopicsWithChanges(changes=[]){return changes.filter(topic=>!topic.deletedAt&&!topic.id?.startsWith('seed:'))}
+export function essayTopicDomains(topic){return [...new Set((Array.isArray(topic.domains)?topic.domains:[topic.domain]).filter(Boolean))]}
+export function parseEssayTopics(text){
+  const topics=[],errors=[];
+  String(text||'').split(/\r?\n/).forEach((line,index)=>{
+    if(!line.trim())return;
+    const parts=line.trim().replace(/^\d+[.)]\s*/,'').split('|');
+    if(parts.length!==2||!parts[1].trim()){errors.push(`${index+1}행: 주제 | 문제 형식으로 적어 주세요.`);return}
+    const names=parts[0].split(/[,，]/).map(value=>value.trim()).filter(Boolean);
+    const domains=[...new Map(names.map(name=>{const value=ESSAY_DOMAINS.find(item=>item.toLowerCase()===name.toLowerCase())||name;return [value.toLowerCase(),value]})).values()];
+    if(!domains.length){errors.push(`${index+1}행: 주제 태그를 적어 주세요.`);return}
+    topics.push({domains,prompt:parts[1].trim()});
+  });
+  if(!topics.length&&!errors.length)errors.push('주제를 한 줄 이상 입력해 주세요.');
+  return {topics,errors};
+}
 
 export function weeklyEssayCandidates(cards,tasks,now=Date.now()){
   const weekStart=koreaWeekStart(now);
