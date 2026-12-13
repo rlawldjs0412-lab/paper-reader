@@ -16,7 +16,7 @@ import {koreaDateKey,cardAddedInRange} from './added-date-filter.js?v=20261208-a
 import {createWordMemorySession,wordMemoryStatus,wordMemoryActive,completeWordMemorySession,gradeWordMemoryRound,retryWrongWordRound,mergeWordMemory,wordMemoryCandidates,wordMasteryColor,mergeWordMastery,restoreWrongWordColors} from './word-memory.js?v=20261208-shuffled-retry';
 import {ESSAY_DOMAINS,essayTopicDomains,parseEssayTopics,weeklyEssayCandidates} from './weekly-essay.js?v=20261213-topic-tags';
 import {parallelWritingParagraphs,parallelWritingSentences,paragraphWordParts,gradeParagraphWords} from './paragraph-practice.js?v=20261209-answer-in-prompt';
-import {parseWeeklyReading,weeklyReadingToPassage} from './weekly-reading.js?v=20261213-passages';
+import {parseWeeklyReading,weeklyReadingToPassage,upgradeWeeklyReadingOptions,weeklyReadingPromptTemplate} from './weekly-reading.js?v=20261213-not-given';
 pdfjs.GlobalWorkerOptions.workerSrc = './pdf.worker.min.mjs';
 const $=s=>document.querySelector(s), box=$('#page'), stage=$('#stage'), canvas=$('#canvas'), layer=$('#text'), marks=$('#marks'), editor=$('#editor');
 const folderBackLabel=category=>category==='all'?'← Saved Expressions':'← '+({academic:'논문',news:'지문',scripts:'스크립트',essays:'에세이'}[category]||'자료')+' 목록';
@@ -146,7 +146,7 @@ materialUI=createMaterialUI({
   openMiniTask:task=>{$('#open-wordbook').click();openMiniTask(task)},
   addItem:item=>{materials.push(item);localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()},
   saveItems:()=>{localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave();renderContinuePanel()},
-  deleteItem:id=>{const item=materials.find(value=>value.id===id);if(item){const deletedAt=Date.now();materials=materials.map(value=>value.id===id?{id,category:value.category,deletedAt,updatedAt:deletedAt}:value)}localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()},
+  deleteItem:id=>{const item=materials.find(value=>value.id===id);if(item){const deletedAt=Date.now();if(item.id?.startsWith('weekly-reading:')){const task=miniTasks.find(value=>value.id===item.sourceTaskId&&value.kind==='weekly-reading');if(task){task.deletedAt=deletedAt;task.updatedAt=deletedAt;saveMiniTasks()}}materials=materials.map(value=>value.id===id?{id,category:value.category,deletedAt,updatedAt:deletedAt}:value)}localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()},
   status,
   translate:translateText,
   speak:speakWord,
@@ -1287,30 +1287,35 @@ function weeklyTaskCards(purpose){
 }
 function ensureWeeklyReadingPassage(task){
   const id='weekly-reading:'+task.id,existing=materials.find(item=>item.id===id||item.sourceTaskId===task.id);
-  if(existing)return existing;
+  if(existing){if(!existing.deletedAt&&upgradeWeeklyReadingOptions(existing)){existing.updatedAt=Date.now();localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave()}return existing}
   const passage=weeklyReadingToPassage(task);materials.push(passage);
   localStorage.setItem('reader:materials',JSON.stringify(materials));queueCloudSave();return passage;
 }
 function renderWeeklyReading(){
   const cards=weeklyTaskCards('read'),info=document.createElement('p'),request=document.createElement('textarea'),copy=document.createElement('button'),paste=document.createElement('textarea'),save=document.createElement('button');
-  info.textContent=`이번 주 읽기 표현 ${cards.length}개 · 영어 800단어 내외 · O/X 6문제 · 주관식 6문제 · 요약 1문제`;
-  request.className='weekly-task-paste';request.readOnly=true;request.setAttribute('aria-label','읽기 태스크 요청문');
-  request.value=`<주간 읽기 태스크 제작>\n표현: ${cards.map(card=>card.form).join(', ')}\n영어 지문 약 800단어. 본문의 표현을 활용하고 문제와 요약은 본문을 그대로 옮기지 말고 패러프레이징하거나 고급 어휘를 사용해. 지문에 근거를 둔 O/X 6개, 영어 3단어 이하로 답할 주관식 6개, 키워드 빈칸이 있는 요약 1개를 만들어. 요약 빈칸은 ____로 표시하고 정답은 빈칸 순서대로 배열에 넣어. 다른 설명 없이 JSON으로만 출력: {"title":"제목","passage":"여러 문단은 \\n\\n으로 구분","questions":[{"type":"ox","question":"질문","answer":"O","evidence":"본문 근거"},{"type":"short","question":"질문","answer":"답","evidence":"본문 근거"}],"summary":{"question":"요약 ____ 문장","answers":["답"]}}. questions에 ox 6개와 short 6개를 넣어.`;
+  info.textContent=`이번 주 읽기 표현 ${cards.length}개 · 영어 800단어 내외 · O/X/Not Given 6문제 · 주관식 6문제 · 요약 1문제`;
+  request.className='weekly-task-paste';request.setAttribute('aria-label','읽기 태스크 요청문');
+  request.value=(miniPromptTemplates.weeklyRead?.text||weeklyReadingPromptTemplate).replaceAll('{표현}',cards.map(card=>card.form).join(', '));
   copy.type='button';copy.textContent='요청문 복사';copy.onclick=async()=>{try{await navigator.clipboard.writeText(request.value);status('요청문을 복사했어요.')}catch{request.focus();request.select();status('요청문을 선택했어요. 복사해 주세요.')}};
   paste.className='weekly-task-paste';paste.placeholder='채팅에서 만든 JSON 붙여넣기';paste.setAttribute('aria-label','읽기 태스크 붙여넣기');save.type='button';save.textContent='읽기 태스크 저장';
   save.onclick=()=>{
     const data=parseWeeklyReading(paste.value);
-    if(!data){status('JSON 형식과 O/X 6개, 주관식 6개, 요약 빈칸·정답을 확인해 주세요.');return}
+    if(!data){status('JSON 형식과 O/X/Not Given 6개, 주관식 6개, 요약 빈칸·정답을 확인해 주세요.');return}
     const qs=data.questions,summary=data.summary;
     const now=Date.now();miniTasks.push({id:crypto.randomUUID(),kind:'weekly-reading',title:data.title.trim(),passage:data.passage.trim(),questions:qs,summary,cardIds:cards.map(card=>card.id),cards:cards.map(card=>({id:card.id,form:card.form})),answers:Array(12).fill(''),summaryAnswers:Array(summary.answers.length).fill(''),createdAt:now,updatedAt:now});saveMiniTasks();renderWeeklyEssay();status('읽기 태스크를 저장했어요.');
   };
-  weeklyEssayPanel.append(info,request,copy,paste,save);
+  const editor=document.createElement('details'),editorLabel=document.createElement('summary'),template=document.createElement('textarea'),saveTemplate=document.createElement('button'),resetTemplate=document.createElement('button'),help=document.createElement('p');
+  editorLabel.textContent='요청문 틀 수정';help.textContent='선택한 표현은 {표현} 자리에 들어가요.';template.className='weekly-task-paste';template.value=miniPromptTemplates.weeklyRead?.text||weeklyReadingPromptTemplate;template.setAttribute('aria-label','주간 읽기 요청문 틀');saveTemplate.type=resetTemplate.type='button';saveTemplate.textContent='틀 저장';resetTemplate.textContent='기본 틀로 되돌리기';
+  const setTemplate=value=>{if(!value.includes('{표현}')){status('요청문 틀에 {표현}을 넣어 주세요.');return}miniPromptTemplates.weeklyRead={text:value,updatedAt:Date.now()};saveMiniPromptTemplates();template.value=value;request.value=value.replaceAll('{표현}',cards.map(card=>card.form).join(', '));status('주간 읽기 요청문 틀을 저장했어요.')};
+  saveTemplate.onclick=()=>setTemplate(template.value.trim());resetTemplate.onclick=()=>setTemplate(weeklyReadingPromptTemplate);editor.append(editorLabel,help,template,saveTemplate,resetTemplate);
+  weeklyEssayPanel.append(info,request,copy,editor,paste,save);
   for(const task of miniTasks.filter(item=>item.kind==='weekly-reading'&&!item.deletedAt).sort((a,b)=>b.createdAt-a.createdAt)){
-    const passage=ensureWeeklyReadingPassage(task),row=document.createElement('div'),title=document.createElement('strong'),play=document.createElement('button');
+    const passage=ensureWeeklyReadingPassage(task),row=document.createElement('div'),title=document.createElement('strong'),play=document.createElement('button'),remove=document.createElement('button');
     row.className='weekly-reading-row';title.textContent=task.title;play.type='button';
     if(passage&&!passage.deletedAt){const state=passageStudyStatus(passage);play.textContent=state.graded?'결과 보기':state.answered?'이어 풀기':'풀기';play.onclick=()=>{weeklyEssayOpen=false;weeklyEssayPanel.hidden=true;materialUI.openQuestions(passage,state.graded?'summary':'solve')}}
     else{play.textContent='지문이 삭제됨';play.disabled=true}
-    row.append(title,play);weeklyEssayPanel.append(row);
+    remove.type='button';remove.textContent='삭제';remove.onclick=()=>{if(!confirm('이 주간 읽기 태스크와 Passages에 저장된 지문·문제·풀이 기록을 삭제할까요?'))return;const now=Date.now();task.deletedAt=now;task.updatedAt=now;if(passage&&!passage.deletedAt){materials=materials.map(item=>item.id===passage.id?{id:item.id,category:item.category,deletedAt:now,updatedAt:now}:item);localStorage.setItem('reader:materials',JSON.stringify(materials))}saveMiniTasks();materialUI.renderCards();renderWeeklyEssay();status('주간 읽기 태스크와 지문을 삭제했어요.')};
+    row.append(title,play,remove);weeklyEssayPanel.append(row);
   }
 }
 function renderWeeklySpeaking(){
